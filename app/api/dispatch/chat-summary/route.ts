@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 
 // 出動中(リアルタイム)画面の現場チャット履歴を、Anthropic API(Claude)で
@@ -63,6 +64,9 @@ function parseSummaryText(rawText: string): ChatSummaryResult {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await verifyRequest(req, { rateLimit: { key: "ai", limit: 10 } });
+  if (!auth.ok) return auth.response;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
   const { messages, locationName, incidentType } = (await req.json()) as {

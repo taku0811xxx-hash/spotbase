@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/authFetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -29,7 +30,7 @@ export default function BackupPage() {
   async function handleBackup() {
     setLoading(true);
     try {
-      const response = await fetch("/api/admin/backup");
+      const response = await authFetch("/api/admin/backup");
       if (!response.ok) {
         throw new Error("バックアップに失敗しました");
       }

@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -15,8 +16,13 @@ if (!getApps().length) {
 const db = getFirestore();
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyRequest(request);
+  if (!auth.ok) return auth.response;
+  // 組織はクライアント入力ではなく認証済みプロフィールから決める
+  const organizationId = auth.profile.organizationId;
+
   try {
-    const { locationName, date, organizationId } = await request.json();
+    const { locationName, date } = await request.json();
 
     if (!locationName || !date) {
       return NextResponse.json(

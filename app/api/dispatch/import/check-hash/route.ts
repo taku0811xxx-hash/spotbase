@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -15,6 +16,9 @@ if (!getApps().length) {
 const db = getFirestore();
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyRequest(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const { hash } = await request.json();
 
@@ -26,7 +30,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Firestore で sourceFileHash フィールドを検索
-    const q = db.collection("dispatch_records").where("sourceFileHash", "==", hash);
+    const q = db
+      .collection("dispatch_records")
+      .where("organizationId", "==", auth.profile.organizationId)
+      .where("sourceFileHash", "==", hash);
     const snapshot = await q.get();
 
     if (!snapshot.empty) {

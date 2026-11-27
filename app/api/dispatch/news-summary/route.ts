@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 
 // 「関連ニュースURL」欄に入力された記事URLを取得し、本文からタイトル・概要を
@@ -19,6 +20,9 @@ function stripHtml(html: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await verifyRequest(req, { rateLimit: { key: "ai", limit: 10 } });
+  if (!auth.ok) return auth.response;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   const model = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
 

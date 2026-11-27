@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -16,7 +17,9 @@ if (!getApps().length) {
 const db = getFirestore();
 
 export async function GET(request: NextRequest) {
-  // 認証チェックはクライアント側で実装されているため、ここではスキップ
+  // 管理者のみ(IDトークン検証+users.accessLevel === "admin")
+  const auth = await verifyRequest(request, { admin: true, rateLimit: { key: "backup", limit: 3 } });
+  if (!auth.ok) return auth.response;
   try {
     const backup = {
       timestamp: new Date().toISOString(),

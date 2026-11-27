@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/authFetch";
 import { useState } from "react";
 import { suggestBroadcastLocations, type BroadcastLocationCandidate } from "@/lib/suggestBroadcastLocations";
 import { type BroadcastLocationSuggestion } from "@/app/api/suggest-locations/route";
@@ -68,7 +69,7 @@ export default function BroadcastLocationSuggester({
       // ステップ2: AIでスコアリング
       let res: Response;
       try {
-        res = await fetch("/api/suggest-locations", {
+        res = await authFetch("/api/suggest-locations", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

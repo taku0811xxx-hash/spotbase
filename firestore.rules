@@ -89,7 +89,13 @@ service cloud.firestore {
     }
 
     match /dispatches/{dispatchId} {
-      allow read, write: if isSignedIn();
+      // 旧「出動」コレクション。クライアントで使うのは lib/dispatches.ts のみで、その唯一の
+      // 利用元 components/DispatchLog.tsx はどの画面からも描画されていない(未使用)。
+      // ドキュメントに organizationId / category が無く、組織単位の絞り込みもできないため、
+      // クライアントからのアクセスは全面禁止にする(Admin SDK / コンソールは影響を受けない)。
+      // 将来この機能を復活させる場合は、organizationId・category を持たせたうえで
+      // pins と同じ canView / isOwnOrgData ベースのルールに置き換えること。
+      allow read, write: if false;
     }
 
     match /incidents/{incidentId} {
