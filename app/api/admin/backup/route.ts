@@ -1,49 +1,51 @@
-import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
-import { initializeApp, cert, getApps } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { verifyRequest } from "@/lib/auth/verifyRequest";
+import { getAdminDb } from "@/lib/firebaseAdmin";
 
-// Firebase Admin SDKを初期化
-if (!getApps().length) {
-  initializeApp({
-    credential: cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-    }),
-  });
-}
-
-const db = getFirestore();
+// 自組織(呼び出した管理者の organizationId)のデータのみをバックアップする。
+// organizationId フィールドを持つコレクションだけを where("organizationId", "==", 自組織) で
+// 絞り込んで取得する。それ以外のコレクション(下記)は他組織・一般ユーザーのデータを
+// 含みうるため、バックアップには含めない(含める場合は組織の紐付け方を決めてから追加すること)。
+const ORG_SCOPED_COLLECTIONS = [
+  "users",
+  "pins",
+  "dispatch_records",
+  "field_records",
+  "spot_reports",
+  "activity_logs",
+  "incidents",
+  "field_notes",
+  "user_locations",
+  "location_histories",
+];
 
 export async function GET(request: NextRequest) {
   // 管理者のみ(IDトークン検証+users.accessLevel === "admin")
   const auth = await verifyRequest(request, { admin: true, rateLimit: { key: "backup", limit: 3 } });
   if (!auth.ok) return auth.response;
+
   try {
+    const db = getAdminDb();
+    const orgId = auth.profile.organizationId;
+    const existing = new Set((await db.listCollections()).map((c) => c.id));
+
     const backup = {
       timestamp: new Date().toISOString(),
-      collections: {} as Record<string, any[]>,
+      organizationId: orgId,
+      collections: {} as Record<string, Record<string, unknown>[]>,
+      // 組織IDを持たない/紐付けできないため含めなかったコレクション
+      excludedCollections: [...existing].filter((id) => !ORG_SCOPED_COLLECTIONS.includes(id)),
     };
 
-    // コレクション一覧を取得
-    const collections = await db.listCollections();
-
-    for (const collectionRef of collections) {
-      const docsSnapshot = await collectionRef.get();
-      const docs: any[] = [];
-
-      docsSnapshot.forEach((doc) => {
-        docs.push({
-          id: doc.id,
-          ...serializeData(doc.data()),
-        });
-      });
-
-      backup.collections[collectionRef.id] = docs;
+    for (const name of ORG_SCOPED_COLLECTIONS) {
+      if (!existing.has(name)) continue;
+      const snap = await db.collection(name).where("organizationId", "==", orgId).get();
+      backup.collections[name] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(serializeData(d.data()) as Record<string, unknown>),
+      }));
     }
 
-    // JSONファイルとしてダウンロード
     const json = JSON.stringify(backup, null, 2);
     return new NextResponse(json, {
       headers: {
@@ -57,7 +59,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-function serializeData(data: any): any {
+function serializeData(data: unknown): unknown {
   if (data === null || data === undefined) {
     return data;
   }
@@ -69,8 +71,8 @@ function serializeData(data: any): any {
     "_seconds" in data &&
     "_nanoseconds" in data
   ) {
-    const seconds = data._seconds || 0;
-    const nanoseconds = data._nanoseconds || 0;
+    const seconds = (data as { _seconds?: number })._seconds || 0;
+    const nanoseconds = (data as { _nanoseconds?: number })._nanoseconds || 0;
     return new Date(seconds * 1000 + nanoseconds / 1000000).toISOString();
   }
 
@@ -79,8 +81,8 @@ function serializeData(data: any): any {
   }
 
   if (typeof data === "object") {
-    const serialized: Record<string, any> = {};
-    for (const [key, value] of Object.entries(data)) {
+    const serialized: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
       serialized[key] = serializeData(value);
     }
     return serialized;

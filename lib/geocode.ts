@@ -1,3 +1,4 @@
+import { authFetch } from "./authFetch";
 // OpenStreetMapのNominatim API(無料)を使って、地名・住所から緯度経度を検索する。
 // 商用の大量アクセスには向かないが、社内ツール程度の利用なら問題ない規模。
 // 利用ポリシー: https://operations.osmfoundation.org/policies/nominatim/
@@ -59,7 +60,7 @@ export async function geocodeQuery(query: string): Promise<GeocodeResult[]> {
     const url = new URL("/api/geocode", typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
     url.searchParams.set("q", trimmed);
 
-    const res = await fetch(url.toString());
+    const res = await authFetch(url.toString());
 
     if (!res.ok) {
       console.error(`ジオコーディングAPI エラー: ${res.status}`);
