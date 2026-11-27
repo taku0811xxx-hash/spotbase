@@ -15,23 +15,22 @@ import {
 /**
  * Vercel Cron からのリクエスト判定
  */
-function verifyVercelCron(request: NextRequest): boolean {
+function verifyVercelCron(request: NextRequest): "ok" | "unconfigured" | "unauthorized" {
   const cronSecret = process.env.CRON_SECRET;
-
-  if (!cronSecret) {
-    console.warn(
-      "CRON_SECRET is not set. Skipping verification for development."
-    );
-    return true;
-  }
-
-  const authHeader = request.headers.get("authorization");
-  return authHeader === `Bearer ${cronSecret}`;
+  // 未設定のまま公開されないよう、未設定なら処理しない(以前は検証をスキップしていた)
+  if (!cronSecret) return "unconfigured";
+  // Vercel Cron は Authorization: Bearer <CRON_SECRET> を自動付与する
+  return request.headers.get("authorization") === `Bearer ${cronSecret}` ? "ok" : "unauthorized";
 }
 
 export async function GET(request: NextRequest) {
   // Vercel Cron の認証チェック
-  if (!verifyVercelCron(request)) {
+  const verdict = verifyVercelCron(request);
+  if (verdict === "unconfigured") {
+    console.error("CRON_SECRET 未設定: fetch-alerts を実行しません");
+    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
+  }
+  if (verdict === "unauthorized") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
