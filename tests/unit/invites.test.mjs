@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   isValidTokenFormat, effectiveStatus, canClaim,
-  belongsToOrg, parseRegisterInput, parseExpiryDays, isInviteCategory, CLAIM_TIMEOUT_MS,
+  belongsToOrg, buildInviteDoc, buildInvitedUserDoc, parseRegisterInput, parseExpiryDays, isInviteCategory, CLAIM_TIMEOUT_MS,
 } from "../../lib/invites.ts";
 import { generateInviteToken, hashInviteToken } from "../../lib/inviteToken.ts";
 import { checkIpRateLimit, resetIpRateLimitForTest } from "../../lib/rateLimitIp.ts";
@@ -100,4 +100,25 @@ test("IPレート制限: 上限超過で拒否、ウィンドウ経過で復帰�
   assert.equal(checkIpRateLimit("t", "1.1.1.1", 3, 1000, 10), false);
   assert.equal(checkIpRateLimit("t", "2.2.2.2", 3, 1000, 10), true);
   assert.equal(checkIpRateLimit("t", "1.1.1.1", 3, 1000, 1000), true);
+});
+
+test("発行: createdBy(発行した管理者uid)・組織・member固定が招待に入る", () => {
+  const d = buildInviteDoc({ tokenHash: "h", organizationId: "orgA", organizationName: "A", category: "記者",
+    createdBy: "adminUid", nowMs: NOW, expiryDays: 7 });
+  assert.equal(d.createdBy, "adminUid");
+  assert.equal(d.organizationId, "orgA");
+  assert.equal(d.accessLevel, "member");
+  assert.equal(d.status, "pending");
+  assert.equal(d.expiresAtMs, NOW + 7 * 86400000);
+  assert.throws(() => buildInviteDoc({ tokenHash: "h", organizationId: "orgA", organizationName: "A",
+    category: "記者", createdBy: "", nowMs: NOW, expiryDays: 7 }));
+});
+test("登録: users に招待の createdBy・組織・分類・member が引き継がれ、入力で上書きできない", () => {
+  const inv = { organizationId: "orgA", organizationName: "A", category: "技術", createdBy: "adminUid" };
+  const u = buildInvitedUserDoc(inv, { name: "山田", email: "a@example.com", accessLevel: "admin", organizationId: "x", createdBy: "evil" }, new Date(0));
+  assert.equal(u.createdBy, "adminUid");
+  assert.equal(u.organizationId, "orgA");
+  assert.equal(u.category, "技術");
+  assert.equal(u.accessLevel, "member");
+  assert.equal(u.name, "山田");
 });

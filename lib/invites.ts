@@ -107,3 +107,45 @@ export function passwordProblem(password: string): string | null {
   if (password.length > INVITE_PASSWORD_MAX) return `パスワードは${INVITE_PASSWORD_MAX}文字以内にしてください`;
   return null;
 }
+
+// 招待ドキュメントの組み立て。組織・権限・発行者はサーバー側の値だけから決める。
+export function buildInviteDoc(args: {
+  tokenHash: string;
+  organizationId: string;
+  organizationName: string;
+  category: InviteCategory;
+  createdBy: string; // 発行した管理者のuid
+  nowMs: number;
+  expiryDays: number;
+}): InviteDoc {
+  if (!args.createdBy) throw new Error("createdBy is required");
+  return {
+    tokenHash: args.tokenHash,
+    organizationId: args.organizationId,
+    organizationName: args.organizationName,
+    category: args.category,
+    accessLevel: "member",
+    status: "pending",
+    createdAtMs: args.nowMs,
+    createdBy: args.createdBy,
+    expiresAtMs: args.nowMs + args.expiryDays * 24 * 60 * 60 * 1000,
+  };
+}
+
+// 招待登録で作る users ドキュメント。組織・分類・権限・発行者は招待から引き継ぐ。
+export function buildInvitedUserDoc(
+  inv: Pick<InviteDoc, "organizationId" | "organizationName" | "category" | "createdBy">,
+  input: { name: string; email: string },
+  now: Date
+) {
+  return {
+    name: input.name,
+    email: input.email,
+    organizationId: inv.organizationId,
+    organizationName: inv.organizationName,
+    category: inv.category,
+    accessLevel: "member" as const,
+    createdAt: now,
+    createdBy: inv.createdBy, // 招待を発行した管理者のuid
+  };
+}

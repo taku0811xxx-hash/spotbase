@@ -3,7 +3,7 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { generateInviteToken, hashInviteToken } from "@/lib/inviteToken";
 import {
-  effectiveStatus, isInviteCategory, parseExpiryDays,
+  buildInviteDoc, effectiveStatus, isInviteCategory, parseExpiryDays,
   type InviteDoc,
 } from "@/lib/invites";
 
@@ -34,17 +34,15 @@ export async function POST(req: NextRequest) {
 
   const token = generateInviteToken();
   const now = Date.now();
-  const doc: InviteDoc = {
+  const doc = buildInviteDoc({
     tokenHash: hashInviteToken(token),
     organizationId: profile.organizationId, // クライアント入力は使わない
     organizationName: profile.organizationName ?? "",
     category: body.category,
-    accessLevel: "member",
-    status: "pending",
-    createdAtMs: now,
-    createdBy: uid,
-    expiresAtMs: now + days * 24 * 60 * 60 * 1000,
-  };
+    createdBy: uid, // 発行した管理者のuid
+    nowMs: now,
+    expiryDays: days,
+  });
   try {
     const ref = await getAdminDb().collection("invites").add(doc);
     // トークンはこのレスポンスでのみ返す(DBにはハッシュしか無いため再表示できない)

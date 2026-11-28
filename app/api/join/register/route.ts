@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
 import { checkIpRateLimit, getClientIp } from "@/lib/rateLimitIp";
 import { hashInviteToken } from "@/lib/inviteToken";
-import { canClaim, parseRegisterInput, type InviteDoc } from "@/lib/invites";
+import { buildInvitedUserDoc, canClaim, parseRegisterInput, type InviteDoc } from "@/lib/invites";
 
 // 未認証(例外的に verifyRequest を使わない): 招待リンクからのユーザー登録。
 // 権限・組織・分類は招待ドキュメントの値だけを使い、クライアント入力は使わない。
@@ -84,16 +84,7 @@ export async function POST(req: NextRequest) {
       if (!cur || cur.status !== "claiming" || cur.claimingAtMs !== claimedAtMs) {
         throw new Error("invite no longer claimable");
       }
-      tx.set(db.collection("users").doc(newUid), {
-        name: input.name,
-        email: input.email,
-        organizationId: inv.organizationId,
-        organizationName: inv.organizationName,
-        category: inv.category,
-        accessLevel: "member",
-        createdAt: new Date(),
-        invitedBy: "invite",
-      });
+      tx.set(db.collection("users").doc(newUid), buildInvitedUserDoc(inv, input, new Date()));
       tx.update(ref, { status: "used", usedAtMs: Date.now(), usedBy: newUid, claimingAtMs: null });
     });
   } catch (err) {
