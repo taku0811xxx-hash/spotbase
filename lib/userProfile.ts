@@ -22,5 +22,9 @@ const COLLECTION = "users";
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const snap = await getDoc(doc(db, COLLECTION, uid));
   if (!snap.exists()) return null;
+  // 組織に属さない(organizationIdが欠落・空)アカウントは「プロフィールなし」として扱い、
+  // 組織IDを前提とする画面・購読が空の組織IDで動かないようにする。
+  const orgId = snap.data().organizationId;
+  if (typeof orgId !== "string" || orgId.trim() === "") return null;
   return { uid: snap.id, ...(snap.data() as Omit<UserProfile, "uid">) };
 }

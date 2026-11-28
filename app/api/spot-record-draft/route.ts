@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { callAnthropicWithHaikuFallback } from "@/lib/anthropicModel";
 
 // 報告書の本文テキストから、現場記録の下書き(日付・タイトル・対応内容・取材メモ)を抽出する。
@@ -13,21 +13,9 @@ export async function POST(req: NextRequest) {
   if (!apiKey) {
     return NextResponse.json({ error: "ANTHROPIC_API_KEY が設定されていません" }, { status: 500 });
   }
-  const idToken = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!idToken) {
-    return NextResponse.json({ error: "認証情報がありません" }, { status: 401 });
-  }
-  let uid: string;
-  try {
-    uid = (await getAdminAuth().verifyIdToken(idToken)).uid;
-  } catch {
-    return NextResponse.json({ error: "認証に失敗しました" }, { status: 401 });
-  }
-  // 組織に所属するユーザーのみ(usersに存在すること)
-  const profile = (await getAdminDb().collection("users").doc(uid).get()).data();
-  if (!profile) {
-    return NextResponse.json({ error: "ユーザー情報が見つかりません" }, { status: 403 });
-  }
+  // 組織に所属するユーザーのみ(組織なしは403)
+  const auth = await verifyRequest(req);
+  if (!auth.ok) return auth.response;
 
   const { text } = (await req.json()) as { text?: string };
   if (!text || !text.trim()) {
