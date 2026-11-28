@@ -54,15 +54,33 @@ export async function POST(req: NextRequest) {
       displayName: name,
     });
 
-    await getAdminDb().collection("users").doc(newUser.uid).set({
-      name,
-      email,
-      organizationId: callerProfile.organizationId,
-      organizationName: callerProfile.organizationName,
-      category,
-      accessLevel: accessLevel === "admin" ? "admin" : "member",
-      createdAt: new Date(),
-    });
+    try {
+      await getAdminDb().collection("users").doc(newUser.uid).set({
+        name,
+        email,
+        organizationId: callerProfile.organizationId,
+        organizationName: callerProfile.organizationName,
+        category,
+        accessLevel: accessLevel === "admin" ? "admin" : "member",
+        createdAt: new Date(),
+      });
+    } catch (writeErr) {
+      // 補償処理: usersへの書き込みに失敗したら、作成済みのAuthユーザーを削除して元に戻す
+      console.error("users書き込み失敗。Authユーザーを削除します:", writeErr);
+      try {
+        await getAdminAuth().deleteUser(newUser.uid);
+      } catch (delErr) {
+        console.error(`Authのみ残存、uid=${newUser.uid}`, delErr);
+        return NextResponse.json(
+          {
+            error: `ユーザーの作成に失敗しました(Authのみ残存、uid=${newUser.uid}。管理者が手動で削除してください)`,
+            orphanUid: newUser.uid,
+          },
+          { status: 500 }
+        );
+      }
+      throw writeErr; // 元のエラーを下の共通catchへ渡す
+    }
 
     return NextResponse.json({ uid: newUser.uid });
   } catch (err: unknown) {

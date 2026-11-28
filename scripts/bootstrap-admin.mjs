@@ -99,15 +99,27 @@ async function main() {
 
   const userRecord = await auth.createUser({ email, password, displayName: name });
 
-  await db.collection("users").doc(userRecord.uid).set({
-    name,
-    email,
-    organizationId: userRecord.uid, // 最初の組織IDは、この管理者のuidをそのまま使う(シンプルな識別子として)
-    organizationName: org,
-    category,
-    accessLevel: "admin",
-    createdAt: new Date(),
-  });
+  try {
+    await db.collection("users").doc(userRecord.uid).set({
+      name,
+      email,
+      organizationId: userRecord.uid, // 最初の組織IDは、この管理者のuidをそのまま使う(シンプルな識別子として)
+      organizationName: org,
+      category,
+      accessLevel: "admin",
+      createdAt: new Date(),
+    });
+  } catch (err) {
+    // 補償処理: usersへの書き込みに失敗したら、作成済みのAuthユーザーを削除する
+    console.error("usersへの書き込みに失敗しました:", err);
+    try {
+      await auth.deleteUser(userRecord.uid);
+      console.error("作成済みのAuthユーザーを削除しました。もう一度実行できます。");
+    } catch (delErr) {
+      console.error(`Authのみ残存、uid=${userRecord.uid}(Firebaseコンソールから手動で削除してください)`, delErr);
+    }
+    process.exit(1);
+  }
 
   console.log("完了しました。");
   console.log(`  ID(メールアドレス): ${email}`);

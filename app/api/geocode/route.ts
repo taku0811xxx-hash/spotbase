@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 
 type NominatimAddress = {
@@ -49,6 +50,10 @@ export type GeocodeResult = {
 };
 
 export async function GET(req: NextRequest) {
+  // Nominatim(無料公開API)の利用規約保護のため、ユーザー単位で1分30回まで
+  const auth = await verifyRequest(req, { rateLimit: { key: "geocode", limit: 30 } });
+  if (!auth.ok) return auth.response;
+
   const query = req.nextUrl.searchParams.get("q");
 
   if (!query || !query.trim()) {

@@ -1,3 +1,4 @@
+import { authFetch } from "@/lib/authFetch";
 import { getDispatchRecordsNear } from "./dispatchRecords";
 import { getAllPins, createPin, updatePin } from "./pins";
 
@@ -34,7 +35,7 @@ export async function syncPinFromDispatch(
 
   let res: Response;
   try {
-    res = await fetch("/api/generate-pin-summary", {
+    res = await authFetch("/api/generate-pin-summary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

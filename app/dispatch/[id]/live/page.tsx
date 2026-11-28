@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/authFetch";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -485,7 +486,7 @@ export default function LiveDispatchPage() {
     setShowSummaryPanel(true);
 
     try {
-      const res = await fetch("/api/dispatch/chat-summary", {
+      const res = await authFetch("/api/dispatch/chat-summary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -597,7 +598,7 @@ export default function LiveDispatchPage() {
     setNewsLoading(true);
     setNewsError("");
     try {
-      const res = await fetch("/api/dispatch/news-summary", {
+      const res = await authFetch("/api/dispatch/news-summary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),

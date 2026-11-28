@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/authFetch";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Toast, { type ToastState } from "./Toast";
@@ -57,7 +58,7 @@ export default function DispatchImportPreview({
 
   async function checkDuplicateLocation() {
     try {
-      const response = await fetch("/api/dispatch/import/check-location-date", {
+      const response = await authFetch("/api/dispatch/import/check-location-date", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -81,7 +82,7 @@ export default function DispatchImportPreview({
   async function handleSave() {
     setSaving(true);
     try {
-      const response = await fetch("/api/dispatch/import/save", {
+      const response = await authFetch("/api/dispatch/import/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

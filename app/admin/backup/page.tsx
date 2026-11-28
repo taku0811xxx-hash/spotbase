@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/authFetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -29,7 +30,7 @@ export default function BackupPage() {
   async function handleBackup() {
     setLoading(true);
     try {
-      const response = await fetch("/api/admin/backup");
+      const response = await authFetch("/api/admin/backup");
       if (!response.ok) {
         throw new Error("バックアップに失敗しました");
       }
@@ -56,7 +57,7 @@ export default function BackupPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <PageHeader title="Firestore バックアップ" />
+      <PageHeader title="自組織データのバックアップ" />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
 
       <div className="max-w-2xl mx-auto p-4 space-y-6">
@@ -65,7 +66,7 @@ export default function BackupPage() {
           <h2 className="text-lg font-bold mb-4">バックアップについて</h2>
           <div className="space-y-3 text-sm text-gray-600">
             <p>
-              このページでは、Firestore データベース全体をJSON形式でバックアップしてダウンロードできます。
+              このページでは、自組織のデータ(所属組織の現場・出動記録・メンバー等)をJSON形式でバックアップしてダウンロードできます。他組織のデータや、組織に属さないデータは含まれません。
             </p>
             <p>
               ✓

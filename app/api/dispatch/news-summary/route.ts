@@ -1,3 +1,5 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
+import { safeFetch, UnsafeUrlError } from "@/lib/safeFetch";
 import { NextRequest, NextResponse } from "next/server";
 
 // 「関連ニュースURL」欄に入力された記事URLを取得し、本文からタイトル・概要を
@@ -19,6 +21,9 @@ function stripHtml(html: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await verifyRequest(req, { rateLimit: { key: "ai", limit: 10 } });
+  if (!auth.ok) return auth.response;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   const model = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
 
@@ -30,23 +35,27 @@ export async function POST(req: NextRequest) {
   // 記事本文を取得
   let pageText = "";
   try {
-    const res = await fetch(url, {
+    // ユーザー指定URLなので SSRF 対策つきの safeFetch(lib/safeFetch.ts)で取得する
+    const res = await safeFetch(url, {
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; SpotBaseBot/1.0)",
         "Accept-Language": "ja",
       },
-      // ニュースサイトの応答が重い場合に備えたタイムアウト
-      signal: AbortSignal.timeout(10000),
+      timeoutMs: 10000, // ニュースサイトの応答が重い場合に備えたタイムアウト
+      maxBytes: 1024 * 1024,
     });
-    if (!res.ok) {
+    if (res.status < 200 || res.status >= 300) {
       return NextResponse.json(
         { error: `記事の取得に失敗しました(HTTP ${res.status})` },
         { status: 502 }
       );
     }
-    const html = await res.text();
+    const html = res.body;
     pageText = stripHtml(html).slice(0, 6000); // AIへの入力量を抑える
   } catch (error) {
+    if (error instanceof UnsafeUrlError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("関連ニュース取得エラー:", { url, error });
     return NextResponse.json(
       { error: "記事の取得に失敗しました。URLを確認するか、時間をおいて再度お試しください" },

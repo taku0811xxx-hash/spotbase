@@ -1,3 +1,4 @@
+import { authFetch } from "@/lib/authFetch";
 import { fetchNearbyOsmFeatures } from "./osmContext";
 import { fetchWikipediaSummary } from "./photos";
 
@@ -22,7 +23,7 @@ export async function suggestShootingPositions(
 
     let res: Response;
     try {
-      res = await fetch("/api/suggest-shooting", {
+      res = await authFetch("/api/suggest-shooting", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, address, osmFeatures, wikiSummary, pinId }),

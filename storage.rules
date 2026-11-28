@@ -1,16 +1,34 @@
 rules_version = '2';
 
-// MVP段階の簡易ルール。招待コードでログインした人だけがアプリを使う前提だが、
-// Firebase Authは未導入のため、現状は読み書きとも許可している。
-// 本番運用する場合は、招待コードの検証をFirebase Auth(カスタムトークン等)に
-// 置き換えたうえで、request.auth != null を条件に加えること。
+// pins/ と dispatch_records/ は SpotBase(pro)の現場写真・図面・出動記録写真の保存先。
+// 以前は全開放(read, write: if true)だったが、サインイン必須+種別/サイズ制限に厳格化した。
+//   - 読み取り: サインイン必須(画面は getDownloadURL のトークン付きURLで表示するため影響しない)
+//   - 書き込み: サインイン必須 + 画像(image/*)またはPDFのみ + 20MB未満
+//   - 削除: サインイン必須
+// 制約: パスに組織IDが含まれない(pins/{pinId}/...)ため、組織単位・所有者単位の制限は
+// Storageルール単体ではできない(Firestoreのpinsドキュメントが未作成の段階でアップロード
+// するフローもある)。組織分離はFirestore側(pins / dispatch_records)で担保している。
 service firebase.storage {
   match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isAllowedUpload() {
+      return isSignedIn()
+        && request.resource.size < 20 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+    }
+
     match /pins/{pinId}/{allPaths=**} {
-      allow read, write: if true;
+      allow read: if isSignedIn();
+      allow create, update: if isAllowedUpload();
+      allow delete: if isSignedIn();
     }
     match /dispatch_records/{recordId}/{allPaths=**} {
-      allow read, write: if true;
+      allow read: if isSignedIn();
+      allow create, update: if isAllowedUpload();
+      allow delete: if isSignedIn();
     }
     match /spot_reports/{orgId}/{allPaths=**} {
       // 過去報告書の添付ファイル: サインイン必須

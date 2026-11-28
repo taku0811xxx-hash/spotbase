@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -28,18 +29,20 @@ interface ExtractedData {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyRequest(request);
+  if (!auth.ok) return auth.response;
+  // 組織・分類はクライアント入力ではなく認証済みプロフィールから決める(他組織名義での書込防止)
+  const organizationId = auth.profile.organizationId;
+  const category = auth.profile.category;
+
   try {
     const {
       extractedData,
       fileHash,
-      organizationId,
-      category,
       recordedBy,
     }: {
       extractedData: ExtractedData;
       fileHash: string;
-      organizationId: string;
-      category: string;
       recordedBy: string;
     } = await request.json();
 

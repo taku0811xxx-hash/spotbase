@@ -1,3 +1,4 @@
+import { verifyRequest, canAccessPin } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { Timestamp } from "firebase-admin/firestore";
@@ -17,6 +18,9 @@ type SourceRecord = {
 };
 
 export async function POST(req: NextRequest) {
+  const auth = await verifyRequest(req, { rateLimit: { key: "ai", limit: 10 } });
+  if (!auth.ok) return auth.response;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   const model = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
 
@@ -144,7 +148,7 @@ ${recordsText}
     };
 
     // Firestore にキャッシュを保存
-    if (pinId) {
+    if (pinId && (await canAccessPin(auth.profile, pinId))) {
       try {
         const db = getAdminDb();
         await db.collection("pins").doc(pinId).update({

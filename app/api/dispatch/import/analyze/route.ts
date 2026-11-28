@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -19,6 +20,9 @@ interface ExtractedData {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await verifyRequest(request, { rateLimit: { key: "ai", limit: 10 } });
+  if (!auth.ok) return auth.response;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   const model = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
 

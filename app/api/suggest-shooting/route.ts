@@ -1,3 +1,4 @@
+import { verifyRequest, canAccessPin } from "@/lib/auth/verifyRequest";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { Timestamp } from "firebase-admin/firestore";
@@ -10,6 +11,9 @@ export type ShootingSuggestion = {
 };
 
 export async function POST(req: NextRequest) {
+  const auth = await verifyRequest(req, { rateLimit: { key: "ai", limit: 10 } });
+  if (!auth.ok) return auth.response;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
   if (!apiKey) {
@@ -125,7 +129,7 @@ ${wikiSummary || "(該当する記事は見つかりませんでした)"}
     }
 
     // Firestore にキャッシュを保存
-    if (pinId) {
+    if (pinId && (await canAccessPin(auth.profile, pinId))) {
       try {
         const db = getAdminDb();
         await db.collection("pins").doc(pinId).update({

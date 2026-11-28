@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/authFetch";
 import { useState, useRef } from "react";
 import Toast, { type ToastState } from "./Toast";
 import DispatchImportPreview from "./DispatchImportPreview";
@@ -75,7 +76,7 @@ export default function DispatchImportUploader({
       setFileHash(hash);
 
       // サーバーでハッシュ重複チェック
-      const checkResponse = await fetch("/api/dispatch/import/check-hash", {
+      const checkResponse = await authFetch("/api/dispatch/import/check-hash", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ hash }),
@@ -102,7 +103,7 @@ export default function DispatchImportUploader({
       formData.append("file", file);
       formData.append("fileType", file.type);
 
-      const analyzeResponse = await fetch("/api/dispatch/import/analyze", {
+      const analyzeResponse = await authFetch("/api/dispatch/import/analyze", {
         method: "POST",
         body: formData,
       });

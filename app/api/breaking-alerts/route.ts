@@ -21,10 +21,7 @@ export async function GET(request: NextRequest) {
     console.error("Error fetching breaking alerts for client:", message);
 
     return NextResponse.json(
-      {
-        error: "Failed to fetch breaking alerts",
-        details: message,
-      },
+      { error: "取得に失敗しました" }, // 内部エラーの詳細はクライアントに返さない(上のconsole.errorに記録済み)
       { status: 500 }
     );
   }

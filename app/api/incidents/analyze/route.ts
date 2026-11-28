@@ -1,3 +1,4 @@
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { Anthropic } from "@anthropic-ai/sdk";
 import { Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -18,6 +19,11 @@ interface AnalysisResult {
 }
 
 export async function POST(request: Request) {
+  const auth = await verifyRequest(request, { rateLimit: { key: "ai", limit: 10 } });
+  if (!auth.ok) return auth.response;
+  // 組織はクライアント入力ではなく認証済みプロフィールから決める
+  const organizationId = auth.profile.organizationId;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     console.error("AI Generation Error - Missing API Key:", {
@@ -31,11 +37,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { text, organizationId } = await request.json();
+    const { text } = await request.json();
 
-    if (!text || !organizationId) {
+    if (!text) {
       return Response.json(
-        { error: "text と organizationId は必須です" },
+        { error: "text は必須です" },
         { status: 400 }
       );
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/authFetch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -72,7 +73,7 @@ export default function DispatchDetailPage() {
       const source = nearby.length > 0 ? nearby : [record];
       setSourceCount(source.length);
 
-      const res = await fetch("/api/generate-pin-summary", {
+      const res = await authFetch("/api/generate-pin-summary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

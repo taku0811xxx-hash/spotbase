@@ -1,4 +1,11 @@
-// Firestore の users コレクションから organizationId を確認するスクリプト
+// 【読み取り専用】バックアップ対象(/api/admin/backup の ORG_SCOPED_COLLECTIONS)の10コレクションについて、
+// organizationId が無い・空のドキュメントの件数と、先頭5件のドキュメントIDを表示する。
+// このスクリプトは Firestore に対して .get() しか呼ばない(set / update / delete / add / batch は使わない)。
+// 取得するフィールドも organizationId のみ(select)で、他の中身は読み出さない。
+//
+// 実行: node scripts/check-org-id.mjs
+// 必要な環境変数(.env.local から自動読み込み): FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY
+// 注意: 接続先は .env.local の Firebase プロジェクト(本番の場合は本番)。実行前に確認すること。
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -35,66 +42,58 @@ function loadEnvLocal() {
   }
 }
 
+// /api/admin/backup の ORG_SCOPED_COLLECTIONS と同じ一覧(変更するときは両方揃えること)
+const COLLECTIONS = [
+  "users",
+  "pins",
+  "dispatch_records",
+  "field_records",
+  "spot_reports",
+  "activity_logs",
+  "incidents",
+  "field_notes",
+  "user_locations",
+  "location_histories",
+];
+
 async function main() {
   loadEnvLocal();
 
   const projectId = process.env.FIREBASE_PROJECT_ID;
-  if (!projectId) {
-    console.error("FIREBASE_PROJECT_ID が設定されていません");
-    process.exit(1);
-  }
-
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-
-  const serviceAccount = {
-    projectId: process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey: privateKey,
-  };
-
-  if (!privateKey) {
+  if (!projectId || !clientEmail || !privateKey) {
     console.error(
       ".env.local に FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY を設定してください"
     );
     process.exit(1);
   }
 
-  initializeApp({
-    credential: cert(serviceAccount),
-  });
-
+  initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
   const db = getFirestore();
 
-  console.log("📋 Firestore の users コレクションを確認しています...\n");
+  console.log(`📋 organizationId 欠落チェック(読み取り専用 / project: ${projectId})\n`);
 
-  try {
-    const snapshot = await db.collection("users").get();
-
-    if (snapshot.empty) {
-      console.log("❌ users コレクションにユーザーがいません");
-      process.exit(1);
-    }
-
-    console.log(`✅ 合計 ${snapshot.size} 件のユーザーが見つかりました\n`);
-
-    snapshot.forEach((doc) => {
-      const data = doc.data();
-      console.log(`ユーザーID (uid): ${doc.id}`);
-      console.log(`  名前: ${data.name || "N/A"}`);
-      console.log(`  メール: ${data.email || "N/A"}`);
-      console.log(`  organizationId: ${data.organizationId || "N/A"}`);
-      console.log(`  organizationName: ${data.organizationName || "N/A"}`);
-      console.log(`  category: ${data.category || "N/A"}`);
-      console.log(`  accessLevel: ${data.accessLevel || "N/A"}`);
-      console.log("");
+  let totalMissing = 0;
+  for (const name of COLLECTIONS) {
+    // organizationId だけを取得する(他フィールドは読み出さない)
+    const snap = await db.collection(name).select("organizationId").get();
+    const missing = snap.docs.filter((d) => {
+      const v = d.get("organizationId");
+      return typeof v !== "string" || v.trim() === "";
     });
-  } catch (error) {
-    console.error("❌ エラーが発生しました:", error.message);
-    process.exit(1);
+    totalMissing += missing.length;
+    const mark = missing.length === 0 ? "✅" : "⚠️ ";
+    console.log(`${mark} ${name}: 全${snap.size}件中 欠落 ${missing.length}件`);
+    if (missing.length > 0) {
+      console.log(`     先頭5件のID: ${missing.slice(0, 5).map((d) => d.id).join(", ")}`);
+    }
   }
+
+  console.log(`\n合計 欠落 ${totalMissing}件(バックアップに含まれないドキュメント)`);
 }
 
-main().catch((error) => {
-  console.error("Fatal error:", error);
+main().catch((err) => {
+  console.error(err);
   process.exit(1);
 });
