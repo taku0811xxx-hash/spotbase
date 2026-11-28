@@ -29,6 +29,7 @@ beforeEach(async () => {
     await db.doc("users/noorg-missing").set({ category: "記者", accessLevel: "member" });
     await db.doc("users/noorg-null").set({ organizationId: null, category: "記者", accessLevel: "member" });
     await db.doc("users/bob").set({ organizationId: "orgB", category: "記者", accessLevel: "member" });
+    await db.doc("invites/i1").set({ tokenHash: "x", organizationId: "orgA", status: "pending" });
     await db.doc("dispatches/d1").set({ pinId: "p1", date: "2026-01-01", recordedBy: "x", notes: "" });
   });
 });
@@ -50,6 +51,17 @@ for (const uid of ["alice", "admin", "bob"]) {
     await assertFails(db.doc("dispatches/d2").set({ pinId: "p1" }));
     await assertFails(db.doc("dispatches/d1").update({ notes: "x" }));
     await assertFails(db.doc("dispatches/d1").delete());
+  });
+}
+for (const uid of [null, "alice", "admin", "bob"]) {
+  test(`invites: ${uid ?? "未ログイン"}は読み取り・一覧・作成・更新・削除すべて不可(管理者・同組織も含む)`, async () => {
+    const db = (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+    await assertFails(db.doc("invites/i1").get());
+    await assertFails(db.collection("invites").get());
+    await assertFails(db.collection("invites").where("organizationId", "==", "orgA").get());
+    await assertFails(db.doc("invites/i2").set({ tokenHash: "y", organizationId: "orgA" }));
+    await assertFails(db.doc("invites/i1").update({ status: "used" }));
+    await assertFails(db.doc("invites/i1").delete());
   });
 }
 test("回帰: users は本人/同組織のみ読める・書込不可", async () => {

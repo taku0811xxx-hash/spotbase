@@ -24,6 +24,7 @@ const excluded = [
   "app/pin",
   "app/dispatch",
   "app/admin",
+  "app/join", // 招待リンク登録(pro専用・動的ルート)
   "app/tools",
 ];
 

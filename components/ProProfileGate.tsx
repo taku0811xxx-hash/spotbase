@@ -9,7 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { logout } from "@/lib/auth";
 import { APP_MODE } from "@/lib/config";
 
-const PUBLIC_PATHS = ["/terms", "/support"];
+const PUBLIC_PATHS = ["/terms", "/support", "/join"];
 
 export default function ProProfileGate() {
   const { user, profile, loading } = useAuth();
