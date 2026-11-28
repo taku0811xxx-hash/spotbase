@@ -1,8 +1,19 @@
 "use client";
 
+import { makeProjector } from "@/lib/siteOverview/projection";
 import type { OverviewCollection, OverviewFeature, RoadClass } from "@/lib/siteOverview/toGeoJson";
 
-type Props = { center: { lat: number; lng: number }; radius: number; geojson: OverviewCollection };
+import AnnotationSvgLayer from "./AnnotationSvgLayer";
+import type { SiteAnnotation } from "@/lib/siteAnnotations";
+
+type Props = {
+  center: { lat: number; lng: number };
+  radius: number;
+  geojson: OverviewCollection;
+  annotations?: SiteAnnotation[];
+  selectedId?: string | null;
+  onSelect?: (id: string | null) => void;
+};
 
 const ROAD_STYLE: Record<RoadClass, { w: number; color: string; label: string; dash?: string }> = {
   major: { w: 9, color: "#9ca3af", label: "幹線道路" },
@@ -11,18 +22,7 @@ const ROAD_STYLE: Record<RoadClass, { w: number; color: string; label: string; d
   path: { w: 1.6, color: "#9ca3af", label: "歩道・遊歩道", dash: "4 3" },
 };
 
-// 現場中心を原点とした局所座標。y は北が上になるよう反転して描く。
-function makeProjector(c: { lat: number; lng: number }, half: number, size: number) {
-  const kx = 111320 * Math.cos((c.lat * Math.PI) / 180);
-  const ky = 110540;
-  const s = size / (half * 2);
-  return (lng: number, lat: number): [number, number] => [
-    size / 2 + (lng - c.lng) * kx * s,
-    size / 2 - (lat - c.lat) * ky * s,
-  ];
-}
-
-export default function OverviewCanvas({ center, radius, geojson }: Props) {
+export default function OverviewCanvas({ center, radius, geojson, annotations = [], selectedId = null, onSelect = () => {} }: Props) {
   const SIZE = 600;
   const half = radius * 1.05;
   const proj = makeProjector(center, half, SIZE);
@@ -43,7 +43,7 @@ export default function OverviewCanvas({ center, radius, geojson }: Props) {
 
   return (
     <div className="bg-white">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full h-auto border border-gray-300" role="img" aria-label="簡易見取り図">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full h-auto border border-gray-300" role="img" aria-label="簡易見取り図" onClick={() => onSelect(null)}>
         <defs>
           <clipPath id="ov-clip"><rect width={SIZE} height={SIZE} /></clipPath>
         </defs>
@@ -85,6 +85,7 @@ export default function OverviewCanvas({ center, radius, geojson }: Props) {
               {f.properties.name}
             </text>
           ))}
+          <AnnotationSvgLayer annotations={annotations} proj={proj} selectedId={selectedId} onSelect={onSelect} />
           <circle cx={cx} cy={cy} r={7} fill="#dc2626" stroke="#fff" strokeWidth={2} />
           <text x={cx + 10} y={cy + 4} fontSize={12} fontWeight="bold" fill="#dc2626" stroke="#fff" strokeWidth={3} paintOrder="stroke">現場</text>
         </g>

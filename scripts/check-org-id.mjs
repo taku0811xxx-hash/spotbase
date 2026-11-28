@@ -1,4 +1,4 @@
-// 【読み取り専用】バックアップ対象(/api/admin/backup の ORG_SCOPED_COLLECTIONS)の10コレクションについて、
+// 【読み取り専用】バックアップ対象(/api/admin/backup の ORG_SCOPED_COLLECTIONS)の11コレクションについて、
 // organizationId が無い・空のドキュメントの件数と、先頭5件のドキュメントIDを表示する。
 // このスクリプトは Firestore に対して .get() しか呼ばない(set / update / delete / add / batch は使わない)。
 // 取得するフィールドも organizationId のみ(select)で、他の中身は読み出さない。
@@ -54,6 +54,7 @@ const COLLECTIONS = [
   "field_notes",
   "user_locations",
   "location_histories",
+  "site_annotations",
 ];
 
 async function main() {
