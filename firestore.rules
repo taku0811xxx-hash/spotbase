@@ -11,8 +11,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // 呼び出しユーザーが組織に属しているか。users に organizationId が無い・空・文字列以外なら偽。
+    // 「ドキュメント側もユーザー側も組織IDが空/欠落 → 等しい」と評価されて通ることを防ぐ。
+    function hasOrg() {
+      return isSignedIn() &&
+        requesterProfile().get('organizationId', '') is string &&
+        requesterProfile().get('organizationId', '') != '';
+    }
+
+    // data側の organizationId が欠落・空の場合は get(..., null) / hasOrg() により必ず不一致になる。
     function sameOrg(data) {
-      return isSignedIn() && requesterProfile().organizationId == data.organizationId;
+      return hasOrg() && data.get('organizationId', null) == requesterProfile().organizationId;
     }
 
     function canView(data) {
@@ -26,7 +35,7 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isSignedIn() &&
-        (request.auth.uid == uid || requesterProfile().organizationId == resource.data.organizationId);
+        (request.auth.uid == uid || sameOrg(resource.data));
       allow write: if false;
     }
 
@@ -126,10 +135,13 @@ service cloud.firestore {
 
     match /user_locations/{uid} {
       // 自分の実機GPS移動経路: 本人のみ書き込み可能。閲覧は本人または同組織のみ
-      // (他クルーの移動経路参照機能を将来追加する際の下地として同組織読み取りも許可)
+      // (他クルーの移動経路参照機能を将来追加する際の下地として同組織読み取りも許可)。
+      // 書き込み時の organizationId は、必ず本人の所属組織と一致していること
+      // (他組織のIDを書いて、その組織のクルー位置に偽の人物を出すことを防ぐ)。
       allow read: if isSignedIn() &&
-        (request.auth.uid == uid || requesterProfile().organizationId == resource.data.organizationId);
-      allow create, update: if isSignedIn() && request.auth.uid == uid;
+        (request.auth.uid == uid || sameOrg(resource.data));
+      allow create, update: if isSignedIn() && request.auth.uid == uid &&
+        sameOrg(request.resource.data);
       allow delete: if false;
     }
 
@@ -201,9 +213,15 @@ service cloud.firestore {
       // `${uid}_${date}` で、本人のuidをdata.uidに保持する(lib/userPathHistory.ts
       // のsyncDailyLocationHistory参照)。GPSがOFF(user_locations側がisOnline:false)
       // になっても、こちらのログは消さずに保持する。
+      // 書き込みは、本人のuid・本人の所属組織・自分のuid始まりのドキュメントIDに限る。
       allow read: if isSignedIn() &&
-        (request.auth.uid == resource.data.uid || requesterProfile().organizationId == resource.data.organizationId);
-      allow create, update: if isSignedIn() && request.auth.uid == request.resource.data.uid;
+        (request.auth.uid == resource.data.uid || sameOrg(resource.data));
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.uid &&
+        docId.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}') &&
+        sameOrg(request.resource.data);
+      allow update: if isSignedIn() && request.auth.uid == resource.data.uid &&
+        request.auth.uid == request.resource.data.uid &&
+        sameOrg(request.resource.data);
       allow delete: if false;
     }
   }

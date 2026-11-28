@@ -21,6 +21,7 @@ export type VerifiedProfile = {
   category: string;
   accessLevel: "admin" | "member";
   name?: string;
+  organizationName?: string;
 };
 
 export type VerifyResult =
@@ -70,7 +71,9 @@ export async function verifyRequest(
 
   const snap = await getAdminDb().collection("users").doc(uid).get();
   const data = snap.data();
-  if (!snap.exists || !data || !data.organizationId) {
+  // 組織に属さない(organizationId が欠落・空・文字列以外)アカウントは、この共通ヘルパー経由の
+  // 全APIで403。「空同士が等しい」比較が起きないよう、ここで必ず弾く。
+  if (!snap.exists || !data || typeof data.organizationId !== "string" || data.organizationId.trim() === "") {
     return fail(403, "この操作を行う権限がありません");
   }
   const profile: VerifiedProfile = {
@@ -78,6 +81,7 @@ export async function verifyRequest(
     category: data.category,
     accessLevel: data.accessLevel === "admin" ? "admin" : "member",
     name: data.name,
+    organizationName: data.organizationName,
   };
   if (opts.admin && profile.accessLevel !== "admin") {
     return fail(403, "管理者のみ実行できます");

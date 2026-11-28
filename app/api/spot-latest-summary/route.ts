@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
-import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
+import { getAdminDb } from "@/lib/firebaseAdmin";
+import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { callAnthropicWithHaikuFallback } from "@/lib/anthropicModel";
 import { buildLatestInfoPrompt, type PromptFieldRecord } from "@/lib/latestInfoPrompt";
 import { ACTIVITY_ACTION_LABELS, type ActivityActionType, type LatestInfoSummary } from "@/lib/spotRecords";
@@ -24,16 +25,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "ANTHROPIC_API_KEY が設定されていません" }, { status: 500 });
   }
 
-  const idToken = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!idToken) {
-    return NextResponse.json({ error: "認証情報がありません" }, { status: 401 });
-  }
-  let uid: string;
-  try {
-    uid = (await getAdminAuth().verifyIdToken(idToken)).uid;
-  } catch {
-    return NextResponse.json({ error: "認証に失敗しました" }, { status: 401 });
-  }
+  const auth = await verifyRequest(req);
+  if (!auth.ok) return auth.response;
+  const profile = auth.profile;
 
   const { pinId } = (await req.json()) as { pinId?: string };
   if (!pinId) {
@@ -41,17 +35,16 @@ export async function POST(req: NextRequest) {
   }
 
   const db = getAdminDb();
-  const [profileSnap, pinSnap] = await Promise.all([
-    db.collection("users").doc(uid).get(),
-    db.collection("pins").doc(pinId).get(),
-  ]);
-  const profile = profileSnap.data();
+  const pinSnap = await db.collection("pins").doc(pinId).get();
   const pin = pinSnap.data();
-  if (!profile || !pin) {
+  if (!pin) {
     return NextResponse.json({ error: "対象が見つかりません" }, { status: 404 });
   }
-  // Firestoreルール(canView)と同じ条件: 同組織、かつ管理者または同分類
+  // Firestoreルール(canView)と同じ条件: 同組織、かつ管理者または同分類。
+  // 組織IDが空・欠落同士で「一致」と扱われないよう、両方が空でないことを必須にする。
   const allowed =
+    !!profile.organizationId &&
+    !!pin.organizationId &&
     profile.organizationId === pin.organizationId &&
     (profile.accessLevel === "admin" || profile.category === pin.category);
   if (!allowed) {

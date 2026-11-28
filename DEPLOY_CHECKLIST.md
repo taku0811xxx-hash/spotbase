@@ -95,7 +95,7 @@
 ## 5. 既知の未対応事項
 
 - **レート制限はメモリ上**(`lib/auth/verifyRequest.ts`): Vercelのサーバーレスではインスタンスごとに別カウントで、コールドスタートでリセットされる。厳密にするにはFirestore/Redisなどの共有ストアが必要。
-- **Storageの組織単位・所有者単位の制限なし**: パスに組織IDが無い(`pins/{pinId}/...`)ため、サインインしていれば他組織のパスも読める(URLを知っていれば)。組織の分離はFirestore側で担保。
+- **Storageの組織単位の制限は限定的**: `pins/` `dispatch_records/` はパスに組織IDが無いため「組織に所属していること」までしか要求できない(他組織のパスは、パスを知っていれば読める)。`spot_reports/{orgId}` は組織の一致まで検証する。組織の分離はFirestore側で担保。
 - **`pins` / `dispatch_records` の更新・削除ルール**: 同組織・同分類なら誰でも可。`organizationId` / `category` の書き換え禁止は未実装。
 - **`incidents` / `field_notes` のupdate**: `organizationId` の書き換え禁止は未実装。
 - **`dispatches` コレクション**: クライアントから全面禁止。機能(旧「出動」ログ)を復活させる場合はルールの作り直しが必要。
@@ -103,3 +103,22 @@
 - **backup**: `photo_*` と `breaking_alerts` は含まれない。organizationIdが無い古いドキュメントも含まれない(`scripts/check-org-id.mjs` で確認)。
 - **本番ビルドの環境変数**: `import/*` ルートはモジュール読み込み時にAdmin SDKを初期化するため、Firebaseの環境変数が無い環境ではビルドが失敗する。
 - **photoモードのビルド(`build:photo`)**: 今回の変更では未確認。`app/api` 以外でも `lib/authFetch.ts` を読み込むファイルがあるため、ここトレ！のビルドは別途確認すること。
+
+
+## 6. 組織ハードニング(security/org-hardening)のデプロイ
+
+組織に属さないアカウント(`users` が無い、または `organizationId` が空・欠落)を、全APIとFirestore/Storageルールで拒否する変更。
+
+### デプロイ前の確認
+1. 既存の全ユーザーの `users` に `organizationId` が入っていること(入っていないユーザーは、デプロイ後にFirestore・Storageすべてが使えなくなる)。`node scripts/check-org-id.mjs` 等で確認する。
+2. Storageルールは `firestore.get()` を使う(クロスサービスルール)。Storageのサービスエージェントに Firestore 参照権限が必要。
+   - ルールを初めて保存するとき、Firebaseコンソール / CLI が権限付与を促すことがある。表示されたら許可する。
+   - 確認: Google Cloud コンソール > IAM で、`service-<プロジェクト番号>@gcp-sa-firebasestorage.iam.gserviceaccount.com` に `Firebase Rules Firestore Service Agent`(`roles/firebaserules.firestoreServiceAgent`)が付いているか。
+   - 付いていない場合は、IAMでそのロールを付与する(手動付与の正確な手順は公式ドキュメントで確認すること)。
+   - 付与前にstorage.rulesを出すと、`pins/` `dispatch_records/` `spot_reports/` の読み書きが全員拒否される。
+
+### デプロイの順序
+1. アプリ(API): 組織なしを403にするAPI変更。先に出しても既存ユーザーには影響しない。
+2. `firebase deploy --only firestore:rules`
+3. 上記の権限を確認したうえで、`firebase deploy --only storage`
+4. デプロイ直後に、実機相当のアカウントで「写真のアップロード・表示」「クルー位置送信」を確認する。
