@@ -48,3 +48,6 @@ ios/App/App.xcodeproj/xcuserdata/
 ios/App/App/public/
 **/xcuserdata/
 **/DerivedData/
+
+# Firebaseエミュレータ/CLIのデバッグログ(firestore-debug.log, firebase-debug.log, ui-debug.log 等)
+*-debug.log
