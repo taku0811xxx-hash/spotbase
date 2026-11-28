@@ -39,6 +39,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /invites/{inviteId} {
+      // 招待リンク(pro専用)。トークンのSHA-256ハッシュ等を保持するため、クライアントからの
+      // 読み書きは全面禁止。Admin SDK(APIルート)からのみ扱う。
+      allow read, write: if false;
+    }
+
     match /pins/{pinId} {
       allow read: if canView(resource.data);
       allow create: if isSignedIn() && isOwnOrgData(request.resource.data);

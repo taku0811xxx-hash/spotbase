@@ -54,10 +54,23 @@ function fail(status: number, error: string): VerifyResult {
   return { ok: false, response: NextResponse.json({ error }, { status }) };
 }
 
+// 参加用API専用: allowNoOrg: true を明示したときだけ、組織に属さないアカウントも通す
+// (この場合は users を読まず、uid だけを返す。組織の判定は呼び出し側のトランザクション内で行う)。
+// 既定(allowNoOrg 未指定)は「組織なしは403」。admin と同時には指定できない。
+export type VerifyResultNoOrg = { ok: true; uid: string } | { ok: false; response: NextResponse };
+
 export async function verifyRequest(
   req: NextRequest | Request,
-  opts: { admin?: boolean; rateLimit?: RateLimitOption } = {}
-): Promise<VerifyResult> {
+  opts: { allowNoOrg: true; admin?: never; rateLimit?: RateLimitOption }
+): Promise<VerifyResultNoOrg>;
+export async function verifyRequest(
+  req: NextRequest | Request,
+  opts?: { admin?: boolean; rateLimit?: RateLimitOption; allowNoOrg?: false }
+): Promise<VerifyResult>;
+export async function verifyRequest(
+  req: NextRequest | Request,
+  opts: { admin?: boolean; rateLimit?: RateLimitOption; allowNoOrg?: boolean } = {}
+): Promise<VerifyResult | VerifyResultNoOrg> {
   const idToken = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!idToken) return fail(401, "認証情報がありません");
 
@@ -67,6 +80,13 @@ export async function verifyRequest(
   } catch (err) {
     console.error("verifyIdToken failed:", err instanceof Error ? err.message : err);
     return fail(401, "認証に失敗しました");
+  }
+
+  if (opts.allowNoOrg === true) {
+    if (opts.rateLimit && !checkRateLimit(uid, opts.rateLimit)) {
+      return fail(429, "リクエストが多すぎます。しばらく待ってからお試しください");
+    }
+    return { ok: true, uid };
   }
 
   const snap = await getAdminDb().collection("users").doc(uid).get();
