@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { deletePin, type Pin, type PinDrawing, type PinExif } from "@/lib/pins";
 import { APP_MODE } from "@/lib/config";
 import SpotRecordsTab from "./spot/SpotRecordsTab";
 import ConfirmDialog from "./ConfirmDialog";
+const SitePreviewSheet = dynamic(() => import("./SitePreview/SitePreviewSheet"), { ssr: false });
 import Toast, { type ToastState } from "./Toast";
 
 function PhotoGrid({ urls, alt }: { urls: string[]; alt: string }) {
@@ -293,6 +295,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   const [tab, setTab] = useState<string>("basic");
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const isPhotoMode = APP_MODE === "photo";
   const customFields = pin.customFields ?? [];
@@ -329,6 +332,10 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         onConfirm={handleDelete}
       />
 
+      {APP_MODE === "pro" && previewOpen && (
+        <SitePreviewSheet lat={pin.lat} lng={pin.lng} name={pin.name} onClose={() => setPreviewOpen(false)} />
+      )}
+
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -350,6 +357,14 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
           </p>
         </div>
         <div className="flex gap-2 flex-shrink-0">
+          {APP_MODE === "pro" && (
+            <button
+              onClick={() => setPreviewOpen(true)}
+              className="text-sm border border-blue-200 text-blue-700 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors"
+            >
+              事前確認
+            </button>
+          )}
           <Link
             href={`/pin/${pin.id}/edit`}
             className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50 hover:border-gray-400 hover:shadow-sm active:scale-[0.98] transition-all duration-150"
