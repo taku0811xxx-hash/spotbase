@@ -19,15 +19,15 @@ type OrgUser = {
 
 type InviteRow = {
   id: string;
-  status: "pending" | "claiming" | "used" | "revoked" | "expired";
+  status: "pending" | "used" | "revoked" | "expired";
   category: string;
+  email: string;
   createdAtMs: number;
   expiresAtMs: number;
   usedAtMs: number | null;
 };
 const INVITE_STATUS_LABEL: Record<InviteRow["status"], string> = {
   pending: "未使用",
-  claiming: "登録処理中",
   used: "使用済み",
   revoked: "取り消し",
   expired: "期限切れ",
@@ -81,6 +81,7 @@ export default function AdminUsersPage() {
   }
 
   const [invites, setInvites] = useState<InviteRow[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
   const [inviteCategory, setInviteCategory] = useState<UserCategory>("記者");
   const [inviteDays, setInviteDays] = useState<number>(7);
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -103,7 +104,7 @@ export default function AdminUsersPage() {
       const res = await authFetch("/api/admin/invites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: inviteCategory, expiresInDays: inviteDays, accessLevel: "member" }),
+        body: JSON.stringify({ email: inviteEmail, category: inviteCategory, expiresInDays: inviteDays, accessLevel: "member" }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -111,6 +112,7 @@ export default function AdminUsersPage() {
         return;
       }
       setIssuedLink(`${window.location.origin}/join/${data.token}`);
+      setInviteEmail("");
       loadInvites();
     } catch (err) {
       console.error(err);
@@ -288,8 +290,21 @@ export default function AdminUsersPage() {
           <div>
             <h2 className="font-semibold text-gray-900">招待リンクを発行</h2>
             <p className="text-xs text-gray-500 mt-1">
-              リンクを相手に送ると、本人がアカウントを登録できます(メールは自動送信されません。リンクをコピーして直接お送りください)。
+              リンクを相手に送ると、招待先のメールアドレスでログインしたアカウントが組織に参加できます(メールは自動送信されません。リンクをコピーして直接お送りください)。
               招待で作れるのは一般ユーザーのみです。管理者アカウントは、上の「新しいメンバーを追加」から作成してください。
+            </p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">招待先のメールアドレス</label>
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="相手が登録するアカウントのメールアドレス"
+              className={inputClass}
+            />
+            <p className="text-[11px] text-gray-400 mt-1">
+              相手がこのメールアドレスで新規登録(メール認証)したうえでリンクを開くと、参加できます。
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -313,7 +328,7 @@ export default function AdminUsersPage() {
           <button
             type="button"
             onClick={issueInvite}
-            disabled={inviteBusy}
+            disabled={inviteBusy || !inviteEmail.trim()}
             className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
           >
             {inviteBusy ? "発行中..." : "招待リンクを発行"}
@@ -339,6 +354,7 @@ export default function AdminUsersPage() {
               <thead>
                 <tr className="text-left text-xs text-gray-500 border-b">
                   <th className="py-1.5 font-medium">状態</th>
+                  <th className="py-1.5 font-medium">招待先</th>
                   <th className="py-1.5 font-medium">分類</th>
                   <th className="py-1.5 font-medium">発行日時</th>
                   <th className="py-1.5 font-medium">期限</th>
@@ -349,11 +365,12 @@ export default function AdminUsersPage() {
                 {invites.map((i) => (
                   <tr key={i.id} className="border-b border-gray-50">
                     <td className="py-1.5 text-gray-900">{INVITE_STATUS_LABEL[i.status]}</td>
+                    <td className="py-1.5 text-gray-600 break-all">{i.email}</td>
                     <td className="py-1.5 text-gray-600">{i.category}</td>
                     <td className="py-1.5 text-gray-600">{fmt(i.createdAtMs)}</td>
                     <td className="py-1.5 text-gray-600">{fmt(i.expiresAtMs)}</td>
                     <td className="py-1.5 text-right">
-                      {(i.status === "pending" || i.status === "claiming") && (
+                      {i.status === "pending" && (
                         <button type="button" onClick={() => revokeInvite(i.id)} className="text-xs text-red-600 hover:underline">
                           取り消し
                         </button>

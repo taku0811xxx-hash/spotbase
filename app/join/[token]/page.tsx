@@ -1,31 +1,29 @@
 "use client";
 
-// pro(SpotBase)専用: 招待リンクからのユーザー登録画面。
-// 権限・組織・分類は招待側(サーバー)で決まっており、ここでは選べない。
-// photo(ここトレ！)の /signup とは別パス・別実装。
+// pro(SpotBase)専用: 招待リンクから組織に参加する画面。
+// 参加の可否(メール認証・メール一致・招待の有効性・未所属)はすべてサーバー(/api/join/accept)が判定する。
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import { APP_MODE } from "@/lib/config";
-import { login } from "@/lib/auth";
-import { passwordProblem } from "@/lib/invites";
+import { useAuth } from "@/components/AuthProvider";
+import { authFetch } from "@/lib/authFetch";
+import { refreshEmailVerified, resendVerificationEmail } from "@/lib/auth";
 import Logo from "@/components/Logo";
-
-const inputClass =
-  "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent";
 
 export default function JoinPage() {
   const router = useRouter();
   const params = useParams<{ token: string }>();
   const token = params?.token ?? "";
+  const { user, profile, loading: authLoading } = useAuth();
 
   const [state, setState] = useState<"checking" | "valid" | "invalid">("checking");
   const [orgName, setOrgName] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [emailHint, setEmailHint] = useState("");
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
     if (APP_MODE !== "pro") {
@@ -44,6 +42,7 @@ export default function JoinPage() {
         if (cancelled) return;
         if (res.ok && data.valid) {
           setOrgName(data.organizationName ?? "");
+          setEmailHint(data.emailHint ?? "");
           setState("valid");
         } else {
           setState("invalid");
@@ -59,34 +58,57 @@ export default function JoinPage() {
 
   if (APP_MODE !== "pro") return null;
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  const nextParam = encodeURIComponent(`/join/${token}`);
+
+  async function handleAccept() {
     setError("");
-    const problem = passwordProblem(password);
-    if (problem) return setError(problem);
-    if (password !== passwordConfirm) return setError("パスワードと確認用パスワードが一致しません");
-    setSubmitting(true);
+    setBusy(true);
     try {
-      const res = await fetch("/api/join/register", {
+      const res = await authFetch("/api/join/accept", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, email, password, name }),
+        body: JSON.stringify({ token }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "登録できませんでした");
+        setError(data.error || "参加できませんでした");
         return;
       }
-      await login(email, password);
-      (document.activeElement as HTMLElement)?.blur();
-      router.push("/");
+      // プロフィールを読み込み直すため、全体を再読み込みしてトップへ
+      window.location.href = "/";
     } catch (err) {
       console.error(err);
-      setError("登録できませんでした。登録済みの場合はログイン画面からお試しください");
+      setError("参加できませんでした");
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
+
+  async function handleRefresh() {
+    setError("");
+    setInfo("");
+    try {
+      if (!(await refreshEmailVerified())) setInfo("まだ認証が完了していません。メールのリンクを開いてから、もう一度押してください");
+      setTick((n) => n + 1);
+    } catch (err) {
+      console.error(err);
+      setError("確認できませんでした。しばらくしてからお試しください");
+    }
+  }
+
+  async function handleResend() {
+    setError("");
+    setInfo("");
+    try {
+      await resendVerificationEmail();
+      setInfo("確認メールを再送しました");
+    } catch (err) {
+      console.error(err);
+      setError("再送できませんでした。しばらくしてからお試しください");
+    }
+  }
+
+  const msg = (cls: string, text: string) => <div className={`${cls} text-sm rounded-lg px-3 py-2 border`}>{text}</div>;
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -94,52 +116,65 @@ export default function JoinPage() {
         <div className="bg-gray-900 py-6 flex justify-center">
           <Logo className="text-white" size="lg" />
         </div>
-        <div className="p-8">
-          {state === "checking" && <p className="text-sm text-gray-500 text-center">招待を確認しています...</p>}
-          {state === "invalid" && (
+        <div className="p-8 space-y-4">
+          {(state === "checking" || authLoading) && <p className="text-sm text-gray-500 text-center">招待を確認しています...</p>}
+
+          {state === "invalid" && !authLoading && (
             <div className="text-center space-y-3">
               <h1 className="font-semibold text-gray-900">この招待リンクは利用できません</h1>
               <p className="text-sm text-gray-600">
-                期限切れ、使用済み、または取り消されている可能性があります。管理者に新しい招待リンクの発行を依頼してください。
+                期限切れ、使用済み、または取り消されている可能性があります。管理者に新しい招待の発行を依頼してください。
               </p>
-              <a href="/login" className="block text-xs text-gray-500 hover:underline">
-                ログイン画面へ
-              </a>
+              <Link href="/" className="block text-xs text-gray-500 hover:underline">トップへ</Link>
             </div>
           )}
-          {state === "valid" && (
-            <form onSubmit={handleSubmit} className="space-y-4">
+
+          {state === "valid" && !authLoading && (
+            <>
               <div>
-                <h1 className="font-semibold text-gray-900">アカウント登録</h1>
-                {orgName && <p className="text-xs text-gray-500 mt-1">{orgName}に招待されています</p>}
+                <h1 className="font-semibold text-gray-900">{orgName ? `${orgName}に参加` : "組織に参加"}</h1>
+                {emailHint && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    この招待は {emailHint} 宛てです。招待先と同じメールアドレスのアカウントでのみ参加できます。
+                  </p>
+                )}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">表示名</label>
-                <input required maxLength={50} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">ID(メールアドレス)</label>
-                <input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">パスワード(8文字以上)</label>
-                <input required type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">パスワード(確認)</label>
-                <input required type="password" autoComplete="new-password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} className={inputClass} />
-              </div>
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2">{error}</div>
+
+              {!user && (
+                <div className="space-y-2">
+                  <p className="text-sm text-gray-600">参加するには、ログインまたは新規登録をしてください。</p>
+                  <Link href={`/login?next=${nextParam}`} className="block w-full text-center bg-blue-600 text-white rounded-lg py-2.5 font-medium hover:bg-blue-700">
+                    ログイン
+                  </Link>
+                  <Link href={`/register?next=${nextParam}`} className="block w-full text-center border border-gray-300 rounded-lg py-2.5 text-sm text-gray-700 hover:bg-gray-50">
+                    新規登録
+                  </Link>
+                </div>
               )}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
-              >
-                {submitting ? "登録中..." : "登録する"}
-              </button>
-            </form>
+
+              {user && profile && msg("bg-amber-50 border-amber-200 text-amber-800", "このアカウントはすでに組織に所属しているため、参加できません。")}
+
+              {user && !profile && !user.emailVerified && (
+                <div className="space-y-2">
+                  {msg("bg-amber-50 border-amber-200 text-amber-800", "メールアドレスの認証が必要です。届いた確認メールのリンクを開いてください。")}
+                  <button type="button" onClick={handleRefresh} className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium hover:bg-blue-700">
+                    認証が完了したら再読み込み
+                  </button>
+                  <button type="button" onClick={handleResend} className="w-full text-center text-xs text-gray-500 hover:underline">
+                    確認メールを再送する
+                  </button>
+                </div>
+              )}
+
+              {user && !profile && user.emailVerified && (
+                <button type="button" onClick={handleAccept} disabled={busy} className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium hover:bg-blue-700 disabled:opacity-50">
+                  {busy ? "参加中..." : "参加する"}
+                </button>
+              )}
+
+              {info && msg("bg-blue-50 border-blue-200 text-blue-700", info)}
+              {error && msg("bg-red-50 border-red-200 text-red-700", error)}
+            </>
           )}
         </div>
       </div>

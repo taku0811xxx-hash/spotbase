@@ -3,7 +3,7 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { generateInviteToken, hashInviteToken } from "@/lib/inviteToken";
 import {
-  buildInviteDoc, effectiveStatus, isInviteCategory, parseExpiryDays,
+  buildInviteDoc, effectiveStatus, isInviteCategory, isValidEmail, parseExpiryDays,
   type InviteDoc,
 } from "@/lib/invites";
 
@@ -27,6 +27,9 @@ export async function POST(req: NextRequest) {
   if (!isInviteCategory(body.category)) {
     return NextResponse.json({ error: "分類が正しくありません" }, { status: 400 });
   }
+  if (!isValidEmail(body.email)) {
+    return NextResponse.json({ error: "招待先のメールアドレスが正しくありません" }, { status: 400 });
+  }
   const days = parseExpiryDays(body.expiresInDays);
   if (days === null) {
     return NextResponse.json({ error: "有効期限が正しくありません" }, { status: 400 });
@@ -36,6 +39,7 @@ export async function POST(req: NextRequest) {
   const now = Date.now();
   const doc = buildInviteDoc({
     tokenHash: hashInviteToken(token),
+    email: body.email,
     organizationId: profile.organizationId, // クライアント入力は使わない
     organizationName: profile.organizationName ?? "",
     category: body.category,
@@ -70,6 +74,7 @@ export async function GET(req: NextRequest) {
         id: i.id,
         status: effectiveStatus(i, now),
         category: i.category,
+        email: i.email ?? "", // 自組織の管理者にだけ返す
         createdAtMs: i.createdAtMs,
         expiresAtMs: i.expiresAtMs,
         usedAtMs: i.usedAtMs ?? null,
