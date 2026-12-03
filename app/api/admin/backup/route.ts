@@ -19,6 +19,8 @@ const ORG_SCOPED_COLLECTIONS = [
   "location_histories",
   "site_annotations",
 ];
+// site_overview_cache は含めない: OpenStreetMap から取り直せる派生データ(期限付きキャッシュ)で、
+// 復元する価値がなく、バックアップを大きくするだけのため。
 
 export async function GET(request: NextRequest) {
   // 管理者のみ(IDトークン検証+users.accessLevel === "admin")

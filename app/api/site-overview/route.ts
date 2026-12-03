@@ -1,47 +1,73 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { safeFetch } from "@/lib/safeFetch";
-import { buildOverpassQuery, isSparse, overpassToGeoJson } from "@/lib/siteOverview/toGeoJson";
-import { cacheKey, parseOverviewParams } from "@/lib/siteOverview/validate";
+import { buildOverpassQuery, isSparse, overpassToGeoJson, type OverpassResponse, type OverviewCollection } from "@/lib/siteOverview/toGeoJson";
+import { FAILURE_MESSAGES, fetchOverpass, type FailureKind } from "@/lib/siteOverview/fetchOverpass";
+import { getCachedOverview, prefetchOverview, type CacheTarget, type LiveResult } from "@/lib/siteOverview/cache";
+import { firestoreCacheStore } from "@/lib/siteOverview/firestoreStore";
+import { parseOverviewParams } from "@/lib/siteOverview/validate";
 
-// 事前確認の簡易見取り図用。OSMデータをOverpass APIからサーバー経由で取得する
-// (現場座標をブラウザから外部へ直接送らないため)。
-const OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter"; // ホスト固定
-const CACHE_TTL_MS = 5 * 60_000;
-const CACHE_MAX = 200;
-const cache = new Map<string, { at: number; body: unknown }>();
+// 事前確認の簡易見取り図用。OSMデータをOverpass APIからサーバー経由で取得し、
+// 組織ごとに Firestore へ30日キャッシュする(現場座標をブラウザから外部へ直接送らないため)。
+// 混雑時の Overpass は応答まで30〜46秒かかる(Vercel Hobby の Fluid compute の上限300秒以内)
+export const maxDuration = 60;
+
+async function fetchLive(t: CacheTarget): Promise<LiveResult<OverviewCollection, FailureKind>> {
+  try {
+    const result = await fetchOverpass(buildOverpassQuery(t.lat, t.lng, t.radius), (url, timeoutMs) =>
+      safeFetch(url, {
+        timeoutMs,
+        maxBytes: 3 * 1024 * 1024,
+        maxRedirects: 0,
+        headers: { "User-Agent": "SpotBase-site-overview/1.0", Accept: "application/json" },
+      })
+    );
+    if (!result.ok) {
+      console.error("site-overview failed:", result.kind, result.detail);
+      return { ok: false, kind: result.kind };
+    }
+    return { ok: true, geojson: overpassToGeoJson(result.data as OverpassResponse), partial: result.partial };
+  } catch (err) {
+    console.error("site-overview failed:", err instanceof Error ? err.message : err);
+    return { ok: false, kind: "unavailable" };
+  }
+}
 
 export async function GET(req: NextRequest) {
-  const auth = await verifyRequest(req, { rateLimit: { key: "site-overview", limit: 10 } });
+  const sp = req.nextUrl.searchParams;
+  const refresh = sp.get("refresh") === "1";
+  const prefetch = sp.get("prefetch") === "1";
+  // 事前取得と「更新」は、通常の閲覧とは別枠で数える
+  const rateLimit = refresh
+    ? { key: "site-overview-refresh", limit: 3 }
+    : prefetch
+      ? { key: "site-overview-prefetch", limit: 10 }
+      : { key: "site-overview", limit: 10 };
+  const auth = await verifyRequest(req, { rateLimit });
   if (!auth.ok) return auth.response;
 
-  const sp = req.nextUrl.searchParams;
   const parsed = parseOverviewParams({ lat: sp.get("lat"), lng: sp.get("lng"), radius: sp.get("radius") });
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const p = parsed.value;
 
-  const key = cacheKey(p);
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return NextResponse.json(hit.body);
+  // 組織は認証済みプロフィールから決める(クライアントの入力は使わない)
+  const options = {
+    store: firestoreCacheStore(),
+    organizationId: auth.profile.organizationId,
+    target: p,
+    fetchLive,
+  };
 
-  try {
-    const url = `${OVERPASS_ENDPOINT}?data=${encodeURIComponent(buildOverpassQuery(p.lat, p.lng, p.radius))}`;
-    const res = await safeFetch(url, {
-      timeoutMs: 20_000,
-      maxBytes: 3 * 1024 * 1024,
-      maxRedirects: 0,
-      headers: { "User-Agent": "SpotBase-site-overview/1.0", Accept: "application/json" },
-    });
-    if (res.status !== 200 || res.truncated) {
-      return NextResponse.json({ error: "地図データを取得できませんでした。時間をおいてお試しください" }, { status: 502 });
-    }
-    const geojson = overpassToGeoJson(JSON.parse(res.body));
-    const body = { center: { lat: p.lat, lng: p.lng }, radius: p.radius, geojson, sparse: isSparse(geojson) };
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-    cache.set(key, { at: Date.now(), body });
-    return NextResponse.json(body);
-  } catch (err) {
-    console.error("site-overview failed:", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: "地図データを取得できませんでした" }, { status: 502 });
+  // 事前取得でも応答前に取得を終える(応答後の処理はサーバーレスでは保証されないため)
+  if (prefetch) return NextResponse.json({ status: await prefetchOverview(options) });
+
+  const result = await getCachedOverview({ ...options, refresh });
+  if (!result.ok) {
+    return NextResponse.json({ error: FAILURE_MESSAGES[result.kind], kind: result.kind }, { status: 502 });
   }
+  const { geojson, partial, fetchedAt, stale, refreshFailed } = result;
+  return NextResponse.json({
+    center: { lat: p.lat, lng: p.lng }, radius: p.radius, geojson, sparse: isSparse(geojson),
+    partial, fetchedAt, stale, refreshFailed,
+  });
 }

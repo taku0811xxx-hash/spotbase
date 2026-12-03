@@ -34,7 +34,8 @@ const ROAD_CLASS: Record<string, RoadClass> = {
 // 地図データ取得クエリ(座標・半径は検証済みの数値のみ渡すこと)
 export function buildOverpassQuery(lat: number, lng: number, radius: number): string {
   const a = `(around:${radius},${lat},${lng})`;
-  return `[out:json][timeout:15];(
+  // maxsize を小さく宣言すると、混雑時でもサーバーに受け付けられやすい(既定は512MB)
+  return `[out:json][timeout:15][maxsize:33554432];(
 way["building"]${a};
 way["highway"]${a};
 way["amenity"="parking"]${a};

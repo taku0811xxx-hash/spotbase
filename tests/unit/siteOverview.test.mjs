@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseOverviewParams, cacheKey, MAX_RADIUS_M } from "../../lib/siteOverview/validate.ts";
+import { parseOverviewParams, MAX_RADIUS_M } from "../../lib/siteOverview/validate.ts";
 import { overpassToGeoJson, isSparse, buildOverpassQuery } from "../../lib/siteOverview/toGeoJson.ts";
 
 test("入力検証: 正常値と既定半径", () => {
@@ -18,9 +18,6 @@ test("入力検証: 半径の上限・下限", () => {
   assert.equal(parseOverviewParams({ lat: 35, lng: 139, radius: MAX_RADIUS_M + 1 }).ok, false);
   assert.equal(parseOverviewParams({ lat: 35, lng: 139, radius: 10 }).ok, false);
   assert.equal(parseOverviewParams({ lat: 35, lng: 139, radius: "x" }).ok, false);
-});
-test("キャッシュキー: 近い座標は同じキー", () => {
-  assert.equal(cacheKey({ lat: 35.681201, lng: 139.7671, radius: 210 }), cacheKey({ lat: 35.68122, lng: 139.76712, radius: 250 }));
 });
 test("クエリは数値のみを埋め込む", () => {
   assert.match(buildOverpassQuery(35.1, 139.2, 200), /around:200,35.1,139.2/);

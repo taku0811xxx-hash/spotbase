@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "./firebase";
+import { prefetchSiteOverview } from "./siteOverview/prefetch";
 import { compressImage } from "./imageCompression";
 import type { LatestInfoSummary } from "./spotRecords";
 
@@ -267,6 +268,7 @@ export async function createPin(input: NewPinInput): Promise<string> {
     recordedAt: serverTimestamp(),
   });
 
+  prefetchSiteOverview(input.lat, input.lng);
   return pinRef.id;
 }
 
@@ -304,6 +306,7 @@ export async function createQuickPin(input: QuickPinInput): Promise<string> {
     recordedBy: input.recordedBy,
     recordedAt: serverTimestamp(),
   });
+  prefetchSiteOverview(input.lat, input.lng);
   return pinRef.id;
 }
 
@@ -374,6 +377,11 @@ export async function updatePin(pinId: string, input: UpdatePinInput) {
     hazardPhotoUrls: [...existing.hazardPhotoUrls, ...addedHazardPhotoUrls],
     drawings,
   });
+
+  // 位置が変わった編集のときだけ
+  if (existing.lat !== input.lat || existing.lng !== input.lng) {
+    prefetchSiteOverview(input.lat, input.lng);
+  }
 }
 
 export async function deletePin(pinId: string) {

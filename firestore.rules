@@ -154,6 +154,11 @@ service cloud.firestore {
         (resource.data.createdBy == request.auth.uid || requesterProfile().accessLevel == "admin");
     }
 
+    match /site_overview_cache/{cacheId} {
+      // 簡易見取り図の取得結果キャッシュ。サーバー(Admin SDK)だけが読み書きする。
+      allow read, write: if false;
+    }
+
     match /activity_logs/{logId} {
       // 対応履歴: 監査性のため削除不可。編集(誤字・日付修正)は登録者本人または管理者のみ。
       allow read: if canView(resource.data);
