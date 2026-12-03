@@ -88,6 +88,72 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /site_annotations/{annId} {
+      // 事前確認の「現場メモ」(地図への描き込み)。閲覧はpinsと同じ(同組織かつ管理者/同分類)。
+      // 親ピンの閲覧制限を迂回されないよう、category は親ピンのものを複製して持たせ、
+      // create 時に get() で親ピンの organizationId / category との一致を検証する。
+      // 非管理者のクエリには organizationId と category の条件が必要(pinsと同じ)。
+      // 時刻(createdAt / updatedAt / lastConfirmedAt)は request.time のみ許可(確認日の偽装防止)。
+      // 名前(createdByName / updatedByName)は users.name との一致を検証する(uid が正、名前は表示用)。
+      // 頂点数は 1(point)/ 3〜50(polygon)。各頂点の中身はルールでは先頭3点までしか検証できない
+      // (ルール言語にループが無いため)。1ピンあたりの件数上限もルールでは数えられず、クライアント側制限。
+      function annKeysOk(d) {
+        return d.keys().hasOnly(['organizationId', 'category', 'pinId', 'kind', 'shape', 'points',
+          'label', 'note', 'lastConfirmedAt', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName',
+          'createdAt', 'updatedAt']) &&
+          d.keys().hasAll(['organizationId', 'category', 'pinId', 'kind', 'shape', 'points',
+          'label', 'note', 'lastConfirmedAt', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName',
+          'createdAt', 'updatedAt']);
+      }
+      function annPointOk(p) {
+        return p is map && p.keys().hasOnly(['lat', 'lng']) &&
+          p.lat is number && p.lng is number &&
+          p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;
+      }
+      function annContentOk(d) {
+        return d.kind in ['parking', 'power', 'entrance', 'line', 'caution', 'memo'] &&
+          d.shape in ['point', 'polygon'] &&
+          d.label is string && d.label.size() <= 40 &&
+          d.note is string && d.note.size() <= 1000 &&
+          d.pinId is string && d.pinId.size() > 0 && d.pinId.size() <= 128 &&
+          d.points is list &&
+          ((d.shape == 'point' && d.points.size() == 1 && annPointOk(d.points[0])) ||
+           (d.shape == 'polygon' && d.points.size() >= 3 && d.points.size() <= 50 &&
+            annPointOk(d.points[0]) && annPointOk(d.points[1]) && annPointOk(d.points[2])));
+      }
+      function annPin(d) {
+        return get(/databases/$(database)/documents/pins/$(d.pinId)).data;
+      }
+
+      allow read: if canView(resource.data);
+      allow create: if isSignedIn() && canView(request.resource.data) &&
+        annKeysOk(request.resource.data) && annContentOk(request.resource.data) &&
+        annPin(request.resource.data).get('organizationId', null) == request.resource.data.organizationId &&
+        annPin(request.resource.data).get('category', null) == request.resource.data.category &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.updatedBy == request.auth.uid &&
+        request.resource.data.createdByName == requesterProfile().get('name', '') &&
+        request.resource.data.updatedByName == requesterProfile().get('name', '') &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.lastConfirmedAt == request.time;
+      allow update: if canView(resource.data) &&
+        annKeysOk(request.resource.data) && annContentOk(request.resource.data) &&
+        request.resource.data.organizationId == resource.data.organizationId &&
+        request.resource.data.category == resource.data.category &&
+        request.resource.data.pinId == resource.data.pinId &&
+        request.resource.data.createdBy == resource.data.createdBy &&
+        request.resource.data.createdByName == resource.data.createdByName &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedBy == request.auth.uid &&
+        request.resource.data.updatedByName == requesterProfile().get('name', '') &&
+        request.resource.data.updatedAt == request.time &&
+        (request.resource.data.lastConfirmedAt == resource.data.lastConfirmedAt ||
+         request.resource.data.lastConfirmedAt == request.time);
+      allow delete: if canView(resource.data) &&
+        (resource.data.createdBy == request.auth.uid || requesterProfile().accessLevel == "admin");
+    }
+
     match /activity_logs/{logId} {
       // 対応履歴: 監査性のため削除不可。編集(誤字・日付修正)は登録者本人または管理者のみ。
       allow read: if canView(resource.data);

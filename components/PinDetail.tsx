@@ -4,6 +4,8 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAuth } from "./AuthProvider";
+import { deleteAnnotationsForPin } from "@/lib/siteAnnotations";
 import { deletePin, type Pin, type PinDrawing, type PinExif } from "@/lib/pins";
 import { APP_MODE } from "@/lib/config";
 import SpotRecordsTab from "./spot/SpotRecordsTab";
@@ -296,6 +298,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   const [toast, setToast] = useState<ToastState>(null);
   const [tab, setTab] = useState<string>("basic");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const { user, profile } = useAuth();
 
   const isPhotoMode = APP_MODE === "photo";
   const customFields = pin.customFields ?? [];
@@ -305,6 +308,14 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   async function handleDelete() {
     setDeleting(true);
     try {
+      // 描き込みの後始末はピン削除より先に(削除後は親ピンの確認ができず権限判定が通らないため)。ベストエフォート。
+      if (APP_MODE === "pro" && user && profile && pin.organizationId) {
+        await deleteAnnotationsForPin(
+          pin.id,
+          { organizationId: pin.organizationId, category: pin.category, isAdmin: profile.accessLevel === "admin" },
+          { uid: user.uid }
+        );
+      }
       await deletePin(pin.id);
       if (onDeleted) {
         onDeleted();
@@ -333,7 +344,8 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
       />
 
       {APP_MODE === "pro" && previewOpen && (
-        <SitePreviewSheet lat={pin.lat} lng={pin.lng} name={pin.name} onClose={() => setPreviewOpen(false)} />
+        <SitePreviewSheet lat={pin.lat} lng={pin.lng} name={pin.name} pinId={pin.id}
+          organizationId={pin.organizationId} category={pin.category} onClose={() => setPreviewOpen(false)} />
       )}
 
       <div className="flex items-start justify-between gap-3">

@@ -17,6 +17,7 @@ const ORG_SCOPED_COLLECTIONS = [
   "field_notes",
   "user_locations",
   "location_histories",
+  "site_annotations",
 ];
 
 export async function GET(request: NextRequest) {

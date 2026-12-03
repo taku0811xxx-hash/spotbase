@@ -1,11 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { authFetch } from "@/lib/authFetch";
 import { APP_MODE } from "@/lib/config";
 import type { OverviewCollection } from "@/lib/siteOverview/toGeoJson";
+import { useAuth } from "@/components/AuthProvider";
+import {
+  MAX_ANNOTATIONS_PER_PIN, MAX_POLYGON_POINTS, canDeleteAnnotation, confirmAnnotation, createAnnotation,
+  deleteAnnotation, formatDaysAgo, isPermissionError, subscribeAnnotations, updateAnnotation,
+  type AnnotationKind, type LatLng, type SiteAnnotation,
+} from "@/lib/siteAnnotations";
 import OverviewCanvas from "./OverviewCanvas";
+import AnnotationPanel from "./AnnotationPanel";
+import type { DraftState } from "./AnnotationLayer";
 
 const SiteMap = dynamic(() => import("./SiteMap"), { ssr: false });
 
@@ -17,9 +25,82 @@ function inJapanArea(lat: number, lng: number) {
   return lat >= 20 && lat <= 46.5 && lng >= 122 && lng <= 154.5;
 }
 
-type Props = { lat: number; lng: number; name: string; onClose: () => void };
+type Props = {
+  lat: number; lng: number; name: string; onClose: () => void;
+  pinId: string; organizationId: string; category: string;
+};
 
-export default function SitePreviewSheet({ lat, lng, name, onClose }: Props) {
+const NOT_READY = "描き込み機能は準備中です";
+
+export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organizationId, category }: Props) {
+  const { user, profile } = useAuth();
+  const isAdmin = profile?.accessLevel === "admin";
+  const [annotations, setAnnotations] = useState<SiteAnnotation[]>([]);
+  const [annReady, setAnnReady] = useState(true); // false: ルール未デプロイ等で購読できない
+  const [editMode, setEditMode] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<DraftState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (APP_MODE !== "pro" || !profile || !pinId) return;
+    return subscribeAnnotations(
+      pinId,
+      { organizationId, category, isAdmin },
+      (list) => { setAnnotations(list); setAnnReady(true); },
+      (e) => {
+        console.error("site_annotations", e);
+        setAnnReady(false);
+        setAnnotations([]);
+      }
+    );
+  }, [pinId, organizationId, category, isAdmin, profile]);
+
+  const selected = useMemo(() => annotations.find((a) => a.id === selectedId) ?? null, [annotations, selectedId]);
+  const actor = user && profile ? { uid: user.uid, name: profile.name ?? "" } : null;
+
+  const fail = (e: unknown) => setMessage(isPermissionError(e) ? NOT_READY : "保存に失敗しました。通信状況を確認してください。");
+
+  const startDraft = (kind: AnnotationKind) => {
+    if (annotations.length >= MAX_ANNOTATIONS_PER_PIN) {
+      setMessage(`この現場の記録は上限(${MAX_ANNOTATIONS_PER_PIN}件)に達しています。不要な記録を削除してください。`);
+      return;
+    }
+    setMessage(null);
+    setSelectedId(null);
+    setDraft({ kind, shape: kind === "parking" || kind === "caution" ? "polygon" : "point", points: [], label: "", note: "" });
+  };
+  const addPoint = (pt: LatLng) =>
+    setDraft((d) => {
+      if (!d) return d;
+      if (d.shape === "point") return { ...d, points: [pt] };
+      return d.points.length >= MAX_POLYGON_POINTS ? d : { ...d, points: [...d.points, pt] };
+    });
+  const movePoint = (i: number, pt: LatLng) =>
+    setDraft((d) => (d ? { ...d, points: d.points.map((q, j) => (j === i ? pt : q)) } : d));
+  const saveDraft = async () => {
+    if (!draft || !actor) return;
+    setBusy(true);
+    setMessage(null);
+    const body = { kind: draft.kind, shape: draft.shape, points: draft.points, label: draft.label.trim(), note: draft.note.trim() };
+    try {
+      if (draft.id) await updateAnnotation(draft.id, actor, body);
+      else await createAnnotation(pinId, { organizationId, category }, actor, body);
+      setDraft(null);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setMessage(null);
+    try { await fn(); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const leaveEdit = () => { setEditMode(false); setDraft(null); setMessage(null); };
+  const lastUpdated = annotations.reduce((m, a) => Math.max(m, a.updatedAt?.toMillis() ?? 0), 0);
   const [mode, setMode] = useState<Mode>("map");
   const [notice, setNotice] = useState<string | null>(null);
   const [data, setData] = useState<Overview | null>(null);
@@ -33,6 +114,7 @@ export default function SitePreviewSheet({ lat, lng, name, onClose }: Props) {
       return;
     }
     setNotice(null);
+    if (m === "overview") leaveEdit();
     setMode(m);
     if (m === "overview") loadOverview();
   };
@@ -85,11 +167,33 @@ export default function SitePreviewSheet({ lat, lng, name, onClose }: Props) {
         </div>
         {notice && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">{notice}</p>}
 
+        <div className="text-sm rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 flex items-center gap-2">
+          {!annReady ? (
+            <span className="text-gray-600">{NOT_READY}</span>
+          ) : annotations.length > 0 ? (
+            <span className="text-gray-800">この現場には {annotations.length} 件の記録があります(最終更新: {formatDaysAgo(Math.max(0, Math.floor((Date.now() - lastUpdated) / 86400000)))})</span>
+          ) : (
+            <span className="text-gray-700">この現場の記録はまだありません。駐車位置・電源・出入口などを描き込んでおくと、次回以降の事前確認に役立ちます。</span>
+          )}
+          {annReady && mode !== "overview" && (
+            <button type="button" onClick={() => (editMode ? leaveEdit() : setEditMode(true))}
+              className={`ml-auto shrink-0 min-h-10 px-3 rounded-lg text-sm font-medium ${editMode ? "bg-gray-800 text-white" : "bg-blue-600 text-white"}`}>
+              {editMode ? "編集を終える" : "編集モード"}
+            </button>
+          )}
+        </div>
+
         {mode !== "overview" && (
           <SiteMap
             key={mode}
             center={{ lat, lng }}
             mode={mode}
+            annotations={annotations}
+            selectedId={selectedId}
+            onSelect={(id) => { if (!draft) setSelectedId(id); }}
+            draft={draft}
+            onDraftPoint={addPoint}
+            onDraftMove={movePoint}
             onAerialError={(r) => {
               setNotice(`${r}地図に戻しました。`);
               setMode("map");
@@ -108,13 +212,42 @@ export default function SitePreviewSheet({ lat, lng, name, onClose }: Props) {
                     この地域は地図データが乏しく、見取り図の情報が十分ではありません。「航空写真」タブで周辺をご確認ください。
                   </p>
                 )}
-                <OverviewCanvas center={data.center} radius={data.radius} geojson={data.geojson} />
+                <OverviewCanvas center={data.center} radius={data.radius} geojson={data.geojson}
+                  annotations={annotations} selectedId={selectedId} onSelect={setSelectedId} />
                 <p className="text-xs text-gray-600 mt-2">
                   OpenStreetMap のデータに基づく概略図です。実際と異なる場合があります。電源・回線の情報は含みません。
                 </p>
                 <p className="text-xs text-gray-500">© OpenStreetMap contributors</p>
               </>
             )}
+          </div>
+        )}
+
+        {annReady && (selected || draft || editMode || message) && (
+          <div className="sticky bottom-0 -mx-4 -mb-4 px-4 py-3 bg-white border-t border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,.08)]">
+            <AnnotationPanel
+              editMode={editMode}
+              draft={draft}
+              selected={selected}
+              canDelete={!!user && !!selected && canDeleteAnnotation(selected, { uid: user.uid, isAdmin })}
+              busy={busy}
+              message={message}
+              onStartDraft={startDraft}
+              onChangeDraft={(patch) => setDraft((d) => (d ? { ...d, ...patch } : d))}
+              onUndo={() => setDraft((d) => (d ? { ...d, points: d.points.slice(0, -1) } : d))}
+              onSaveDraft={saveDraft}
+              onCancelDraft={() => { setDraft(null); setMessage(null); }}
+              onConfirm={(a) => actor && run(() => confirmAnnotation(a.id, actor))}
+              onEdit={(a) => {
+                setSelectedId(null);
+                setDraft({ id: a.id, kind: a.kind, shape: a.shape, points: a.points, label: a.label, note: a.note });
+              }}
+              onDelete={(a) => {
+                if (window.confirm("この描き込みを削除しますか?(元に戻せません)"))
+                  run(async () => { await deleteAnnotation(a.id); setSelectedId(null); });
+              }}
+              onClose={() => setSelectedId(null)}
+            />
           </div>
         )}
       </div>

@@ -2,11 +2,14 @@
 // (firebase emulators:exec が firestore・storage エミュレータを起動してから node --test を実行する)
 import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
+import firebase from "firebase/compat/app";
+import "firebase/compat/firestore";
 import {
   initializeTestEnvironment,
   assertFails,
   assertSucceeds,
 } from "@firebase/rules-unit-testing";
+import { buildInvitedUserDoc } from "../../lib/invites.ts";
 
 let env;
 before(async () => {
@@ -22,13 +25,14 @@ beforeEach(async () => {
   await env.clearStorage();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await db.doc("users/alice").set({ organizationId: "orgA", category: "記者", accessLevel: "member" });
-    await db.doc("users/admin").set({ organizationId: "orgA", category: "技術", accessLevel: "admin" });
+    await db.doc("users/alice").set({ organizationId: "orgA", category: "記者", accessLevel: "member", name: "Alice" });
+    await db.doc("users/carol").set({ organizationId: "orgA", category: "技術", accessLevel: "member", name: "Carol" });
+    await db.doc("users/admin").set({ organizationId: "orgA", category: "技術", accessLevel: "admin", name: "Admin" });
     // 組織に属さないアカウント(空文字・欠落・null)。users ドキュメントが無いケースは noorg-nodoc。
     await db.doc("users/noorg-empty").set({ organizationId: "", category: "", accessLevel: "member" });
     await db.doc("users/noorg-missing").set({ category: "記者", accessLevel: "member" });
     await db.doc("users/noorg-null").set({ organizationId: null, category: "記者", accessLevel: "member" });
-    await db.doc("users/bob").set({ organizationId: "orgB", category: "記者", accessLevel: "member" });
+    await db.doc("users/bob").set({ organizationId: "orgB", category: "記者", accessLevel: "member", name: "Bob" });
     await db.doc("invites/i1").set({ tokenHash: "x", organizationId: "orgA", status: "pending" });
     await db.doc("dispatches/d1").set({ pinId: "p1", date: "2026-01-01", recordedBy: "x", notes: "" });
   });
@@ -113,7 +117,7 @@ const NO_ORG_USERS = ["noorg-empty", "noorg-missing", "noorg-null", "noorg-nodoc
 // 組織IDで絞り込まれるコレクション(read/create/update/delete すべて拒否されるべきもの)
 const ORG_COLLECTIONS = [
   "pins", "dispatch_records", "field_records", "spot_reports", "activity_logs", "incidents", "field_notes",
-  "location_histories", "user_locations",
+  "location_histories", "user_locations", "site_annotations",
 ];
 async function seedOrgDocs() {
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -258,3 +262,159 @@ test("組織あり: Storage spot_reports/{orgId} は自組織のパスのみ", a
   await assertFails(b.ref("spot_reports/orgA/pin1/1-a.webp").getDownloadURL());
   await assertFails(env.unauthenticatedContext().storage().ref("spot_reports/orgA/pin1/1-a.webp").getDownloadURL());
 });
+
+
+// ================= site_annotations(事前確認の現場メモ) =================
+const TS = () => firebase.firestore.FieldValue.serverTimestamp();
+const annDoc = (uid, name, over = {}) => ({
+  organizationId: "orgA", category: "記者", pinId: "pA",
+  kind: "power", shape: "point", points: [{ lat: 35.0, lng: 139.0 }],
+  label: "電源", note: "メモ",
+  lastConfirmedAt: TS(), createdBy: uid, createdByName: name, updatedBy: uid, updatedByName: name,
+  createdAt: TS(), updatedAt: TS(),
+  ...over,
+});
+const poly = (n) => Array.from({ length: n }, (_, i) => ({ lat: 35 + i * 0.0001, lng: 139 + (i % 7) * 0.0001 }));
+async function seedAnn() {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc("pins/pA").set({ organizationId: "orgA", category: "記者" });
+    await db.doc("pins/pT").set({ organizationId: "orgA", category: "技術" });
+    await db.doc("pins/pB").set({ organizationId: "orgB", category: "記者" });
+    const base = { organizationId: "orgA", category: "記者", pinId: "pA", kind: "power", shape: "point",
+      points: [{ lat: 35, lng: 139 }], label: "電源", note: "", createdBy: "alice", createdByName: "Alice",
+      updatedBy: "alice", updatedByName: "Alice" };
+    await db.doc("site_annotations/a1").set({ ...base, lastConfirmedAt: new Date(2026, 0, 1), createdAt: new Date(2026, 0, 1), updatedAt: new Date(2026, 0, 1) });
+    await db.doc("site_annotations/t1").set({ ...base, category: "技術", pinId: "pT", createdBy: "carol", createdByName: "Carol", updatedBy: "carol", updatedByName: "Carol", lastConfirmedAt: new Date(2026, 0, 1), createdAt: new Date(2026, 0, 1), updatedAt: new Date(2026, 0, 1) });
+    await db.doc("site_annotations/b1").set({ ...base, organizationId: "orgB", pinId: "pB", createdBy: "bob", createdByName: "Bob", updatedBy: "bob", updatedByName: "Bob", lastConfirmedAt: new Date(2026, 0, 1), createdAt: new Date(2026, 0, 1), updatedAt: new Date(2026, 0, 1) });
+  });
+}
+const A = () => env.authenticatedContext("alice").firestore();
+
+test("site_annotations: 同組織・同分類は作成でき、他条件は拒否", async () => {
+  await seedAnn();
+  await assertSucceeds(A().doc("site_annotations/n1").set(annDoc("alice", "Alice")));
+  await assertSucceeds(A().doc("site_annotations/n2").set(annDoc("alice", "Alice", { shape: "polygon", kind: "parking", points: poly(3) })));
+  await assertSucceeds(A().doc("site_annotations/n3").set(annDoc("alice", "Alice", { shape: "polygon", kind: "caution", points: poly(50) })));
+  await assertFails(env.unauthenticatedContext().firestore().doc("site_annotations/x").set(annDoc("alice", "Alice")));
+  for (const uid of NO_ORG_USERS) {
+    await assertFails(env.authenticatedContext(uid).firestore().doc("site_annotations/x").set(annDoc(uid, "x")));
+  }
+});
+test("site_annotations: 他組織のピンへの作成・組織/分類の詐称は不可", async () => {
+  await seedAnn();
+  await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { pinId: "pB" })));
+  await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { organizationId: "orgB", pinId: "pB" })));
+  await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { pinId: "pT" }))); // 親ピンの分類と不一致
+  await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { pinId: "nonexistent" })));
+  await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { category: "技術", pinId: "pT" }))); // 自分の分類でない
+  await assertFails(env.authenticatedContext("bob").firestore().doc("site_annotations/x").set(annDoc("bob", "Bob", { organizationId: "orgB", pinId: "pA" })));
+});
+test("site_annotations: 分類違いの一般ユーザーは他分類のピンの描き込みを作れず読めない。管理者は読める・作れる", async () => {
+  await seedAnn();
+  const carol = env.authenticatedContext("carol").firestore();
+  await assertFails(carol.doc("site_annotations/a1").get());
+  await assertFails(carol.doc("site_annotations/x").set(annDoc("carol", "Carol", { pinId: "pA" })));
+  await assertFails(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
+  await assertSucceeds(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("category", "==", "技術").where("pinId", "==", "pT").get());
+  const admin = env.authenticatedContext("admin").firestore();
+  await assertSucceeds(admin.doc("site_annotations/a1").get());
+  await assertSucceeds(admin.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
+  await assertSucceeds(admin.doc("site_annotations/x").set(annDoc("admin", "Admin", { pinId: "pA" })));
+  await assertFails(admin.doc("site_annotations/b1").get());
+});
+test("site_annotations: 他組織は読めない(単体・クエリ)", async () => {
+  await seedAnn();
+  const bob = env.authenticatedContext("bob").firestore();
+  await assertFails(bob.doc("site_annotations/a1").get());
+  await assertFails(bob.collection("site_annotations").where("organizationId", "==", "orgA").where("category", "==", "記者").get());
+  await assertSucceeds(bob.collection("site_annotations").where("organizationId", "==", "orgB").where("category", "==", "記者").get());
+  await assertFails(A().doc("site_annotations/b1").get());
+});
+test("site_annotations: 種類・形・頂点数・文字数・キーの検証", async () => {
+  await seedAnn();
+  const bad = (over) => assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", over)));
+  await bad({ kind: "evil" });
+  await bad({ shape: "line" });
+  await bad({ shape: "polygon", points: poly(2) });
+  await bad({ shape: "polygon", points: poly(51) });
+  await bad({ shape: "point", points: poly(2) });
+  await bad({ points: [] });
+  await bad({ points: [{ lat: 200, lng: 0 }] });
+  await bad({ points: [{ lat: "1", lng: 0 }] });
+  await bad({ points: "x" });
+  await bad({ label: "あ".repeat(41) });
+  await bad({ note: "あ".repeat(1001) });
+  await bad({ label: 1 });
+  await bad({ extra: "x" });
+  await assertSucceeds(A().doc("site_annotations/ok").set(annDoc("alice", "Alice", { label: "あ".repeat(40), note: "あ".repeat(1000) })));
+});
+test("site_annotations: 作成者・名前・時刻の偽装は不可", async () => {
+  await seedAnn();
+  const bad = (over) => assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", over)));
+  await bad({ createdBy: "bob" });
+  await bad({ updatedBy: "bob" });
+  await bad({ createdByName: "Admin" });
+  await bad({ updatedByName: "Admin" });
+  await bad({ createdAt: new Date(2020, 0, 1) });
+  await bad({ updatedAt: new Date(2020, 0, 1) });
+  await bad({ lastConfirmedAt: new Date() }); // サーバー時刻以外
+});
+test("site_annotations: 更新(編集・確認した)と変更不可フィールド", async () => {
+  await seedAnn();
+  const carolOrg = env.authenticatedContext("admin").firestore(); // 別人(管理者)による編集も可
+  // 同組織の別メンバー(管理者)が編集・確認できる
+  await assertSucceeds(carolOrg.doc("site_annotations/a1").update({ label: "電源2", updatedBy: "admin", updatedByName: "Admin", updatedAt: TS() }));
+  await assertSucceeds(carolOrg.doc("site_annotations/a1").update({ lastConfirmedAt: TS(), updatedBy: "admin", updatedByName: "Admin", updatedAt: TS() }));
+  // 古い日付での「確認した」偽装は不可
+  await assertFails(A().doc("site_annotations/a1").update({ lastConfirmedAt: new Date(), updatedBy: "alice", updatedByName: "Alice", updatedAt: TS() }));
+  // updatedAt が request.time 以外は不可
+  await assertFails(A().doc("site_annotations/a1").update({ label: "x", updatedBy: "alice", updatedByName: "Alice", updatedAt: new Date() }));
+  // 不変フィールド
+  const ok = { updatedBy: "alice", updatedByName: "Alice", updatedAt: TS() };
+  await assertFails(A().doc("site_annotations/a1").update({ ...ok, organizationId: "orgB" }));
+  await assertFails(A().doc("site_annotations/a1").update({ ...ok, pinId: "pT" }));
+  await assertFails(A().doc("site_annotations/a1").update({ ...ok, category: "技術" }));
+  await assertFails(A().doc("site_annotations/a1").update({ ...ok, createdBy: "alice2" }));
+  await assertFails(A().doc("site_annotations/a1").update({ ...ok, createdAt: TS() }));
+  await assertFails(A().doc("site_annotations/a1").update({ ...ok, kind: "evil" }));
+  await assertFails(A().doc("site_annotations/a1").update({ ...ok, updatedBy: "bob" }));
+  // 他組織・他分類の一般ユーザーは更新不可
+  await assertFails(env.authenticatedContext("bob").firestore().doc("site_annotations/a1").update({ label: "x", updatedBy: "bob", updatedByName: "Bob", updatedAt: TS() }));
+  await assertFails(env.authenticatedContext("carol").firestore().doc("site_annotations/a1").update({ label: "x", updatedBy: "carol", updatedByName: "Carol", updatedAt: TS() }));
+});
+test("site_annotations: 削除は作成者か管理者のみ", async () => {
+  await seedAnn();
+  await assertFails(env.authenticatedContext("bob").firestore().doc("site_annotations/a1").delete());
+  await assertFails(env.authenticatedContext("carol").firestore().doc("site_annotations/a1").delete());
+  // alice は a1 の作成者
+  await assertSucceeds(A().doc("site_annotations/a1").delete());
+  // 作成者以外の同分類メンバー: n を alice が作り、別の同分類メンバーがいないため管理者で確認
+  await assertSucceeds(env.authenticatedContext("admin").firestore().doc("site_annotations/t1").delete());
+  await assertFails(env.authenticatedContext("admin").firestore().doc("site_annotations/b1").delete());
+});
+test("site_annotations: 作成者でも一般ユーザーが他人の描き込みは削除不可", async () => {
+  await seedAnn();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("users/alice2").set({ organizationId: "orgA", category: "記者", accessLevel: "member", name: "Alice2" });
+  });
+  await assertFails(env.authenticatedContext("alice2").firestore().doc("site_annotations/a1").delete());
+});
+
+// users ドキュメントを、実際の作成経路と同じ形で用意して描き込みを作成できることを確認する。
+const invite = { organizationId: "orgA", organizationName: "A", category: "記者", createdBy: "admin" };
+const userShapes = {
+  "招待で参加(表示名あり)": buildInvitedUserDoc(invite, { displayName: " 招待 太郎 ", email: "i@example.com" }, new Date()),
+  "招待で参加(表示名なし)": buildInvitedUserDoc(invite, { displayName: null, email: "noname@example.com" }, new Date()),
+  // app/api/admin/create-user/route.ts が書く形
+  "create-userで作成": { name: "作成 花子", email: "c@example.com", organizationId: "orgA", organizationName: "A", category: "記者", accessLevel: "member", createdAt: new Date() },
+};
+for (const [label, userDoc] of Object.entries(userShapes)) {
+  test(`site_annotations: ${label}のユーザーは作成・確認できる`, async () => {
+    await seedAnn();
+    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc("users/newbie").set(userDoc); });
+    const db = env.authenticatedContext("newbie").firestore();
+    await assertSucceeds(db.doc("site_annotations/n").set(annDoc("newbie", userDoc.name)));
+    await assertSucceeds(db.doc("site_annotations/n").update({ lastConfirmedAt: TS(), updatedBy: "newbie", updatedByName: userDoc.name, updatedAt: TS() }));
+  });
+}
