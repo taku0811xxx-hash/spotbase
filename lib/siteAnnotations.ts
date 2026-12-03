@@ -3,6 +3,9 @@ import {
   Timestamp, updateDoc, where, type Unsubscribe,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { ANNOTATION_KINDS, MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, parseAnnotationData } from "./siteAnnotationParse";
+
+export { ANNOTATION_KINDS, MAX_POLYGON_POINTS, MIN_POLYGON_POINTS };
 
 // SpotBase本体(pro)専用: 事前確認の「現場メモ」(地図への描き込み)。
 // トップレベルの site_annotations に置き、organizationId / category(親ピンのものを複製)で
@@ -10,7 +13,6 @@ import { db } from "./firebase";
 // 作成者・更新者は uid が正で、名前(createdByName / updatedByName)は表示用の複製。
 // ルールは users.name との一致を検証するが、後から users.name が変わっても過去の名前は更新されない。
 
-export const ANNOTATION_KINDS = ["parking", "power", "entrance", "line", "caution", "memo"] as const;
 export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
 export type AnnotationShape = "point" | "polygon";
 export type LatLng = { lat: number; lng: number };
@@ -24,8 +26,6 @@ export const KIND_META: Record<AnnotationKind, { label: string; icon: string; co
   memo: { label: "メモ", icon: "✎", color: "#4b5563", hint: "その他" },
 };
 
-export const MAX_POLYGON_POINTS = 50;
-export const MIN_POLYGON_POINTS = 3;
 export const MAX_LABEL = 40;
 export const MAX_NOTE = 1000;
 // 1ピンあたりの件数上限。Firestoreルールでは件数を数えられないため、クライアント側のみの制限。
@@ -93,7 +93,11 @@ export function subscribeAnnotations(
 ): Unsubscribe {
   return onSnapshot(
     buildQuery(pinId, scope),
-    (snap) => onData(snap.docs.map((d) => ({ id: d.id, ...(d.data({ serverTimestamps: "estimate" }) as Omit<SiteAnnotation, "id">) }))),
+    // 地図・航空写真・見取り図のレイヤーはすべてこの結果だけを描くので、不正データはここで一括して除く。
+    (snap) => onData(snap.docs.flatMap((d) => {
+      const data = parseAnnotationData(d.data({ serverTimestamps: "estimate" }));
+      return data ? [{ ...(data as Omit<SiteAnnotation, "id">), id: d.id }] : [];
+    })),
     onError
   );
 }

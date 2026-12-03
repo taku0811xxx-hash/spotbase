@@ -58,7 +58,7 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
   }, [pinId, organizationId, category, isAdmin, profile]);
 
   const selected = useMemo(() => annotations.find((a) => a.id === selectedId) ?? null, [annotations, selectedId]);
-  const actor = user && profile ? { uid: user.uid, name: profile.name } : null;
+  const actor = user && profile ? { uid: user.uid, name: profile.name ?? "" } : null;
 
   const fail = (e: unknown) => setMessage(isPermissionError(e) ? NOT_READY : "保存に失敗しました。通信状況を確認してください。");
 

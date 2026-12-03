@@ -9,6 +9,7 @@ import {
   assertFails,
   assertSucceeds,
 } from "@firebase/rules-unit-testing";
+import { buildInvitedUserDoc } from "../../lib/invites.ts";
 
 let env;
 before(async () => {
@@ -399,3 +400,21 @@ test("site_annotations: 作成者でも一般ユーザーが他人の描き込�
   });
   await assertFails(env.authenticatedContext("alice2").firestore().doc("site_annotations/a1").delete());
 });
+
+// users ドキュメントを、実際の作成経路と同じ形で用意して描き込みを作成できることを確認する。
+const invite = { organizationId: "orgA", organizationName: "A", category: "記者", createdBy: "admin" };
+const userShapes = {
+  "招待で参加(表示名あり)": buildInvitedUserDoc(invite, { displayName: " 招待 太郎 ", email: "i@example.com" }, new Date()),
+  "招待で参加(表示名なし)": buildInvitedUserDoc(invite, { displayName: null, email: "noname@example.com" }, new Date()),
+  // app/api/admin/create-user/route.ts が書く形
+  "create-userで作成": { name: "作成 花子", email: "c@example.com", organizationId: "orgA", organizationName: "A", category: "記者", accessLevel: "member", createdAt: new Date() },
+};
+for (const [label, userDoc] of Object.entries(userShapes)) {
+  test(`site_annotations: ${label}のユーザーは作成・確認できる`, async () => {
+    await seedAnn();
+    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc("users/newbie").set(userDoc); });
+    const db = env.authenticatedContext("newbie").firestore();
+    await assertSucceeds(db.doc("site_annotations/n").set(annDoc("newbie", userDoc.name)));
+    await assertSucceeds(db.doc("site_annotations/n").update({ lastConfirmedAt: TS(), updatedBy: "newbie", updatedByName: userDoc.name, updatedAt: TS() }));
+  });
+}
