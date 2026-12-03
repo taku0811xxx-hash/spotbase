@@ -18,7 +18,7 @@ import type { DraftState } from "./AnnotationLayer";
 const SiteMap = dynamic(() => import("./SiteMap"), { ssr: false });
 
 type Mode = "map" | "aerial" | "overview";
-type Overview = { center: { lat: number; lng: number }; radius: number; geojson: OverviewCollection; sparse: boolean; partial?: boolean };
+type Overview = { center: { lat: number; lng: number }; radius: number; geojson: OverviewCollection; sparse: boolean; partial?: boolean; fetchedAt?: number; stale?: boolean; refreshFailed?: boolean };
 
 // 国土地理院シームレス空中写真の概ねの提供範囲(日本周辺)
 function inJapanArea(lat: number, lng: number) {
@@ -120,12 +120,13 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
     if (m === "overview") loadOverview();
   };
 
-  const loadOverview = (radius = 250) => {
-    if (data || loading) return;
+  // refresh: キャッシュを使わずに取り直す。失敗しても表示中の見取り図は残す
+  const loadOverview = (radius = 250, refresh = false) => {
+    if (loading || (data && !refresh)) return;
     setLoading(true);
     setError(null);
     setTooLarge(false);
-    authFetch(`/api/site-overview?lat=${lat}&lng=${lng}&radius=${radius}`)
+    authFetch(`/api/site-overview?lat=${lat}&lng=${lng}&radius=${radius}${refresh ? "&refresh=1" : ""}`)
       .then(async (res) => {
         const j = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -208,11 +209,17 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
 
         {mode === "overview" && (
           <div>
-            {loading && <p className="text-sm text-gray-500 py-8 text-center">見取り図を生成中…(混雑時は1分ほどかかります)</p>}
+            {loading && (
+              <p role="status" className={`text-sm text-gray-500 text-center ${data ? "py-2" : "py-8"}`}>
+                {data ? "見取り図を更新中…" : "見取り図を生成中…"}
+                <br />
+                混雑時は、最大1分ほどかかります。待つ間に「地図」「航空写真」タブへ切り替えられます。
+              </p>
+            )}
             {error && (
               <div className="py-4 space-y-2">
                 <p className="text-sm text-red-600">{error}</p>
-                <button type="button" onClick={() => loadOverview(tooLarge ? 150 : 250)}
+                <button type="button" onClick={() => loadOverview(tooLarge ? 150 : 250, !!data)}
                   className="min-h-10 px-4 rounded-lg text-sm font-medium bg-blue-600 text-white">
                   {tooLarge ? "範囲を150mに縮めて再試行" : "再試行"}
                 </button>
@@ -220,6 +227,22 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
             )}
             {data && (
               <>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-xs text-gray-600">
+                    {data.fetchedAt ? `取得日: ${new Date(data.fetchedAt).toLocaleDateString("ja-JP")}` : ""}
+                  </span>
+                  <button type="button" disabled={loading} onClick={() => loadOverview(data.radius, true)}
+                    className="min-h-10 px-3 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 disabled:opacity-50">
+                    更新
+                  </button>
+                </div>
+                {(data.stale || data.refreshFailed) && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mb-2">
+                    {data.stale
+                      ? "古い情報です。最新の地図データを取得できなかったため、以前に取得した見取り図を表示しています。"
+                      : "更新できなかったため、前回取得した見取り図を表示しています。"}
+                  </p>
+                )}
                 {data.sparse && (
                   <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mb-2">
                     この地域は地図データが乏しく、見取り図の情報が十分ではありません。「航空写真」タブで周辺をご確認ください。

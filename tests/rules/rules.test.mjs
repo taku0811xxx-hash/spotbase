@@ -418,3 +418,19 @@ for (const [label, userDoc] of Object.entries(userShapes)) {
     await assertSucceeds(db.doc("site_annotations/n").update({ lastConfirmedAt: TS(), updatedBy: "newbie", updatedByName: userDoc.name, updatedAt: TS() }));
   });
 }
+
+// ================= site_overview_cache(サーバー専用) =================
+for (const uid of [null, "alice", "admin", "bob"]) {
+  test(`site_overview_cache: ${uid ?? "未ログイン"}は読み取り・一覧・作成・更新・削除すべて不可`, async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("site_overview_cache/orgA_35.623_139.748_250").set({ organizationId: "orgA" });
+    });
+    const db = (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+    const ref = db.doc("site_overview_cache/orgA_35.623_139.748_250");
+    await assertFails(ref.get());
+    await assertFails(db.collection("site_overview_cache").where("organizationId", "==", "orgA").get());
+    await assertFails(db.doc("site_overview_cache/new").set({ organizationId: "orgA" }));
+    await assertFails(ref.update({ partial: true }));
+    await assertFails(ref.delete());
+  });
+}

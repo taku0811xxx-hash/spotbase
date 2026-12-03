@@ -1,4 +1,4 @@
-// Overpass のフォールバックと失敗分類の単体テスト。実行: npm run test:unit
+// Overpass の再試行と失敗分類の単体テスト。実行: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fetchOverpass, OVERPASS_ATTEMPTS, OVERPASS_BUDGET_MS, ELEMENT_LIMIT } from "../../lib/siteOverview/fetchOverpass.ts";
@@ -22,31 +22,30 @@ function fake(responses, elapse = []) {
     },
   };
 }
-const run = (f) => fetchOverpass("q", f.fetcher, f.now);
+const run = (f) => fetchOverpass("q", f.fetcher, f.now, async () => {});
 
 test("本家が成功すれば1回だけ", async () => {
   const f = fake([ok()]);
   assert.equal((await run(f)).ok, true);
   assert.deepEqual(f.calls.map((c) => c.host), ["overpass-api.de"]);
 });
-test("順序: 本家 → ミラー → 本家の再試行", async () => {
-  const f = fake([status(502), new Error("timeout"), ok()], [1000, 8000]);
+test("再試行は本家だけ(第三者のサーバーに座標を送らない)", async () => {
+  assert.ok(OVERPASS_ATTEMPTS.every((a) => new URL(a.url).hostname === "overpass-api.de"));
+  const f = fake([status(502), ok()]);
   assert.equal((await run(f)).ok, true);
-  assert.deepEqual(f.calls.map((c) => c.host), ["overpass-api.de", "overpass.private.coffee", "overpass-api.de"]);
+  assert.deepEqual(f.calls.map((c) => c.host), ["overpass-api.de", "overpass-api.de"]);
 });
 test("全体の持ち時間を超えない / 使い切ったら次を試さない", async () => {
-  const total = OVERPASS_ATTEMPTS.reduce((s, a) => s + a.timeoutMs, 0);
-  assert.ok(total > OVERPASS_BUDGET_MS && OVERPASS_BUDGET_MS < 60_000);
-  const f = fake([new Error("timeout"), new Error("timeout")], [45_000, 8_000]);
-  const r = await run(f);
-  assert.equal(r.kind, "busy");
-  assert.equal(f.calls.length, 2);
+  assert.ok(OVERPASS_BUDGET_MS < 60_000);
+  const f = fake([new Error("timeout"), ok()], [52_000]);
+  assert.equal((await run(f)).kind, "busy");
+  assert.equal(f.calls.length, 1);
 });
 test("失敗の分類: 混雑 / その他", async () => {
-  for (const s of [429, 502, 503, 504]) assert.equal((await run(fake([status(s), status(s), status(s)]))).kind, "busy");
-  assert.equal((await run(fake([status(400), status(400), status(400)]))).kind, "unavailable");
+  for (const s of [429, 502, 503, 504]) assert.equal((await run(fake([status(s), status(s)]))).kind, "busy");
+  assert.equal((await run(fake([status(400), status(400)]))).kind, "unavailable");
   const bad = { status: 200, truncated: false, body: "<html>" };
-  assert.equal((await run(fake([bad, bad, bad]))).kind, "unavailable");
+  assert.equal((await run(fake([bad, bad]))).kind, "unavailable");
 });
 test("サイズ超過・メモリ不足は too_large で打ち切る", async () => {
   for (const res of [{ status: 200, truncated: true, body: "{" }, ok(0, { remark: "runtime error: Query run out of memory" })]) {

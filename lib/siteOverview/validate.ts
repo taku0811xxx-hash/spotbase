@@ -26,8 +26,3 @@ export function parseOverviewParams(input: { lat?: unknown; lng?: unknown; radiu
   }
   return { ok: true, value: { lat, lng, radius: Math.round(radius) } };
 }
-
-// キャッシュ用キー。座標を約11m単位(小数4桁)に丸め、半径は50m刻みに丸める。
-export function cacheKey(p: OverviewParams): string {
-  return `${p.lat.toFixed(4)},${p.lng.toFixed(4)},${Math.ceil(p.radius / 50) * 50}`;
-}
