@@ -350,7 +350,8 @@ export default function AdminUsersPage() {
             </div>
           )}
           {invites.length > 0 && (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-gray-500 border-b">
                   <th className="py-1.5 font-medium">状態</th>
@@ -380,6 +381,7 @@ export default function AdminUsersPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
 
@@ -392,7 +394,8 @@ export default function AdminUsersPage() {
             <p className="text-sm text-gray-500">メンバーがいません</p>
           )}
           {!loadingUsers && users.length > 0 && (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-gray-500 border-b">
                   <th className="py-1.5 font-medium">名前</th>
@@ -414,6 +417,7 @@ export default function AdminUsersPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
       </div>

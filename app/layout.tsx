@@ -11,7 +11,7 @@ import { APP_MODE, APP_MODE_META } from "@/lib/config";
 const notoSans = Noto_Sans_JP({ weight: ["400", "500", "700"], preload: false, variable: "--font-noto" });
 const mincho = Shippori_Mincho_B1({ weight: ["700", "800"], preload: false, variable: "--font-mincho" });
 const fraunces = Fraunces({ weight: "900", style: "italic", preload: false, variable: "--font-fraunces" });
-const rounded = M_PLUS_Rounded_1c({ weight: ["400", "700", "800"], preload: false, variable: "--font-mplus" });
+const rounded = M_PLUS_Rounded_1c({ weight: ["400", "700", "800"], preload: false, adjustFontFallback: false, variable: "--font-mplus" });
 
 const FONT_VARIABLES =
   APP_MODE === "photo"

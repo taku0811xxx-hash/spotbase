@@ -81,7 +81,7 @@ export default function FieldNoteForm({
                 onClick={() => setCategory(value)}
                 className={`whitespace-nowrap text-[11px] sm:text-xs rounded-md border px-1.5 py-2 font-medium tracking-wide transition-colors ${
                   category === value
-                    ? "bg-slate-800 text-white border-slate-800"
+                    ? "bg-accent text-white border-accent"
                     : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                 }`}
               >
@@ -104,7 +104,7 @@ export default function FieldNoteForm({
               onClick={() => toggleTag(tag)}
               className={`text-[11px] sm:text-xs rounded-full border px-2.5 py-1 font-medium transition-colors ${
                 selectedTags.includes(tag)
-                  ? "bg-slate-700 text-white border-slate-700"
+                  ? "bg-accent text-white border-accent"
                   : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
               }`}
             >
@@ -178,7 +178,7 @@ export default function FieldNoteForm({
         >
           <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex items-center justify-between gap-2">
             <h2 className="font-bold text-lg text-gray-900">現場情報を投稿</h2>
-            <button
+            <button aria-label="閉じる"
               type="button"
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 text-2xl leading-none"

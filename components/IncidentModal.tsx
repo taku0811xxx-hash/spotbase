@@ -81,7 +81,7 @@ export default function IncidentModal({ incident, onClose, onMapClick }: Props) 
                 </h2>
               </div>
             </div>
-            <button
+            <button aria-label="閉じる"
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 text-2xl leading-none flex-shrink-0"
             >

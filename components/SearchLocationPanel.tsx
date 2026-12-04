@@ -117,7 +117,7 @@ export default function SearchLocationPanel({
         <div className="border-t pt-3 space-y-3">
           <RoadSuggestionsSection
             title="駐車できそうな道路(青線)"
-            colorDotClass="bg-blue-600"
+            colorDotClass="bg-[#2563eb]"
             roadSuggestions={roadSuggestions}
             loading={loadingRoads}
             emptyMessage="近くに車線数の多い道路データが見つかりませんでした"
@@ -127,7 +127,7 @@ export default function SearchLocationPanel({
           />
           <RoadSuggestionsSection
             title="駐停車できそうな道路(緑の破線)"
-            colorDotClass="bg-green-600"
+            colorDotClass="bg-[#16a34a]"
             roadSuggestions={stopSuggestions}
             loading={loadingStops}
             emptyMessage="近くに道路データが見つかりませんでした"

@@ -276,6 +276,139 @@ body.sb-pro {
 .sb-pro .leaflet-tooltip { font-size: 14px; font-weight: 700; color: var(--color-ink); }
 .sb-pro .leaflet-control-attribution { font-size: 14px; color: var(--color-ink); }
 
+/* ============================================================
+   pro の既存画面(Tailwindの gray/blue/red などを直接書いている箇所)を
+   まとめてトークンに寄せる。body.sb-pro の中だけに効き、photo には影響しない。
+   ============================================================ */
+.sb-pro {
+  --color-gray-50: #f3efe7;
+  --color-gray-100: #eae4d8;
+  --color-gray-200: #d5cec0;
+  --color-gray-300: #b9b1a2;
+  --color-gray-400: #6b655a;
+  --color-gray-500: #403c35;
+  --color-gray-600: #403c35;
+  --color-gray-700: #403c35;
+  --color-gray-800: #1c1b19;
+  --color-gray-900: #1c1b19;
+  --color-slate-50: #f3efe7;
+  --color-slate-100: #eae4d8;
+  --color-slate-200: #d5cec0;
+  --color-slate-300: #b9b1a2;
+  --color-slate-400: #6b655a;
+  --color-slate-500: #403c35;
+  --color-slate-600: #403c35;
+  --color-slate-700: #403c35;
+  --color-slate-800: #1c1b19;
+  --color-slate-900: #1c1b19;
+  --color-blue-50: #f6ece4;
+  --color-blue-100: #f3e2d6;
+  --color-blue-200: #e0bfa9;
+  --color-blue-300: #c9906c;
+  --color-blue-400: #c2410c;
+  --color-blue-500: #c2410c;
+  --color-blue-600: #c2410c;
+  --color-blue-700: #9a3412;
+  --color-blue-800: #7c2d0a;
+  --color-blue-900: #5b240b;
+  --color-indigo-50: #f6ece4;
+  --color-indigo-100: #f3e2d6;
+  --color-indigo-200: #e0bfa9;
+  --color-indigo-300: #c9906c;
+  --color-indigo-400: #c2410c;
+  --color-indigo-500: #c2410c;
+  --color-indigo-600: #c2410c;
+  --color-indigo-700: #9a3412;
+  --color-indigo-800: #7c2d0a;
+  --color-indigo-900: #5b240b;
+  --color-red-50: #fbe3d6;
+  --color-red-100: #fbe3d6;
+  --color-red-200: #d9a48a;
+  --color-red-300: #9a3412;
+  --color-red-400: #9a3412;
+  --color-red-500: #9a3412;
+  --color-red-600: #9a3412;
+  --color-red-700: #7c2d0a;
+  --color-red-800: #7c2d0a;
+  --color-red-900: #5b240b;
+  --color-green-50: #e6efe4;
+  --color-green-100: #dcead9;
+  --color-green-200: #a9c4ab;
+  --color-green-300: #6f9a7a;
+  --color-green-400: #2f6b3f;
+  --color-green-500: #2f6b3f;
+  --color-green-600: #2f6b3f;
+  --color-green-700: #245531;
+  --color-green-800: #1f4829;
+  --color-green-900: #17361f;
+  --color-amber-50: #fcedd6;
+  --color-amber-100: #f8e0bb;
+  --color-amber-200: #dcb375;
+  --color-amber-300: #b7791f;
+  --color-amber-400: #92590a;
+  --color-amber-500: #92590a;
+  --color-amber-600: #8a4b08;
+  --color-amber-700: #7c2d0a;
+  --color-amber-800: #6b2a09;
+  --color-amber-900: #5b240b;
+  --color-yellow-50: #fcedd6;
+  --color-yellow-100: #f8e0bb;
+  --color-yellow-200: #dcb375;
+  --color-yellow-300: #b7791f;
+  --color-yellow-400: #92590a;
+  --color-yellow-500: #92590a;
+  --color-yellow-600: #8a4b08;
+  --color-yellow-700: #7c2d0a;
+  --color-yellow-800: #6b2a09;
+  --color-yellow-900: #5b240b;
+  --color-orange-50: #fcedd6;
+  --color-orange-100: #f8e0bb;
+  --color-orange-200: #dcb375;
+  --color-orange-300: #b7791f;
+  --color-orange-400: #92590a;
+  --color-orange-500: #92590a;
+  --color-orange-600: #8a4b08;
+  --color-orange-700: #7c2d0a;
+  --color-orange-800: #6b2a09;
+  --color-orange-900: #5b240b;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+}
+.sb-pro .bg-white { background-color: var(--color-paper); }
+.sb-pro .text-gray-300,
+.sb-pro .text-gray-400,
+.sb-pro .text-slate-400 { color: var(--color-ink-sub); }
+.sb-pro h1,
+.sb-pro h2 { font-family: var(--font-display); }
+/* 文字は14px未満にしない */
+.sb-pro [class*="text-xs"],
+.sb-pro [class*="text-[9px]"],
+.sb-pro [class*="text-[10px]"],
+.sb-pro [class*="text-[11px]"],
+.sb-pro [class*="text-[12px]"] { font-size: 14px; line-height: 1.45; }
+/* 操作要素は48px以上。sb-* 共通クラスは各自の寸法を持つので除く */
+.sb-pro button:not([class*="sb-"]),
+.sb-pro [role="button"]:not([class*="sb-"]):not(.leaflet-marker-icon):not(path) { min-height: 48px; min-width: 48px; }
+.sb-pro select,
+.sb-pro textarea,
+.sb-pro input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]) { min-height: 48px; }
+.sb-pro input[type="checkbox"],
+.sb-pro input[type="radio"] { width: 20px; height: 20px; accent-color: var(--color-accent); flex-shrink: 0; }
+.sb-pro label:has(> input[type="checkbox"]),
+.sb-pro label:has(> input[type="radio"]),
+.sb-pro label:has(> input[type="file"]) { min-height: 48px; }
+.sb-pro a[class*="rounded"][class*="py-"]:not([class*="sb-"]),
+.sb-pro a[class*="text-"][class*="hover:underline"] { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.sb-pro a.block[class*="rounded"][class*="py-"] { display: flex; }
+.sb-pro input[class*="border"],
+.sb-pro select[class*="border"],
+.sb-pro textarea[class*="border"] { border-color: var(--color-chip-line); }
+.sb-pro ::placeholder { color: var(--color-ink-sub); }
+.sb-pro button.bg-blue-600,
+.sb-pro a.bg-blue-600 { border-radius: 999px; }
+.sb-pro .sb-auth-band { background: var(--color-paper); border-bottom: 1.5px solid var(--color-ink); }
+
 @media print {
   body {
     background: #ffffff;

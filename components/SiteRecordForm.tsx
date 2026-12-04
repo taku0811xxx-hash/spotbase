@@ -553,7 +553,7 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
           onClick={(e) => e.stopPropagation()}
         >
           {/* ヘッダーアクション */}
-          <div className="flex items-center justify-between gap-2 px-5 sm:px-10 py-3 sm:py-4 border-b border-slate-200 flex-shrink-0">
+          <div className="flex items-center justify-between gap-2 px-3 sm:px-10 py-3 sm:py-4 border-b border-slate-200 flex-shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="font-semibold text-slate-900 text-base sm:text-lg truncate">
                 現場記録を作成
@@ -590,7 +590,7 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
             {/* 左側ナビゲーション。モーダル拡大に合わせて幅も広めに確保する。
                 固定タブ + ユーザーが追加した動的タブ(項目名)を並べ、最下部に
                 「＋ 項目を追加」の入力UIを常に表示する。 */}
-            <div className="w-36 sm:w-56 flex-shrink-0 border-r border-slate-200 bg-slate-50 py-4 px-2.5 flex flex-col overflow-y-auto">
+            <div className="w-28 sm:w-56 flex-shrink-0 border-r border-slate-200 bg-slate-50 py-4 px-1.5 sm:px-2.5 flex flex-col overflow-y-auto">
               <div className="space-y-1.5">
                 {SECTIONS.map((s) => (
                   <button
@@ -707,7 +707,7 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
 
             {/* メインフォームエリア。モーダル拡大に合わせて余白・最大幅を広げ、
                 カード内の要素同士の間隔もゆったり取る。 */}
-            <div className="flex-1 min-w-0 overflow-y-auto px-5 sm:px-10 py-5 sm:py-8">
+            <div className="flex-1 min-w-0 overflow-y-auto px-2 sm:px-10 py-3 sm:py-8">
               <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
               {section === "address" && (
                 <>
@@ -746,7 +746,7 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
                             <button
                               type="button"
                               onClick={() => removeImage(i)}
-                              className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                              className="absolute top-0 right-0 w-12 h-12 rounded-full bg-ink/80 text-white text-sm flex items-center justify-center"
                               aria-label="削除"
                             >
                               ✕
@@ -784,7 +784,7 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
                           onClick={() => setLocationMode(m.id)}
                           className={`text-[11px] sm:text-xs font-medium rounded-md border px-3 py-1.5 transition-colors ${
                             locationMode === m.id
-                              ? "bg-slate-800 text-white border-slate-800"
+                              ? "bg-accent text-white border-accent"
                               : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                           }`}
                         >
@@ -818,14 +818,14 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
 
                         {locationMode === "address" && (
                           <>
-                            <div className="flex gap-1.5">
+                            <div className="flex flex-wrap gap-1.5">
                               <input
                                 type="text"
                                 value={addressQuery}
                                 onChange={(e) => setAddressQuery(e.target.value)}
                                 onKeyDown={(e) => e.key === "Enter" && handleAddressSearch()}
                                 placeholder="住所を入力"
-                                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                               />
                               <button
                                 type="button"
@@ -965,7 +965,7 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
                           onClick={() => toggleTag(tag)}
                           className={`text-[11px] sm:text-xs rounded-full border px-2.5 py-1 font-medium transition-colors ${
                             selectedTags.includes(tag)
-                              ? "bg-slate-700 text-white border-slate-700"
+                              ? "bg-accent text-white border-accent"
                               : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
                           }`}
                         >

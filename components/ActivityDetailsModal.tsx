@@ -26,7 +26,7 @@ export default function ActivityDetailsModal({ recordedBy, records, onClose }: P
           <h2 className="text-lg font-bold">
             {recordedBy} の出動履歴（{userRecords.length}件）
           </h2>
-          <button
+          <button aria-label="閉じる"
             onClick={onClose}
             className="text-gray-500 hover:text-gray-700 text-xl font-bold"
           >
