@@ -385,10 +385,10 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         </button>
       </div>
 
-      {/* タブ(横スクロール)。右端のフェードで続きがあることを示す。
+      {/* タブ。pro は折り返して全部表示する。photo は従来どおり横スクロール(右端のフェードで続きを示す)。
           基本情報・図面管理は固定タブ、customFieldsの各項目は動的タブ。 */}
       <div className="relative">
-        <div role="tablist" className="flex gap-2 overflow-x-auto py-1 pl-0.5 pr-12">
+        <div role="tablist" className={isPhotoMode ? "flex gap-2 overflow-x-auto py-1 pl-0.5 pr-12" : "flex flex-wrap gap-2"}>
           {[
             ...fixedTabs,
             ...customFields.map((f) => ({ id: `${DYNAMIC_FIELD_PREFIX}${f.key}`, label: f.key })),
@@ -400,13 +400,16 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
                 title={t.label}
-                className="sb-tab"
+                // 長い独自項目名でもはみ出さないよう、pro は幅の上限と文字の折り返しを許す
+                className={isPhotoMode ? "sb-tab" : "sb-tab !min-h-11 !px-3.5 max-w-full !whitespace-normal break-all"}
               >
                 {t.label}
               </button>
           ))}
         </div>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-paper to-transparent" />
+        {isPhotoMode && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-paper to-transparent" />
+        )}
       </div>
 
       <div className="min-w-0">
