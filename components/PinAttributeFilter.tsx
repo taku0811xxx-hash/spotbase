@@ -70,7 +70,7 @@ export default function PinAttributeFilter({ filters, onChange, matchCount, comp
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
           <path d="M4 6h16M7 12h10M10 18h4" />
         </svg>
-        {!compact && <span>絞り込み</span>}
+        {!compact && <span className="hidden lg:inline">絞り込み</span>}
         {activeCount > 0 && <span className="text-sm">{activeCount}</span>}
       </button>
 

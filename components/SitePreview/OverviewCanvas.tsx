@@ -16,10 +16,10 @@ type Props = {
 };
 
 const ROAD_STYLE: Record<RoadClass, { w: number; color: string; label: string; dash?: string }> = {
-  major: { w: 9, color: "#9ca3af", label: "幹線道路" },
-  secondary: { w: 6, color: "#b6bcc6", label: "主要道路" },
-  minor: { w: 3.5, color: "#cbd0d8", label: "一般道・細街路" },
-  path: { w: 1.6, color: "#9ca3af", label: "歩道・遊歩道", dash: "4 3" },
+  major: { w: 10, color: "#fff", label: "幹線道路" },
+  secondary: { w: 7, color: "#fff", label: "主要道路" },
+  minor: { w: 4.5, color: "#fff", label: "一般道・細街路" },
+  path: { w: 1.8, color: "#6b655a", label: "歩道・遊歩道", dash: "4 3" },
 };
 
 export default function OverviewCanvas({ center, radius, geojson, annotations = [], selectedId = null, onSelect = () => {} }: Props) {
@@ -42,18 +42,18 @@ export default function OverviewCanvas({ center, radius, geojson, annotations = 
   const [cx, cy] = proj(center.lng, center.lat);
 
   return (
-    <div className="bg-white">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full h-auto border border-gray-300" role="img" aria-label="簡易見取り図" onClick={() => onSelect(null)}>
+    <div>
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full h-auto border border-ink rounded-card" role="img" aria-label="簡易見取り図" onClick={() => onSelect(null)}>
         <defs>
           <clipPath id="ov-clip"><rect width={SIZE} height={SIZE} /></clipPath>
         </defs>
-        <rect width={SIZE} height={SIZE} fill="#fff" />
+        <rect width={SIZE} height={SIZE} fill="#e7e2d8" />
         <g clipPath="url(#ov-clip)" strokeLinecap="round" strokeLinejoin="round">
           {by("water").map((f, i) =>
             f.geometry.type === "Polygon" ? (
-              <path key={`w${i}`} d={poly(f)} fill="#cfe6f7" stroke="#9cc7e8" strokeWidth={1} />
+              <path key={`w${i}`} d={poly(f)} fill="#8fc1e0" stroke="#3f7fab" strokeWidth={1} />
             ) : (
-              <path key={`w${i}`} d={line(f)} fill="none" stroke="#9cc7e8" strokeWidth={3} />
+              <path key={`w${i}`} d={line(f)} fill="none" stroke="#3f7fab" strokeWidth={3} />
             )
           )}
           {by("parking").map((f, i) => (
@@ -67,7 +67,7 @@ export default function OverviewCanvas({ center, radius, geojson, annotations = 
             ))
           )}
           {by("building").map((f, i) => (
-            <path key={`b${i}`} d={poly(f)} fill="#d4d4d8" stroke="#8b8b94" strokeWidth={0.8} />
+            <path key={`b${i}`} d={poly(f)} fill="#b9b1a2" stroke="#6b655a" strokeWidth={0.8} />
           ))}
           {by("barrier").map((f, i) =>
             f.geometry.type === "LineString" ? (
@@ -80,36 +80,36 @@ export default function OverviewCanvas({ center, radius, geojson, annotations = 
             <circle key={`e${i}`} cx={point(f)[0]} cy={point(f)[1]} r={5} fill="#16a34a" stroke="#fff" strokeWidth={1.5} />
           ))}
           {facilities.map((f, i) => (
-            <text key={`t${i}`} x={point(f)[0] + 4} y={point(f)[1] - 4} fontSize={11} fill="#374151"
+            <text key={`t${i}`} x={point(f)[0] + 4} y={point(f)[1] - 4} fontSize={18} fill="#1c1b19"
               stroke="#fff" strokeWidth={3} paintOrder="stroke">
               {f.properties.name}
             </text>
           ))}
           <AnnotationSvgLayer annotations={annotations} proj={proj} selectedId={selectedId} onSelect={onSelect} />
           <circle cx={cx} cy={cy} r={7} fill="#dc2626" stroke="#fff" strokeWidth={2} />
-          <text x={cx + 10} y={cy + 4} fontSize={12} fontWeight="bold" fill="#dc2626" stroke="#fff" strokeWidth={3} paintOrder="stroke">現場</text>
+          <text x={cx + 10} y={cy + 4} fontSize={20} fontWeight="bold" fill="#dc2626" stroke="#fff" strokeWidth={3} paintOrder="stroke">現場</text>
         </g>
         {/* 方位記号(上が北) */}
         <g transform="translate(560,40)">
           <polygon points="0,-24 9,10 0,4 -9,10" fill="#111827" />
-          <text y="26" textAnchor="middle" fontSize={13} fontWeight="bold" fill="#111827">N</text>
+          <text y="26" textAnchor="middle" fontSize={20} fontWeight="bold" fill="#111827">N</text>
         </g>
         {/* 縮尺 */}
         <g transform={`translate(20,${SIZE - 22})`}>
           <rect width={scaleM * pxPerM} height={5} fill="#111827" />
-          <text y={-5} fontSize={11} fill="#111827">{scaleM}m</text>
+          <text y={-6} fontSize={18} fill="#111827">{scaleM}m</text>
         </g>
       </svg>
 
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700">
-        <Swatch c="#d4d4d8" b="#8b8b94" label="建物" />
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink">
+        <Swatch c="#b9b1a2" b="#6b655a" label="建物" />
         <Swatch c="#cfe0ff" b="#3b6fd8" label="駐車場" />
-        <Swatch c="#cfe6f7" b="#9cc7e8" label="水域" />
+        <Swatch c="#8fc1e0" b="#3f7fab" label="水域" />
         <span className="inline-flex items-center gap-1"><i className="inline-block w-3 h-3 rounded-full bg-green-600" />出入口</span>
         <span className="inline-flex items-center gap-1"><i className="inline-block w-3 h-3 bg-amber-700" />門・柵</span>
         {(Object.keys(ROAD_STYLE) as RoadClass[]).map((k) => (
           <span key={k} className="inline-flex items-center gap-1">
-            <i className="inline-block w-5" style={{ height: Math.max(2, ROAD_STYLE[k].w / 2), background: ROAD_STYLE[k].color }} />
+            <i className="inline-block w-5" style={{ height: Math.max(3, ROAD_STYLE[k].w / 2), background: ROAD_STYLE[k].color, outline: "1px solid #6b655a" }} />
             {ROAD_STYLE[k].label}
           </span>
         ))}

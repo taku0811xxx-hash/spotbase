@@ -26,7 +26,7 @@ type Props = {
   onClose: () => void;
 };
 
-const btn = "min-h-12 px-4 rounded-xl text-base font-medium disabled:opacity-50";
+const btn = "sb-btn disabled:opacity-50";
 const fmtDate = (t: { toDate: () => Date } | null) => (t ? t.toDate().toLocaleDateString("ja-JP") : "—");
 
 export default function AnnotationPanel(p: Props) {
@@ -40,35 +40,36 @@ export default function AnnotationPanel(p: Props) {
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <span className="text-white text-sm font-bold rounded-full px-3 py-1" style={{ background: m.color }}>{m.label}</span>
-          <div className="flex rounded-lg overflow-hidden border border-gray-300 text-sm">
+          <div className="flex gap-2">
             {(["point", "polygon"] as const).map((s) => (
               <button key={s} type="button"
                 onClick={() => p.onChangeDraft({ shape: s, points: s === "point" ? draft.points.slice(0, 1) : draft.points })}
-                className={`px-3 py-2 ${draft.shape === s ? "bg-blue-600 text-white" : "bg-white text-gray-700"}`}>
+                aria-pressed={draft.shape === s}
+                className="sb-chip">
                 {s === "point" ? "点" : "範囲"}
               </button>
             ))}
           </div>
         </div>
-        <p className="text-sm text-gray-700">
+        <p className="text-sm text-ink-sub">
           {draft.shape === "point"
             ? (n ? "地図をタップ(長押し)で位置を変更、ドラッグでも動かせます。" : "地図をタップ(または長押し)して点を置いてください。")
             : `頂点を順にタップしてください(${n}/${MAX_POLYGON_POINTS})。${n < MIN_POLYGON_POINTS ? `あと${MIN_POLYGON_POINTS - n}点以上必要です。` : "ドラッグで微調整できます。"}`}
         </p>
         <input value={draft.label} maxLength={MAX_LABEL} onChange={(e) => p.onChangeDraft({ label: e.target.value })}
-          placeholder={`ラベル(短い名前・${MAX_LABEL}文字まで)`} className="w-full border rounded-lg px-3 py-3 text-base" />
+          placeholder={`ラベル(短い名前・${MAX_LABEL}文字まで)`} className="sb-input" />
         <textarea value={draft.note} maxLength={MAX_NOTE} rows={3} onChange={(e) => p.onChangeDraft({ note: e.target.value })}
-          placeholder={`メモ(${MAX_NOTE}文字まで)`} className="w-full border rounded-lg px-3 py-2 text-base" />
+          placeholder={`メモ(${MAX_NOTE}文字まで)`} className="sb-input !rounded-card py-3" />
         <div className="flex gap-2">
           {draft.shape === "polygon" && (
-            <button type="button" className={`${btn} bg-gray-100 text-gray-800`} disabled={!n || p.busy} onClick={p.onUndo}>1点戻す</button>
+            <button type="button" className={btn} disabled={!n || p.busy} onClick={p.onUndo}>1点戻す</button>
           )}
-          <button type="button" className={`${btn} bg-gray-100 text-gray-800`} disabled={p.busy} onClick={p.onCancelDraft}>やめる</button>
-          <button type="button" className={`${btn} flex-1 bg-blue-600 text-white`} disabled={!ready || p.busy} onClick={p.onSaveDraft}>
+          <button type="button" className={btn} disabled={p.busy} onClick={p.onCancelDraft}>やめる</button>
+          <button type="button" className={"sb-btn-primary flex-1 disabled:opacity-50"} disabled={!ready || p.busy} onClick={p.onSaveDraft}>
             {p.busy ? "保存中…" : "保存"}
           </button>
         </div>
-        {p.message && <p className="text-sm text-red-600">{p.message}</p>}
+        {p.message && <p className="text-sm font-bold text-alert-text">{p.message}</p>}
       </div>
     );
   }
@@ -82,49 +83,49 @@ export default function AnnotationPanel(p: Props) {
         <div className="flex items-center gap-2">
           <span className="text-white text-sm font-bold rounded-full px-3 py-1" style={{ background: m.color }}>{m.label}</span>
           <span className="font-bold truncate">{selected.label || "(ラベルなし)"}</span>
-          {stale && <span className="text-xs bg-amber-100 text-amber-800 border border-amber-300 rounded px-2 py-0.5">要確認</span>}
-          <button type="button" onClick={p.onClose} aria-label="閉じる" className="ml-auto px-3 py-2 text-gray-500">✕</button>
+          {stale && <span className="text-sm font-bold sb-card-alert px-2 py-0.5 whitespace-nowrap">▲ 要確認</span>}
+          <button type="button" onClick={p.onClose} aria-label="閉じる" className="sb-icon-btn ml-auto">✕</button>
         </div>
-        {selected.note && <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{selected.note}</p>}
-        <p className="text-xs text-gray-600">
+        {selected.note && <p className="text-sm text-ink-sub whitespace-pre-wrap break-words">{selected.note}</p>}
+        <p className="text-sm text-ink-sub">
           最終確認: {fmtDate(selected.lastConfirmedAt)}({formatDaysAgo(d)})
           {stale && "・長く確認されていません"}
         </p>
-        <p className="text-xs text-gray-500">
+        <p className="text-sm text-ink-sub">
           作成: {selected.createdByName || "不明"}({fmtDate(selected.createdAt)}) / 更新: {selected.updatedByName || "不明"}({fmtDate(selected.updatedAt)})
         </p>
         <div className="flex gap-2 flex-wrap">
-          <button type="button" className={`${btn} flex-1 bg-green-600 text-white`} disabled={p.busy} onClick={() => p.onConfirm(selected)}>確認した</button>
+          <button type="button" className={"sb-btn-primary flex-1 disabled:opacity-50"} disabled={p.busy} onClick={() => p.onConfirm(selected)}>確認した</button>
           {p.editMode && (
             <>
-              <button type="button" className={`${btn} bg-gray-100 text-gray-800`} disabled={p.busy} onClick={() => p.onEdit(selected)}>編集・移動</button>
+              <button type="button" className={btn} disabled={p.busy} onClick={() => p.onEdit(selected)}>編集・移動</button>
               {p.canDelete && (
-                <button type="button" className={`${btn} bg-red-50 text-red-700 border border-red-200`} disabled={p.busy} onClick={() => p.onDelete(selected)}>削除</button>
+                <button type="button" className={`${btn} !border-alert-line !text-alert-text`} disabled={p.busy} onClick={() => p.onDelete(selected)}>削除</button>
               )}
             </>
           )}
         </div>
-        {p.message && <p className="text-sm text-red-600">{p.message}</p>}
+        {p.message && <p className="text-sm font-bold text-alert-text">{p.message}</p>}
       </div>
     );
   }
 
-  if (!p.editMode) return p.message ? <p className="text-sm text-red-600">{p.message}</p> : null;
+  if (!p.editMode) return p.message ? <p className="text-sm font-bold text-alert-text">{p.message}</p> : null;
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-gray-700">追加する種類を選んでください(既存の記録はタップで選択)。</p>
+      <p className="text-sm text-ink-sub">追加する種類を選んでください(既存の記録はタップで選択)。</p>
       <div className="grid grid-cols-3 gap-2">
         {ANNOTATION_KINDS.map((k) => (
           <button key={k} type="button" onClick={() => p.onStartDraft(k)}
-            className="min-h-14 rounded-xl border-2 text-sm font-bold flex flex-col items-center justify-center"
-            style={{ borderColor: KIND_META[k].color, color: KIND_META[k].color }}>
+            className="min-h-14 rounded-card border-[3px] bg-paper text-ink text-sm font-bold flex flex-col items-center justify-center"
+            style={{ borderColor: KIND_META[k].color }}>
             <span className="text-lg leading-none">{KIND_META[k].icon}</span>
             {KIND_META[k].label}
           </button>
         ))}
       </div>
-      {p.message && <p className="text-sm text-red-600">{p.message}</p>}
+      {p.message && <p className="text-sm font-bold text-alert-text">{p.message}</p>}
     </div>
   );
 }

@@ -28,16 +28,16 @@ export default function AnnotationSvgLayer({ annotations, proj, selectedId, onSe
             <g key={a.id} {...common} opacity={stale ? 0.5 : 1}>
               <polygon points={pts} fill={m.color} fillOpacity={stale ? 0.08 : 0.25} stroke={m.color}
                 strokeWidth={sel ? 4 : 2} strokeDasharray={stale ? "6 5" : undefined} />
-              {a.label && <text x={cx} y={cy} textAnchor="middle" fontSize={12} fontWeight="bold" fill={m.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{a.label}</text>}
+              {a.label && <text x={cx} y={cy} textAnchor="middle" fontSize={20} fontWeight="bold" fill={m.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{a.label}</text>}
             </g>
           );
         }
         const [x, y] = xy(a.points[0]);
         return (
           <g key={a.id} {...common} opacity={stale ? 0.5 : 1}>
-            <circle cx={x} cy={y} r={13} fill={m.color} stroke={sel ? "#111827" : "#fff"} strokeWidth={3} />
-            <text x={x} y={y + 5} textAnchor="middle" fontSize={14} fontWeight="bold" fill="#fff">{m.icon}</text>
-            {a.label && <text x={x} y={y - 18} textAnchor="middle" fontSize={11} fontWeight="bold" fill="#111827" stroke="#fff" strokeWidth={3} paintOrder="stroke">{a.label}</text>}
+            <circle cx={x} cy={y} r={20} fill={m.color} stroke={sel ? "#c2410c" : "#1c1b19"} strokeWidth={3} />
+            <text x={x} y={y + 7} textAnchor="middle" fontSize={20} fontWeight="bold" fill="#fff">{m.icon}</text>
+            {a.label && <text x={x} y={y - 26} textAnchor="middle" fontSize={20} fontWeight="bold" fill="#1c1b19" stroke="#fff" strokeWidth={3} paintOrder="stroke">{a.label}</text>}
           </g>
         );
       })}

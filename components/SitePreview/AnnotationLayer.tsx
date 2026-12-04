@@ -11,11 +11,11 @@ export type DraftState = AnnotationDraft & { id?: string };
 
 function pinIcon(kind: keyof typeof KIND_META, opts: { stale?: boolean; selected?: boolean; text?: string }) {
   const m = KIND_META[kind];
-  const size = 36;
-  const border = opts.selected ? "#111827" : "#fff";
+  const size = opts.selected ? 52 : 44;
+  const border = "#1c1b19";
   const html = `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${m.color};color:#fff;` +
-    `display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;` +
-    `border:3px solid ${border};box-shadow:0 1px 4px rgba(0,0,0,.5);opacity:${opts.stale ? 0.45 : 1};` +
+    `display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;` +
+    `border:3px solid ${border};box-shadow:${opts.selected ? "0 0 0 4px #fff,0 0 0 7px #c2410c" : "0 1px 4px rgba(0,0,0,.5)"};opacity:${opts.stale ? 0.45 : 1};` +
     `${opts.stale ? "filter:grayscale(.6);" : ""}">${opts.text ?? m.icon}</div>`;
   return L.divIcon({ html, className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
 }

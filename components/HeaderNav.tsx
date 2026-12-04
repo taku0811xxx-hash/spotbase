@@ -4,9 +4,11 @@ import { memo } from "react";
 import Link from "next/link";
 import UserStatusPanel from "./UserStatusPanel";
 import type { UserProfile } from "@/lib/userProfile";
+import type { CrewStatus } from "@/lib/dummyCrew";
 
 interface Props {
   profile: UserProfile | null;
+  status?: CrewStatus;
   onToggleMenu?: () => void;
   gpsTracking?: boolean; // GPS追跡ON/OFF
   gpsAcquiring?: boolean; // GPS測位中フラグ(ボタンをローディング表示・disabledにする)
@@ -24,6 +26,7 @@ interface Props {
 // 手前にドロップダウンを出すため、呼び出し側の外側コンテナを z-[9999] にしておくこと。
 const HeaderNav = memo(function HeaderNav({
   profile,
+  status,
   onToggleMenu,
   gpsTracking = false,
   gpsAcquiring = false,
@@ -57,6 +60,7 @@ const HeaderNav = memo(function HeaderNav({
       )}
       <UserStatusPanel
         profile={profile}
+        status={status}
         gpsTracking={gpsTracking}
         gpsAcquiring={gpsAcquiring}
         onToggleGpsTracking={onToggleGpsTracking}

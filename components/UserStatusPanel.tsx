@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { UserProfile } from "@/lib/userProfile";
+import type { CrewStatus } from "@/lib/dummyCrew";
+import { CREW_STATUS_STYLE } from "./statusStyle";
 
 // GPSトラッキングのON/OFFトグルをUI上に表示するかどうか。
 // 現時点では位置情報共有UIを画面から非表示にする方針のためfalse。
@@ -13,6 +15,7 @@ interface Props {
   gpsTracking: boolean;
   gpsAcquiring?: boolean;
   onToggleGpsTracking?: () => void;
+  status?: CrewStatus; // 自分の状態(表示のみ)
 }
 
 // ヘッダー右側の「ユーザーステータス」ドロップダウンパネル。
@@ -23,6 +26,7 @@ export default function UserStatusPanel({
   gpsTracking,
   gpsAcquiring = false,
   onToggleGpsTracking,
+  status,
 }: Props) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -59,6 +63,14 @@ export default function UserStatusPanel({
           {/* ユーザー情報 */}
           <div className="px-5 py-4">
             <p className="text-base font-bold truncate">{displayName}</p>
+            {status && (
+              <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-chip-line bg-wash px-3 py-1 text-sm font-bold">
+                <span aria-hidden="true" style={{ color: CREW_STATUS_STYLE[status].color }}>
+                  {CREW_STATUS_STYLE[status].shape}
+                </span>
+                {status}
+              </p>
+            )}
             <p className="text-sm text-ink-sub mt-1 truncate">
               {roleLabel}
               {roleLabel && "（"}
