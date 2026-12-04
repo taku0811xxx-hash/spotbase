@@ -26,6 +26,7 @@ import { FIELD_NOTE_CATEGORY_META, formatFieldNoteRelativeTime } from "@/lib/fie
 import FieldNoteForm from "./FieldNoteForm";
 import { getDailyLocationHistory, todayDateKey, yesterdayDateKey } from "@/lib/locationHistory";
 import { buildRoutePieces, type RoutePiece } from "@/lib/routeInterpolation";
+import { isRoadRoutingEnabled } from "@/lib/osrmRoute";
 import { APP_MODE } from "@/lib/config";
 // 気象・災害系レイヤー(ハザードマップ/雨雲レーダー/警報注意報)のON/OFFボタンは
 // UIから削除した。タイルレイヤー自体は関連stateが常にfalseのため描画されない
@@ -1488,9 +1489,9 @@ export default function Map({
   const effectiveRoutePath =
     historicalPath.length > 0 ? historicalPath : isViewingSelfToday ? selfPath : [];
 
-  // 取得した経路を「通常」「OSRM道路補間」「長時間データ欠損(破線)」の3種類の
-  // 描画ピースに変換する(lib/routeInterpolation.ts参照)。OSRM問い合わせを
-  // 伴うため非同期。selfLocationHistory(参照)を依存に使うことで、
+  // 取得した経路を「通常」「道路補間(proでは無効)」「データ欠損(破線)」の3種類の
+  // 描画ピースに変換する(lib/routeInterpolation.ts参照)。経路の問い合わせを
+  // 伴う場合があるため非同期。selfLocationHistory(参照)を依存に使うことで、
   // 同じ内容のまま再レンダリングされただけの場合には再実行されないようにする。
   const [routePieces, setRoutePieces] = useState<RoutePiece[]>([]);
   const [routePiecesLoading, setRoutePiecesLoading] = useState(false);
@@ -1600,13 +1601,13 @@ export default function Map({
 
           {isRouteLoading ? (
             <p className="text-[10px] sm:text-xs text-white/70">
-              {historicalLoading ? "読み込み中..." : "道路に沿って経路を補間中..."}
+              {historicalLoading || !isRoadRoutingEnabled(APP_MODE) ? "読み込み中..." : "道路に沿って経路を補間中..."}
             </p>
           ) : effectiveRoutePath.length === 0 ? (
             <p className="text-[10px] sm:text-xs text-white/70">この日の記録はありません</p>
           ) : (
             <p className="text-[9px] sm:text-[10px] text-white/60 leading-tight">
-              薄い実線=推定経路(道路補間) / 破線=データ欠損区間
+              {isRoadRoutingEnabled(APP_MODE) ? "薄い実線=推定経路(道路補間) / " : ""}破線=データ欠損区間(直線で表示)
             </p>
           )}
         </div>
