@@ -92,10 +92,11 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 座標・IP が第三者へ渡る経路のうち、未対応のもの(pro。どれもブラウザから直接):
   - 撮影ポジション提案: Overpass 本家(`lib/osmContext.ts`)と Wikipedia(`lib/photos.ts`)
   - 放送位置の提案: Overpass 本家(`lib/suggestBroadcastLocations.ts`)
-  - 移動経路の補間: OSRM 公開デモに経路上の点を送る(`lib/routeInterpolation.ts`)
   - Google Fonts、unpkg(Leaflet のマーカー画像): IP と参照元
   - 地図タイル(OSM・国土地理院)は直接取得のまま(方針として現状維持)
   - `lib/waitingZone.ts` は Overpass を直接呼ぶが、現在どの画面からも使われていない
+- 移動経路の道路補間(OSRM 公開デモ)は pro では停止し、直線の破線で表示する(`lib/osrmRoute.ts`)。
+  photo は経路表示を使っていない。再開するには自前の経路サーバーが必要。
 - 道路検索のキャッシュはインスタンスのメモリ上だけ(10分)。
 - Storage の所有者単位の制限は未対応。`pins/` `dispatch_records/` はパスに組織 ID が無く、組織単位でも制限できない。
 - `pins` / `dispatch_records` / `incidents` / `field_notes` の更新で `organizationId` 等の書き換え禁止が未実装。
