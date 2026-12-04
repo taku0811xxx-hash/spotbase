@@ -10,76 +10,92 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # SpotBase プロジェクト概要
 
-放送・報道クルー向けの現場ロケハン情報管理SaaS。
-リポジトリ: github.com/taku0811xxx-hash/spotbase(Vercelにデプロイ済み)
+放送・報道の現場向けの現場情報アプリ。リポジトリ: github.com/taku0811xxx-hash/spotbase
+(main への push で Vercel が自動デプロイする)。
+Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet / Anthropic API(Claude Haiku)。
 
-## 技術スタック
-- Next.js 16(App Router)
-- Firebase(Firestore / Storage / Authentication)
-- Leaflet地図
-- Anthropic API(Claude Haiku使用、コスト抑制のため)
+## 1. プロダクトとモード
+- `pro`(SpotBase): B2B Web。API ルートと Firebase Admin SDK を使う。
+- `photo`(ここトレ!): B2C。静的エクスポート + Capacitor。Client SDK だけで動く(`photo_*` コレクション)。
+- `walk`: 型と設定だけがある(`lib/config.ts`)。製品としての実装状況は未確認。
+- **同じリポジトリと同じ Firebase プロジェクトを共有する。** ルールや共有コードの変更は両方に影響する。
+- 分岐は `NEXT_PUBLIC_APP_MODE`(ビルド時固定。`APP_MODE` / `getAppMode()`。未設定・不正値は `pro`)。
+- `scripts/build-photo.mjs` はビルド中だけ `app/api`, `app/pin`, `app/dispatch`, `app/admin`, `app/join`,
+  `app/register`, `app/tools` を退避し、`next.config.photo.ts` に差し替える。
+  iOS 同期(`--sync`)時はバックグラウンド位置情報プラグインも外す。
+- photo では API ルート・Server Actions・Node 専用ライブラリを使わない(詳細は CLAUDE.md)。
 
-## 実装済み機能
+## 2. セキュリティの規約(必ず守ること)
+- 新しい API ルートは、必ず `lib/auth/verifyRequest.ts` で保護する。組織なしを許可する
+  `allowNoOrg: true` は、参加用の API だけ。
+  - 既存の例外: `join/verify`(参加前。IP レート制限)、`cron/fetch-alerts`(`CRON_SECRET`)、
+    `breaking-alerts`(公開情報)。例外を増やさない。
+- クライアントからの API 呼び出しは `lib/authFetch.ts` の `authFetch` を使う(参加前の `join/verify` と公開の `breaking-alerts` を除く)。
+  管理者画面などに `fetch` でトークンを手動で付ける古い呼び出しが残っている。新規では使わない。
+- 組織 ID と権限は、クライアントの入力ではなく、認証済みプロフィールから決める。
+- サーバーがユーザー指定の URL を取得する場合は `lib/safeFetch.ts` を使う。
+- Firestore の新しいコレクションには、必ず `firestore.rules` に組織の確認(`hasOrg()` / `sameOrg()`)を入れる
+  (サーバー専用なら全拒否)。`tests/rules` にテストを追加する。バックアップ
+  (`app/api/admin/backup/route.ts`)の対象に含めるかを決め、含めない理由はコメントに残す。
+  組織 ID を持ち対象にするものは `scripts/check-org-id.mjs` にも入れる。
+- ユーザーが入力した文字は、必ずテキストとして描画する(HTML として解釈しない)。
+- 座標など機密の可能性があるものを、利用者の操作なしに外部サービスへ送らない。
+  - 見取り図の事前取得は手動の登録・編集だけ(`lib/siteOverview/prefetchPolicy.ts`)。
+- 秘密情報の値は、出力もコミットもしない。
 
-### 認証・組織管理
-- Firebase Authentication(メールアドレス+パスワード)。**招待コード方式は廃止済み**
-  (README.mdには招待コード認証の記述が残っているが古い情報なので注意)
-- 組織(例: NHK)ごとにユーザーを管理。ユーザーは「分類」(記者・カメラマンなど)を持つ
-- 権限は2段階: 管理者(同組織なら分類問わず閲覧可)/一般ユーザー(同組織・同分類のみ閲覧可)
-- 他組織のデータは誰であっても一切見えない
-- 管理者専用画面(/admin/users)から新規メンバーを発行(サーバー側のFirebase Admin SDK経由)
-- 最初の組織・管理者は scripts/bootstrap-admin.mjs で一度だけセットアップ
-- lib/AuthProvider.tsx(useAuthフック)で認証状態・プロフィールを管理
+## 3. 開発とデプロイ
+- ブランチ名: `feature/…`, `fix/…`, `chore/…`, `security/…`。
+- ロールバック用のタグ(`pre-*`)は変更・削除しない。force push しない。
+- commit / push / デプロイは、指示された範囲だけ(push は指示があったときだけ)。
+- デプロイの順序:
+  - 新しいコレクションを追加する変更は、**ルールを先**に。
+  - API を厳しくする変更は、**アプリを先**に。
+  - `storage.rules` のデプロイは権限付与の対話があるため、**人が自分のターミナルで**行う。
+- 変更後に通すチェック:
+  ```
+  npx tsc --noEmit
+  npm run build        # pro。next build --webpack 固定
+  npm run build:photo
+  npm run test:unit
+  npm run test:rules   # Firebase エミュレータ(Java が必要)
+  ```
+- 開発サーバー: `npm run dev:pro` / `dev:photo` / `dev:walk`
+- ビルドは webpack を使う(Turbopack では firebase-admin が正常に動かないことがある)。
+- `overrides` の `jose@4.15.9` は firebase-admin の依存(jwks-rsa)対策。不用意に上げない。
+- Vercel の自動デプロイが止まったら、Settings > Git の Disconnect → Connect(または人が `npx vercel --prod`)。
 
-### 現場情報(pins)
-- 地図上にピン登録。駐車場所・撮影ポイント・伝送状況(IP/FPU)・危険箇所などを記録
-- 周辺の駐車できそうな道路をOverpass APIから提案(駐車/駐停車で条件を分けて表示)
-- AIによる撮影ポジション提案機能(Claude Haiku使用)
+## 4. 主な機能とデータ(pro)
+- 認証: メールアドレス+パスワード。ユーザーは `users`(組織・分類・権限)。書き込みは Admin SDK だけ。
+  メンバーは管理者画面(`/admin/users`)から発行、または招待リンク(`invites`、`/join/[token]`)。
+  最初の組織と管理者は `scripts/bootstrap-admin.mjs`。状態管理は `components/AuthProvider.tsx`。
+- 閲覧範囲: 他組織は見えない。`pins` などは管理者なら全分類、一般は同じ分類。
+  `incidents` / `field_notes` は同じ組織なら分類を問わない。正確な条件は `firestore.rules`。
+- 現場(`pins`)、出動記録(`dispatch_records`)、現場記録・報告書・対応履歴
+  (`field_records`, `spot_reports`, `activity_logs`)。
+- 出動記録の保存後、半径300m以内を同じ場所とみなし、AI の要約で現場を自動生成・更新(`lib/pinSync.ts`)。
+- 事前確認: 地図・航空写真・簡易見取り図と、現場メモ(`site_annotations`)。
+- 見取り図: `app/api/site-overview` が Overpass(本家のみ)から取得し、`site_overview_cache` に
+  組織ごとに30日キャッシュ(サーバー専用)。
+- 速報(`breaking_alerts`): Bluesky と RSS を使うコードが `lib/breaking/` にある。定期実行の設定は無い
+  (`vercel.json` は `{}`)。画面は `/api/breaking-alerts` を読む。新しい速報が実際に保存されるかは未確認。
 
-### 出動記録(dispatch_records)
-- 出動者名・場所名・住所・GPS位置・出動内容・現場情報・記録メモ(複数可)・
-  機材表(CSV)・現場写真(キャプション付き)・GPSチェックポイント・リアルタイム軌跡を記録
-- 誰でも編集可能、ただし編集履歴(誰が・いつ・何を変えたか)を自動記録
-- 報告書ページ(印刷/PDF保存対応、写真をドラッグで自由配置できるレイアウトエディタ付き)
-- 出動記録保存時、同じ場所付近の過去記録をAIが自動統合して現場記録(pin)を自動生成・更新
-  (lib/pinSync.ts。半径300m以内を「同じ場所」とみなす)
+## 5. 環境変数(.env.local。値は書かない)
+`.env.example` は `.gitignore` の対象で、リポジトリには含まれない。使う変数名: `NEXT_PUBLIC_APP_MODE`、`NEXT_PUBLIC_FIREBASE_*`、
 
-### SNS参考情報(実験的機能)
-- Bluesky(無料SNS)の公開検索APIで「火事」「事故」等のキーワード投稿を収集
-- Claude(Haiku)でノイズ・デマらしきものを除外し、参考情報として集約
-- GitHub Actions(15分おき)で定期実行し、結果をFirestoreに保存、トップページに
-  「未確認・参考情報」として控えめに表示
-- 検討の結果、X(旧Twitter)API・掲示板監視は不採用(コスト・法的リスクのため)
-- 今後の検討候補: 国交省xROAD/JARTICのオープンデータ(信頼性高い)、
-  社内カメラマン向けLINE Botでの現場タレコミ
+`FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`、
+`ANTHROPIC_API_KEY`(任意で `ANTHROPIC_MODEL`)、`CRON_SECRET`。
 
-## 技術的な既知の問題・対応履歴
-- package.jsonのbuildコマンドは `next build --webpack`(Turbopackのバグでfirebase-admin
-  が正常に動かないため、webpackに固定)
-- package.jsonに `"overrides": { "jose": "4.15.9" }` を指定(firebase-adminの依存先
-  jwks-rsaがESM専用の新しいjoseを引っ張ってきてしまい、Node.jsでrequireできない問題への対処)
-- Vercelでの自動デプロイ(GitHub連携)が原因不明で止まることがあった。その際は
-  Vercelプロジェクトの「Settings > Git」で一度Disconnect→Connectし直すか、
-  `npx vercel --prod` で手動デプロイして凌いだ
+## 6. 既知の課題
+- レート制限はサーバーインスタンスごとのメモリ上(ベストエフォート)。
+- 公開 Overpass は不安定(502、30秒以上の待ち)。根本対策は専用サーバーか自前の地図データ配信。
+- **座標が第三者へ渡る経路が残っている**: `lib/roads.ts` はブラウザから Overpass の本家に加えて
+  `overpass.kumi.systems` と `maps.mail.ru` へフォールバックする。ほかにも Overpass や
+  Nominatim を直接呼ぶコードがある。操作なしの送信が無いかの網羅的な確認は未実施。
+- Storage の所有者単位の制限は未対応。`pins/` `dispatch_records/` はパスに組織 ID が無く、組織単位でも制限できない。
+- `pins` / `dispatch_records` / `incidents` / `field_notes` の更新で `organizationId` 等の書き換え禁止が未実装。
+- `site_overview_cache` は、期限切れや削除した現場の分が残る。組織内では分類をまたいで共有される。
 
-## 必要な環境変数(.env.local)
-- NEXT_PUBLIC_FIREBASE_*(6項目、Firebaseコンソールから取得)
-- FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY(サービスアカウント用)
-- ANTHROPIC_API_KEY(console.anthropic.comで発行、Claude Haiku使用でコスト抑制済み)
-- CRON_SECRET(SNS監視用エンドポイントの認証、GitHub Secretsにも同じ値を登録)
-
-## Firestore/Storageルール
-- pins, dispatch_records: 組織・分類ベースでアクセス制御
-- users: 書き込みは一切不可(Admin SDK経由のみ)、読み取りは同組織なら可
-- sns_signals: ログインしていれば誰でも閲覧可、書き込みはサーバー側のみ
-- storage.rules: pins/, dispatch_records/ 配下は読み書き可
-
-## 次にやりたいこと(未着手)
-- 国交省xROAD/JARTICオープンデータとの連携検討
-- 社内向けLINE Bot現場タレコミ機能の検討
-
-## コーディング時の注意
-- ビルド確認は `next build --webpack` を使うこと(素の `next build` はTurbopackで
-  firebase-adminが動かない可能性がある)
-- jose のバージョンを不用意に上げない(overridesで4.15.9に固定中)
-
+## 7. 関連文書
+- `DEPLOY_CHECKLIST.md`(過去のセキュリティ対応時点の手順。現状と違う部分がありうる)
+- `docs/MULTI_PRODUCT_ARCHITECTURE.md`(提案メモ。実装との一致は未確認)
+- `CHANGELOG.md`(過去の変更。現状の仕様書ではない)
