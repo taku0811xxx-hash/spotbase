@@ -1,46 +1,41 @@
-# SpotBase (MVP)
+# SpotBase
 
-報道現場のロケハン情報（駐車場所・撮影ポイント・電波状況・危険箇所）を
-地図上に蓄積・共有するための最小構成アプリ。
+放送・報道の現場向けに、ロケハン情報(駐車場所・撮影ポイント・伝送状況・危険箇所など)を
+地図上に蓄積・共有するアプリ。同じリポジトリに、フォトスポット共有アプリ「ここトレ!」
+(photo モード)も含まれる。両者は同じ Firebase プロジェクトを共有する。
 
 ## セットアップ
 
-1. 依存パッケージをインストール
+1. 依存パッケージをインストールする
    ```
    npm install
    ```
-
-2. Firebaseプロジェクトを作成し、Firestore と Storage を有効化する
-   （Firebaseコンソール → プロジェクトを追加 → Firestore Database / Storage を有効化）
-
-3. `.env.local.example` を `.env.local` にコピーして、Firebaseの設定値と
-   招待コード（`NEXT_PUBLIC_INVITE_CODE`）を入力する
+2. Firebase プロジェクトで Authentication(メール/パスワード)・Firestore・Storage を有効にする
+3. `.env.local` を作り、環境変数を設定する(変数名は [AGENTS.md](AGENTS.md)。値はコミットしない)
+4. (pro の初回のみ)最初の組織と管理者を作る。使い方は `scripts/bootstrap-admin.mjs` の先頭を参照
+5. 開発サーバーを起動する
    ```
-   cp .env.local.example .env.local
-   ```
-
-4. 開発サーバーを起動
-   ```
-   npm run dev
+   npm run dev:pro     # SpotBase
+   npm run dev:photo   # ここトレ!
    ```
 
-5. Firestoreのセキュリティルールを `firestore.rules` の内容で更新する
-   （Firebaseコンソール → Firestore Database → ルール、から貼り付け）
-   ※現状は招待コード認証がクライアント側のみのため、read/writeを全開放している。
-     試験導入する部署の人数が少ないうちは実用上のリスクは低いが、
-     本格運用する場合はFirebase Authへの移行を検討すること。
+Firestore / Storage のルールは `firestore.rules` / `storage.rules` で管理する。
+デプロイの順序と注意は [AGENTS.md](AGENTS.md) を参照。
 
-## 実装済み機能 (MVP)
+## 主な機能(SpotBase)
 
-- 地図表示・ピン配置（Leaflet + OpenStreetMap）
-- ピン登録：現場名・住所・駐車場所・撮影ポイント・電波状況・危険箇所・写真
-- ピン詳細閲覧
-- 現場名・住所によるキーワード検索
-- 招待コードによる簡易ログイン
+- メール+パスワード認証、組織・分類・権限による閲覧制限、管理者によるメンバー発行と招待リンク
+- 地図への現場登録・検索、写真と図面
+- 出動記録(位置・軌跡・写真・報告書)と、出動記録からの現場情報の自動生成
+- 事前確認(地図・航空写真・簡易見取り図・現場メモ)
+- AI(Claude Haiku)による要約や撮影ポジションなどの提案
 
-## 未実装（今後の拡張候補）
+## チェック
 
-- AIによる未知の場所への候補提案（過去データが十分溜まってから着手）
-- Firebase Authによる本格的なユーザー・権限管理
-- SNS投稿分析による周辺状況の自動表示
-- Google Maps APIへの切り替え（住所検索の精度向上など）
+```
+npx tsc --noEmit
+npm run build
+npm run build:photo
+npm run test:unit
+npm run test:rules
+```
