@@ -10,6 +10,9 @@ import { CREW_STATUS_STYLE } from "./statusStyle";
 // 内部ロジック(gpsTracking等)は保持したまま、UIのみ切り替えられるようにしておく。
 const SHOW_GPS_TOGGLE = false;
 
+// 自分の状態チップ(常に「待機中」になるため非表示)。true に戻すと再表示する。
+const SHOW_USER_STATUS: boolean = false;
+
 interface Props {
   profile: UserProfile | null;
   gpsTracking: boolean;
@@ -63,7 +66,7 @@ export default function UserStatusPanel({
           {/* ユーザー情報 */}
           <div className="px-5 py-4">
             <p className="text-base font-bold truncate">{displayName}</p>
-            {status && (
+            {SHOW_USER_STATUS && status && (
               <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-chip-line bg-wash px-3 py-1 text-sm font-bold">
                 <span aria-hidden="true" style={{ color: CREW_STATUS_STYLE[status].color }}>
                   {CREW_STATUS_STYLE[status].shape}

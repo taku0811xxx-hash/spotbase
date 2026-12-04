@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   // 地図が壊れて "this.getPane().appendChild" エラーが出ることがあるため無効化している。
   reactStrictMode: false,
 
+  // dev:photo(Turbopack)でも photo 用フォントを読み込ませる。
+  // build:photo 側の差し替えは next.config.photo.ts にある。
+  ...(process.env.NEXT_PUBLIC_APP_MODE === "photo" && {
+    turbopack: { resolveAlias: { "@/lib/fonts/mode-fonts": "./lib/fonts/mode-fonts.photo.ts" } },
+  }),
+
   // firebase-admin(サーバー専用)を、Next.jsのバンドラーで処理せず
   // そのままNode.jsに読み込ませる設定。これをしないと、firebase-adminが
   // 内部で使っているESM専用パッケージ(jose)とバンドラーの相性問題で、

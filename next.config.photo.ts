@@ -15,6 +15,13 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   reactStrictMode: false,
+  // photo にはpro用の日本語フォントを含めない。
+  webpack: (config, { webpack }) => {
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(/^@\/lib\/fonts\/mode-fonts$/, "@/lib/fonts/mode-fonts.photo")
+    );
+    return config;
+  },
   typescript: {
     // app/api・app/pin/[pinId]・app/dispatch/[id] を一時退避するため、
     // それらの型を参照しているSpotBase本体側のファイル(例: BroadcastLocationSuggester.tsx)で

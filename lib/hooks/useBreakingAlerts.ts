@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { BreakingAlert } from "@/lib/breaking/parseLocation";
-import { APP_MODE } from "@/lib/config";
+import { APP_MODE, SHOW_BREAKING_ALERT_BAR } from "@/lib/config";
 
 /**
  * クライアント側で速報データをリアルタイム取得するカスタムフック
@@ -19,7 +19,7 @@ import { APP_MODE } from "@/lib/config";
  */
 export function useBreakingAlerts() {
   const [alerts, setAlerts] = useState<BreakingAlert[]>([]);
-  const [loading, setLoading] = useState(APP_MODE === "pro");
+  const [loading, setLoading] = useState(APP_MODE === "pro" && SHOW_BREAKING_ALERT_BAR);
   const [error, setError] = useState<string | null>(null);
 
   const fetchAlerts = async () => {
@@ -51,7 +51,7 @@ export function useBreakingAlerts() {
 
   useEffect(() => {
     // SpotBase本体(pro)以外では速報APIを持たないため何もしない
-    if (APP_MODE !== "pro") return;
+    if (APP_MODE !== "pro" || !SHOW_BREAKING_ALERT_BAR) return;
 
     // マウント時に初回フェッチ
     fetchAlerts();

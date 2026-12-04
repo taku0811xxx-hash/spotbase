@@ -39,6 +39,7 @@ import SearchLocationPanel from "@/components/SearchLocationPanel";
 import Logo from "@/components/Logo";
 import HeaderNav from "@/components/HeaderNav";
 import BreakingAlertBar from "@/components/BreakingAlertBar";
+import { SHOW_BREAKING_ALERT_BAR } from "@/lib/config";
 import PhotoGalleryView from "@/components/PhotoGalleryView";
 import QuickMemoButton from "@/components/QuickMemoButton";
 import PhotoUploadModal from "@/components/PhotoUploadModal";
@@ -1297,7 +1298,7 @@ export default function Home() {
                   matchCount={filteredByAttributes.length}
                 />
               }
-              alert={<BreakingAlertBar variant="chip" {...alertProps} />}
+              alert={SHOW_BREAKING_ALERT_BAR && <BreakingAlertBar variant="chip" {...alertProps} />}
             />
           </div>
           {geocodeErrorNote && <div className="mt-2 w-fit">{geocodeErrorNote}</div>}
@@ -1386,9 +1387,11 @@ export default function Home() {
           </div>
           {geocodeErrorNote}
         </header>
-        <div className="relative shrink-0 z-[9998]">
-          <BreakingAlertBar variant="strip" {...alertProps} />
-        </div>
+        {SHOW_BREAKING_ALERT_BAR && (
+          <div className="relative shrink-0 z-[9998]">
+            <BreakingAlertBar variant="strip" {...alertProps} />
+          </div>
+        )}
 
         {/* Map Container - Takes remaining space */}
         <main
