@@ -46,3 +46,7 @@ export const APP_MODE_META: Record<
     titleTemplate: "%s | 散歩ログ",
   },
 };
+
+// 緊急速報バー(ヘッダー)の表示。false の間は速報の取得(/api/breaking-alerts)も行わないため、
+// 速報由来の地図ピン(黄色い三角)も出ない。true に戻すと再表示する。
+export const SHOW_BREAKING_ALERT_BAR: boolean = false;
