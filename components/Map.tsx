@@ -15,6 +15,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import MapWheelGuard, { blockWheelZoom } from "./MapWheelGuard";
 import type { Pin } from "@/lib/pins";
 import type { RoadSuggestion } from "@/lib/roads";
 import type { Incident } from "@/lib/incidents";
@@ -897,7 +898,7 @@ function RadiusPresetControl() {
   }
 
   return (
-    <div className="absolute bottom-[calc(var(--sb-map-bottom,0px)+28px)] right-3 z-[1000] flex items-center gap-1 sb-panel !rounded-full p-1 pointer-events-auto">
+    <div ref={blockWheelZoom} className="absolute bottom-[calc(var(--sb-map-bottom,0px)+28px)] right-3 z-[1000] flex items-center gap-1 sb-panel !rounded-full p-1 pointer-events-auto">
       {RADIUS_PRESETS_KM.map((km) => (
         <button
           key={km}
@@ -1165,10 +1166,12 @@ function FieldNoteSidePanel({
               z-indexの重なり順に関わらず両者と物理的に被らない。 */}
           {/* モバイルではボトムシートの背後をタップで閉じられるようにする */}
           <div
+            ref={blockWheelZoom}
             className="absolute inset-0 z-[1999] bg-black/20 sm:hidden pointer-events-auto"
             onClick={onToggle}
           />
           <div
+            ref={blockWheelZoom}
             className={`absolute z-[2000] bg-paper text-ink shadow-float flex flex-col pointer-events-auto
               inset-x-0 bottom-0 max-h-[65vh] rounded-t-panel border-t border-ink
               sm:right-0 sm:left-auto sm:bottom-0 sm:top-[var(--sb-map-top,0px)] sm:max-h-none sm:w-80
@@ -1620,7 +1623,7 @@ export default function Map({
         center={center}
         // 東京中心・半径30km圏内(一都三県メイン)がバランスよく収まるズームレベル
         zoom={11}
-        scrollWheelZoom={false}
+        scrollWheelZoom={true}
         dragging={true}
         touchZoom={true}
         doubleClickZoom={true}
@@ -1646,6 +1649,7 @@ export default function Map({
         }}
       >
       <ZoomControl position="topright" />
+      <MapWheelGuard />
       {/* 地図初期化コンポーネント - invalidateSize() を実行してタイル描画を即座に開始 */}
       <MapInitializer />
       {/* FlyTo コンポーネント - 検索結果などで地図を移動 */}
