@@ -73,11 +73,11 @@ const GroupedPinList = memo(function GroupedPinList({
   }, [pins]);
 
   if (loading) {
-    return <p className="text-[10px] text-gray-500 px-2">読み込み中...</p>;
+    return <p className="text-[15px] text-ink-sub px-3 py-2">読み込み中...</p>;
   }
 
   if (pins.length === 0) {
-    return <p className="text-[10px] text-gray-500 px-2">該当する現場がありません</p>;
+    return <p className="text-[15px] text-ink-sub px-3 py-2">該当する現場がありません</p>;
   }
 
   return (
@@ -85,10 +85,10 @@ const GroupedPinList = memo(function GroupedPinList({
       {groupedPins.map(({ location, pins: groupPins, totalDispatchCount }) => (
         <div key={location}>
           {/* グループ見出し */}
-          <div className="sticky top-0 bg-slate-700 text-white px-3 py-2.5 z-10 rounded-t-md border-l-4 border-blue-500">
-            <h4 className="text-xs font-bold flex items-center justify-between">
-              <span>🏛️ {location}</span>
-              <span className="text-[11px] font-semibold ml-2">
+          <div className="sticky top-0 bg-wash border-y border-rule px-4 py-2.5 z-10">
+            <h4 className="font-display text-base font-bold flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate">{location}</span>
+              <span className="font-sans text-sm font-medium flex-shrink-0">
                 {groupPins.length}件
                 {totalDispatchCount > 0 && ` / 出動: ${totalDispatchCount}件`}
               </span>
@@ -96,8 +96,8 @@ const GroupedPinList = memo(function GroupedPinList({
           </div>
 
           {/* グループ内のピン（階層構造を表示） */}
-          <div className="border-l-2 border-slate-300 pl-3 bg-slate-50">
-            <ul className="space-y-1 py-1">
+          <div className="px-2">
+            <ul className="space-y-2 py-2">
               {groupPins.map((pin) => {
                 const isSelected = selectedPinId === pin.id;
                 return (
@@ -105,23 +105,23 @@ const GroupedPinList = memo(function GroupedPinList({
                     {/* 現場名エリアと「開く」ボタンは兄弟要素として配置
                         （button要素の入れ子はHTML仕様違反かつアクセシビリティ上の問題があるため） */}
                     <div
-                      className={`w-full flex items-center gap-1 rounded transition-colors ${
-                        isSelected ? "bg-blue-50 ring-1 ring-blue-300" : "bg-white hover:bg-white hover:shadow-sm"
+                      className={`w-full flex items-center gap-1 rounded-card border transition-colors ${
+                        isSelected ? "bg-paper border-accent border-2" : "bg-paper border-rule hover:bg-wash"
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => onSelectPin(pin)}
                         aria-pressed={isSelected}
-                        className="flex-1 min-w-0 text-left px-2 py-2 rounded transition-colors text-[12px]"
+                        className="flex-1 min-w-0 min-h-12 text-left px-3 py-2 rounded-card text-[15px]"
                       >
                         <div className="flex items-start justify-between gap-1">
                           <div className="flex-1 min-w-0">
-                            <p className="font-medium text-gray-900 truncate">{getDisplayName(pin)}</p>
-                            <p className="text-[11px] text-gray-500 truncate">{pin.address}</p>
+                            <p className="font-bold truncate">{getDisplayName(pin)}</p>
+                            <p className="text-sm text-ink-sub truncate">{pin.address}</p>
                           </div>
                           {pin.dispatchCount && pin.dispatchCount > 0 && (
-                            <span className="text-[9px] px-1.5 py-0.5 bg-blue-600 text-white rounded whitespace-nowrap flex-shrink-0 font-semibold">
+                            <span className="text-sm px-2 py-0.5 bg-ink text-white rounded-full whitespace-nowrap flex-shrink-0 font-semibold">
                               {pin.dispatchCount}
                             </span>
                           )}
@@ -137,7 +137,7 @@ const GroupedPinList = memo(function GroupedPinList({
                             e.stopPropagation();
                             onOpenDetail(pin);
                           }}
-                          className="flex-shrink-0 mr-1.5 flex items-center gap-0.5 text-[11px] font-semibold text-white bg-blue-600 rounded px-2 py-1.5 hover:bg-blue-700 active:scale-[0.97] transition-all duration-150"
+                          className="sb-btn-primary !min-h-12 !px-4 !text-[15px] flex-shrink-0 mr-2"
                           aria-label={`${getDisplayName(pin)}の詳細を開く`}
                         >
                           開く

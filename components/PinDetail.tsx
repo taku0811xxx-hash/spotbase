@@ -23,7 +23,7 @@ function PhotoGrid({ urls, alt }: { urls: string[]; alt: string }) {
           key={url}
           src={url}
           alt={alt}
-          className="rounded border border-gray-200 object-cover w-full h-32"
+          className="rounded-card border border-rule object-cover w-full h-32"
         />
       ))}
     </div>
@@ -44,7 +44,7 @@ function Field({
   if (!value && (!photoUrls || photoUrls.length === 0)) return null;
   return (
     <div>
-      <p className="text-xs text-gray-500">{label}</p>
+      <p className="text-sm font-bold text-ink-sub">{label}</p>
       {value && <p className="whitespace-pre-wrap">{value}</p>}
       {photoUrls && <PhotoGrid urls={photoUrls} alt={alt} />}
     </div>
@@ -158,7 +158,24 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {(pin.hazards || (pin.hazardPhotoUrls?.length ?? 0) > 0) && (
+        <div className="sb-card-alert p-4">
+          <h2 className="font-display text-lg font-bold">
+            <span aria-hidden="true">▲ </span>危険箇所・注意事項
+          </h2>
+          {pin.hazards && <p className="mt-2 whitespace-pre-wrap break-words">{pin.hazards}</p>}
+          {pin.hazardPhotoUrls && <PhotoGrid urls={pin.hazardPhotoUrls} alt={`${pin.name} 危険箇所`} />}
+        </div>
+      )}
+
+      {pin.photoUrls.length > 0 && (
+        <div>
+          <h2 className="font-display text-lg font-bold">現場全体の写真</h2>
+          <PhotoGrid urls={pin.photoUrls} alt={pin.name} />
+        </div>
+      )}
+
       <Field
         label="駐車場所"
         value={pin.parkingInfo}
@@ -176,19 +193,6 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
       {pin.signalInfo && (
         <Field label="電波状況(旧項目)" value={pin.signalInfo} alt={pin.name} />
       )}
-      <Field
-        label="危険箇所・注意事項"
-        value={pin.hazards}
-        photoUrls={pin.hazardPhotoUrls}
-        alt={`${pin.name} 危険箇所`}
-      />
-
-      {pin.photoUrls.length > 0 && (
-        <div>
-          <p className="text-xs text-gray-500 mb-2">現場全体の写真</p>
-          <PhotoGrid urls={pin.photoUrls} alt={pin.name} />
-        </div>
-      )}
 
       {!pin.parkingInfo &&
         !pin.shootingSpots &&
@@ -196,7 +200,7 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
         !pin.fpuInfo &&
         !pin.hazards &&
         pin.photoUrls.length === 0 && (
-          <p className="text-sm text-gray-400">まだ基本情報が登録されていません</p>
+          <p className="text-[15px] text-ink-sub">まだ基本情報が登録されていません</p>
         )}
     </div>
   );
@@ -331,7 +335,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto p-4 space-y-4">
+    <div className="max-w-4xl mx-auto p-4 sm:p-5 space-y-4 text-ink">
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       <ConfirmDialog
         open={deleteConfirmOpen}
@@ -348,109 +352,64 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
           organizationId={pin.organizationId} category={pin.category} onClose={() => setPreviewOpen(false)} />
       )}
 
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className={`font-bold truncate ${isPhotoMode ? "text-2xl" : "text-xl"}`}>
-              {pin.name}
-            </h1>
-            {/* photoモードでは管理IDバッジを出さず、タイトルと住所/アクセスメモを前面に出す */}
-            {!isPhotoMode && pin.referenceId && (
-              <span
-                title="管理ID(参照番号)"
-                className="text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-0.5 whitespace-nowrap"
-              >
-                ID: {pin.referenceId}
-              </span>
-            )}
-          </div>
-          <p className={isPhotoMode ? "text-base text-gray-700 mt-0.5" : "text-gray-600"}>
-            {pin.address}
-          </p>
-        </div>
-        <div className="flex gap-2 flex-shrink-0">
-          {APP_MODE === "pro" && (
-            <button
-              onClick={() => setPreviewOpen(true)}
-              className="text-sm border border-blue-200 text-blue-700 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors"
-            >
-              事前確認
-            </button>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          {/* photoモードでは管理IDを出さず、タイトルと住所を前面に出す */}
+          {!isPhotoMode && pin.referenceId && (
+            <p className="text-sm font-bold text-ink-sub break-all">ID: {pin.referenceId}</p>
           )}
-          <Link
-            href={`/pin/${pin.id}/edit`}
-            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50 hover:border-gray-400 hover:shadow-sm active:scale-[0.98] transition-all duration-150"
-          >
-            編集
-          </Link>
-          <button
-            onClick={() => setDeleteConfirmOpen(true)}
-            className="text-sm border border-red-200 text-red-600 rounded-lg px-3 py-1.5 hover:bg-red-50 hover:border-red-300 hover:shadow-sm active:scale-[0.98] transition-all duration-150"
-          >
-            削除
+          <h1 className="font-display text-[30px] font-extrabold leading-tight break-words">{pin.name}</h1>
+          <p className="mt-1 text-base break-words">{pin.address}</p>
+          {recordedAt && (
+            <p className="mt-1 text-sm text-ink-sub">最終更新: {recordedAt.toLocaleDateString("ja-JP")}</p>
+          )}
+        </div>
+        {onClose && (
+          <button onClick={onClose} className="sb-icon-btn" aria-label="閉じる" title="閉じる">
+            ✕
           </button>
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="text-sm text-gray-500 hover:text-gray-700 rounded-lg px-2 py-1.5 hover:bg-gray-100 transition-colors"
-              aria-label="閉じる"
-              title="閉じる"
-            >
-              ✕
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      <div className="text-xs text-gray-500">
-        {recordedAt && `最終更新: ${recordedAt.toLocaleDateString("ja-JP")}`}
+      <div className="flex flex-wrap items-center gap-2">
+        {APP_MODE === "pro" && (
+          <button onClick={() => setPreviewOpen(true)} className="sb-btn-primary flex-1">
+            事前確認
+          </button>
+        )}
+        <Link href={`/pin/${pin.id}/edit`} className="sb-btn">
+          編集
+        </Link>
+        <button onClick={() => setDeleteConfirmOpen(true)} className="sb-btn-quiet">
+          削除
+        </button>
       </div>
 
-      {/* 左側ナビゲーション(タブ) + 右側コンテンツ。
-          基本情報・図面管理は固定タブ、customFieldsの各項目は動的タブとして並べる
-          (PinForm.tsx/SiteRecordForm.tsxの「＋ 項目を追加」で増えるタブと同じ考え方)。 */}
-      <div className="flex gap-4 items-start">
-        <div className="w-28 sm:w-44 flex-shrink-0 space-y-1">
-          {fixedTabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`w-full text-left text-[11px] sm:text-sm font-medium rounded-lg px-2.5 sm:px-3 py-2 transition-colors ${
-                tab === t.id
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              {t.label}
-            </button>
+      {/* タブ(横スクロール)。右端のフェードで続きがあることを示す。
+          基本情報・図面管理は固定タブ、customFieldsの各項目は動的タブ。 */}
+      <div className="relative">
+        <div role="tablist" className="flex gap-2 overflow-x-auto py-1 pl-0.5 pr-12">
+          {[
+            ...fixedTabs,
+            ...customFields.map((f) => ({ id: `${DYNAMIC_FIELD_PREFIX}${f.key}`, label: f.key })),
+          ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                title={t.label}
+                className="sb-tab"
+              >
+                {t.label}
+              </button>
           ))}
-
-          {customFields.length > 0 && (
-            <div className="pt-1.5 mt-1.5 border-t border-gray-200 space-y-1">
-              {customFields.map((f) => {
-                const tabId = `${DYNAMIC_FIELD_PREFIX}${f.key}`;
-                return (
-                  <button
-                    key={f.key}
-                    type="button"
-                    onClick={() => setTab(tabId)}
-                    title={f.key}
-                    className={`w-full text-left text-[11px] sm:text-sm font-medium rounded-lg px-2.5 sm:px-3 py-2 truncate transition-colors ${
-                      tab === tabId
-                        ? "bg-blue-600 text-white"
-                        : "text-gray-600 hover:bg-gray-100"
-                    }`}
-                  >
-                    {f.key}
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-paper to-transparent" />
+      </div>
 
-        <div className="flex-1 min-w-0">
+      <div className="min-w-0">
           {tab === "basic" && <BasicInfoTab pin={pin} isPhotoMode={isPhotoMode} />}
           {tab === "drawings" && <DrawingsTab drawings={pin.drawings} />}
           {tab === "records" && !isPhotoMode && <SpotRecordsTab pin={pin} />}
@@ -461,12 +420,11 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
               if (!field) return null;
               return (
                 <div>
-                  <p className="text-xs text-gray-500 mb-1">{field.key}</p>
+                  <p className="text-sm font-bold text-ink-sub mb-1">{field.key}</p>
                   <p className="whitespace-pre-wrap break-words">{field.value}</p>
                 </div>
               );
             })()}
-        </div>
       </div>
     </div>
   );

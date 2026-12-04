@@ -45,16 +45,13 @@ const QuickLocationFilter = memo(function QuickLocationFilter({
   }
 
   return (
-    <div className="shrink-0 w-full bg-white border-b border-gray-100 box-border overflow-x-auto">
-      <div className="flex items-center gap-2 px-3 py-2 whitespace-nowrap">
+    <div className="w-full box-border overflow-x-auto pointer-events-auto">
+      <div className="flex items-center gap-2 w-max px-3 py-1.5 pr-8">
         {/* すべてフィルター */}
         <button
           onClick={() => onFilterChange(null)}
-          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors flex-shrink-0 ${
-            selectedFilter === null
-              ? "bg-blue-600 text-white"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-          }`}
+          aria-pressed={selectedFilter === null}
+          className="sb-chip shadow-float"
         >
           すべて
         </button>
@@ -64,11 +61,8 @@ const QuickLocationFilter = memo(function QuickLocationFilter({
           <button
             key={location}
             onClick={() => onFilterChange(location)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors flex-shrink-0 ${
-              selectedFilter === location
-                ? "bg-blue-600 text-white"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
+            aria-pressed={selectedFilter === location}
+            className="sb-chip shadow-float"
           >
             {location} ({count})
           </button>

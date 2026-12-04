@@ -31,7 +31,7 @@ function KokotoreLogo({ className, size }: { className: string; size: "sm" | "lg
       <span
         className="font-extrabold whitespace-nowrap tracking-tight"
         style={{
-          fontFamily: "'M PLUS Rounded 1c', 'Zen Maru Gothic', sans-serif",
+          fontFamily: "var(--font-mplus), 'Zen Maru Gothic', sans-serif",
           fontSize: KOKOTORE_FONT_SIZES[size],
           lineHeight: 1,
           background: KOKOTORE_GRADIENT,
@@ -59,7 +59,7 @@ export default function Logo({ className = "", iconOnly = false, size = "sm", ti
     left,
     top,
     paddingRight: extraPadding,
-    fontFamily: "'Fraunces', serif",
+    fontFamily: "var(--font-fraunces), serif",
     fontSize: d.fontSize,
     lineHeight: 1,
     background: GRADIENT,

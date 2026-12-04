@@ -46,30 +46,27 @@ export default function UserStatusPanel({
     <div className="relative z-[9998]" ref={wrapRef}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 text-white text-[9px] sm:text-xs font-medium rounded-lg px-1 sm:px-2.5 py-0.5 sm:py-1.5 border border-gray-600 hover:bg-gray-800 transition-all duration-150 whitespace-nowrap flex-shrink-0"
+        className="sb-icon-btn"
         aria-expanded={open}
-        aria-label="ユーザーステータス"
+        aria-label={`アカウント(${displayName})`}
+        title={displayName}
       >
-        <span className="inline-flex items-center justify-center w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-blue-600 text-[8px] sm:text-[10px] font-bold flex-shrink-0">
-          {displayName.slice(0, 1)}
-        </span>
-        <span className="hidden sm:inline max-w-[8rem] truncate">{displayName}</span>
-        <span className={`text-[9px] transition-transform ${open ? "rotate-180" : ""}`}>▼</span>
+        <span aria-hidden="true">{displayName.slice(0, 1)}</span>
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1 w-64 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-[9999] pointer-events-auto overflow-hidden">
+        <div className="sb-panel absolute right-0 mt-2 w-72 z-[9999] pointer-events-auto overflow-hidden text-ink">
           {/* ユーザー情報 */}
-          <div className="px-4 py-3 border-b border-slate-700">
-            <p className="text-sm font-semibold text-white truncate">{displayName}</p>
-            <p className="text-xs text-gray-400 mt-0.5 truncate">
+          <div className="px-5 py-4">
+            <p className="text-base font-bold truncate">{displayName}</p>
+            <p className="text-sm text-ink-sub mt-1 truncate">
               {roleLabel}
               {roleLabel && "（"}
               権限: {accessLabel}
               {roleLabel && "）"}
             </p>
             {profile?.organizationName && (
-              <p className="text-[11px] text-gray-500 mt-0.5 truncate">{profile.organizationName}</p>
+              <p className="text-sm text-ink-sub mt-1 truncate">{profile.organizationName}</p>
             )}
           </div>
 
@@ -79,10 +76,10 @@ export default function UserStatusPanel({
               将来の「ロケクルー管理」「現場メンバーの位置把握」機能で再利用する想定。
               SHOW_GPS_TOGGLE を true に戻せばUIを再表示できる。 */}
           {SHOW_GPS_TOGGLE && (
-            <div className="px-4 py-3 border-b border-slate-700 flex items-center justify-between gap-2">
+            <div className="px-4 py-3 border-t border-rule flex items-center justify-between gap-2">
               <div>
-                <p className="text-xs text-gray-200 font-medium">GPSトラッキング</p>
-                <p className="text-[10px] text-gray-500 mt-0.5">
+                <p className="text-[15px] font-bold">GPSトラッキング</p>
+                <p className="text-sm text-ink-sub mt-0.5">
                   {gpsAcquiring ? "測位中..." : gpsTracking ? "ON(位置情報を共有中)" : "OFF"}
                 </p>
               </div>

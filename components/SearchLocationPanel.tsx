@@ -88,11 +88,11 @@ export default function SearchLocationPanel({
   onHoverRoad,
 }: Props) {
   return (
-    <div className="flex-1 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-sm">
-      <div className="p-3 border-b border-gray-100">
+    <div className="flex-1 overflow-y-auto text-ink">
+      <div className="px-3 py-2 border-b border-rule">
         <button
           onClick={onClose}
-          className="text-sm text-blue-600 hover:underline"
+          className="sb-btn-quiet"
         >
           ← 一覧に戻る
         </button>
@@ -100,14 +100,14 @@ export default function SearchLocationPanel({
 
       <div className="p-4 space-y-4">
         <div>
-          <h2 className="text-lg font-bold">{label}</h2>
-          <p className="text-xs text-gray-500 mt-0.5">{address}</p>
-          <p className="text-xs text-amber-600 mt-1">まだ現場として未登録です</p>
+          <h2 className="font-display text-2xl font-extrabold">{label}</h2>
+          <p className="text-[15px] mt-1">{address}</p>
+          <p className="text-sm font-bold text-alert-text mt-1">まだ現場として未登録です</p>
         </div>
 
         <Link
           href={`/dispatch/new?lat=${lat}&lng=${lng}&locationName=${encodeURIComponent(address)}`}
-          className="block text-center bg-red-600 text-white rounded-lg py-2.5 font-medium text-sm shadow-sm hover:bg-red-700 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150"
+          className="sb-btn-primary w-full"
         >
           ここで出動記録を作成する
         </Link>

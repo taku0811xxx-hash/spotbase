@@ -103,7 +103,7 @@ const BottomSheet = memo(function BottomSheet({
       {/* Bottom Sheet */}
       <div
         ref={sheetRef}
-        className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl overflow-hidden transition-all duration-300 pointer-events-auto flex flex-col"
+        className="absolute bottom-0 left-0 right-0 bg-paper text-ink rounded-t-panel border-[1.5px] border-b-0 border-ink shadow-float overflow-hidden transition-all duration-300 pointer-events-auto flex flex-col"
         style={{ touchAction: "pan-y", height: state === "full" || !isPeekable ? "85vh" : state === "half" ? "50vh" : `${peekHeight}px` }}
       >
         {/* Handle - ドラッグ可能領域に限定
@@ -111,7 +111,7 @@ const BottomSheet = memo(function BottomSheet({
             上下に大きめのパディング(py-4)を取って拡張している */}
         <div
           ref={handleRef}
-          className="flex justify-center items-center py-4 cursor-grab active:cursor-grabbing bg-gray-50 border-b border-gray-100 pointer-events-auto"
+          className="flex shrink-0 justify-center items-center min-h-12 cursor-grab active:cursor-grabbing pointer-events-auto"
           role="slider"
           aria-label="ボトムシートの高さを調整"
           onMouseDown={handleMouseDown}
@@ -120,24 +120,25 @@ const BottomSheet = memo(function BottomSheet({
           onTouchEnd={handleTouchEnd}
           style={{ touchAction: "none" }}
         >
-          <div className="w-12 h-1 bg-gray-300 rounded-full" />
+          <div className="w-14 h-1.5 bg-chip-line rounded-full" />
         </div>
 
         {/* Title Bar - ドラッグ可能領域に含める */}
         {title && (
           <div
-            className="sticky top-0 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between z-10 pointer-events-auto cursor-grab active:cursor-grabbing"
+            className="sticky top-0 bg-paper border-b border-rule px-4 py-2 flex items-center justify-between z-10 pointer-events-auto cursor-grab active:cursor-grabbing"
             onMouseDown={handleMouseDown}
             onTouchStart={handleTouchStart}
             onMouseUp={handleMouseUp}
             onTouchEnd={handleTouchEnd}
             style={{ touchAction: "none" }}
           >
-            <h2 className="font-semibold text-gray-900 text-sm pointer-events-none">{title}</h2>
+            <h2 className="font-display font-bold text-lg pointer-events-none min-w-0 truncate">{title}</h2>
             {!isPeekable && (
               <button
                 onClick={onClose}
-                className="text-gray-500 hover:text-gray-700 text-xl pointer-events-auto"
+                className="sb-icon-btn pointer-events-auto"
+                aria-label="閉じる"
               >
                 ✕
               </button>
@@ -147,7 +148,7 @@ const BottomSheet = memo(function BottomSheet({
 
         {/* Content */}
         <div
-          className={`${state === "peek" ? "px-4 py-2" : "px-4 pb-6 flex-1"} ${state !== "peek" ? "overflow-y-auto" : "overflow-hidden"}`}
+          className={`${state === "peek" ? "px-4 py-2" : "px-4 pb-6 flex-1 min-h-0"} ${state !== "peek" ? "overflow-y-auto" : "overflow-hidden"}`}
           style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
         >
           {children}

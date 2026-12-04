@@ -38,6 +38,7 @@ import PinDetail from "@/components/PinDetail";
 import SearchLocationPanel from "@/components/SearchLocationPanel";
 import Logo from "@/components/Logo";
 import HeaderNav from "@/components/HeaderNav";
+import BreakingAlertBar from "@/components/BreakingAlertBar";
 import PhotoGalleryView from "@/components/PhotoGalleryView";
 import QuickMemoButton from "@/components/QuickMemoButton";
 import PhotoUploadModal from "@/components/PhotoUploadModal";
@@ -119,7 +120,7 @@ export default function Home() {
 
   const [incidents, setIncidents] = useState<Incident[]>([]);
   // クライアント側のリアルタイム取得フック（60秒ごとに自動更新）
-  const { alerts: breakingAlerts } = useBreakingAlerts();
+  const { alerts: breakingAlerts, loading: breakingLoading, error: breakingError } = useBreakingAlerts();
   // 現場一次情報(通行止め・現場コメント等)。リアルタイム購読でactiveのみ保持し、
   // 「復旧済み」にされた瞬間に地図上から自動的に消える。
   const [fieldNotes, setFieldNotes] = useState<FieldNote[]>([]);
@@ -1212,117 +1213,49 @@ export default function Home() {
     );
   }
 
+  // 以下はPC・スマホの両レイアウトで使う部品
+  const searchBar = (
+    <SearchBar
+      onSearch={setQuery}
+      onSubmit={handleSubmit}
+      loading={geocoding}
+      onClear={() => {
+        setSearchMarker(null);
+        setSelectedPin(null);
+        setRoadSuggestions([]);
+        setStopSuggestions([]);
+        setGeocodeError("");
+      }}
+    />
+  );
+  const alertProps = {
+    alerts: breakingAlerts,
+    incidents,
+    loading: breakingLoading,
+    failed: !!breakingError,
+    onSelect: (lat: number, lng: number) => setFlyTo({ lat, lng }),
+  };
+  const geocodeErrorNote = geocodeError && (
+    <p role="alert" className="sb-card-alert px-4 py-2 text-sm font-bold">
+      {geocodeError}
+    </p>
+  );
+  const headerProps = {
+    profile,
+    onToggleMenu: () => setMenuOpen(!menuOpen),
+    gpsTracking,
+    gpsAcquiring,
+    onToggleGpsTracking: handleToggleGpsTracking,
+  };
+  const showDesktopPanel =
+    (showDetailPanel && !!selectedPin) || (!!searchMarker && !selectedPin) || (!searchMarker && isDispatchListOpen);
+
   return (
-    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-gray-100 min-h-screen md:min-h-screen md:h-screen">
+    <div className="w-full max-w-full overflow-x-hidden flex flex-col min-h-screen md:h-screen">
       {/* ========== DESKTOP LAYOUT (md+) ========== */}
-      <div className="hidden md:flex md:flex-col w-full h-full mx-auto p-4 sm:p-6 gap-2 sm:gap-3">
-        <div className="relative z-[9999] bg-white border border-gray-200 rounded-lg sm:rounded-xl shadow-sm flex-shrink-0">
-          <HeaderNav
-            profile={profile}
-            onLogout={handleLogout}
-            onToggleMenu={() => setMenuOpen(!menuOpen)}
-            gpsTracking={gpsTracking}
-            gpsAcquiring={gpsAcquiring}
-            onToggleGpsTracking={handleToggleGpsTracking}
-            onNewSiteRecord={() => setShowSiteRecordForm(true)}
-          />
-          <div className="border-t border-gray-100 relative z-40 flex items-center">
-            <div className="flex-1 min-w-0">
-              <SearchBar
-                onSearch={setQuery}
-                onSubmit={handleSubmit}
-                loading={geocoding}
-                onClear={() => {
-                  setSearchMarker(null);
-                  setSelectedPin(null);
-                  setRoadSuggestions([]);
-                  setStopSuggestions([]);
-                  setGeocodeError("");
-                }}
-              />
-              {geocodeError && (
-                <p className="px-3 sm:px-4 pb-2 text-xs text-red-600">{geocodeError}</p>
-              )}
-            </div>
-            <div className="pr-3 sm:pr-4 flex-shrink-0">
-              <PinAttributeFilter
-                filters={attributeFilters}
-                onChange={setAttributeFilters}
-                matchCount={filteredByAttributes.length}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Desktop Layout */}
-        <div className="flex flex-row gap-2 sm:gap-4 lg:gap-6 flex-1 h-full min-h-[600px] sm:min-h-[650px]">
-          {/* 現場一覧メニュー 開閉トグルボタン。詳細パネル/検索結果パネルが
-              表示されている間は現場一覧自体を出さないため非表示にする。 */}
-          {!showDetailPanel && !searchMarker && (
-            <button
-              type="button"
-              onClick={() => setIsDispatchListOpen((prev) => !prev)}
-              className="flex-shrink-0 w-8 h-full flex flex-col items-center justify-center gap-1 bg-white border border-gray-200 rounded-lg sm:rounded-xl shadow-sm hover:bg-gray-50 transition-colors"
-              aria-expanded={isDispatchListOpen}
-              aria-label={isDispatchListOpen ? "現場一覧を閉じる" : "現場一覧を開く"}
-              title={isDispatchListOpen ? "現場一覧を閉じる" : "現場一覧を開く"}
-            >
-              <span className="text-lg leading-none text-gray-600">
-                {isDispatchListOpen ? "−" : "＋"}
-              </span>
-              <span className="text-[9px] text-gray-500 [writing-mode:vertical-rl]">現場一覧</span>
-            </button>
-          )}
-
-          {showDetailPanel && selectedPin && (
-            <div className="flex-1 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-sm min-h-48">
-              <div className="w-full">
-                <PinDetail
-                  pin={selectedPin}
-                  onClose={handleCloseSidePanel}
-                  onDeleted={handlePinDeleted}
-                />
-              </div>
-            </div>
-          )}
-
-          {searchMarker && !selectedPin && (
-            <div className="flex-1 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-sm min-h-48">
-              <div className="w-full">
-                <SearchLocationPanel
-                  label={searchMarker.label}
-                  address={searchMarker.address}
-                  lat={searchMarker.lat}
-                  lng={searchMarker.lng}
-                  onClose={handleCloseSidePanel}
-                  roadSuggestions={roadSuggestions}
-                  loadingRoads={loadingRoads}
-                  stopSuggestions={stopSuggestions}
-                  loadingStops={loadingStops}
-                  onHoverRoad={setHoveredRoadKey}
-                />
-              </div>
-            </div>
-          )}
-
-          {!showDetailPanel && !searchMarker && isDispatchListOpen && (
-            <aside className="w-1/4 md:w-72 h-full overflow-y-auto bg-white border border-gray-200 rounded-lg sm:rounded-xl shadow-sm min-h-[600px] sm:min-h-[650px] flex-shrink-0">
-              <div className="sticky top-0 bg-white border-b border-gray-100 px-2 md:px-3 py-2 md:py-2.5 z-10">
-                <h2 className="text-[10px] md:text-xs font-semibold text-gray-900 flex items-center gap-1 truncate">
-                  📍 <span className="truncate">現場一覧</span>
-                </h2>
-              </div>
-              <GroupedPinList
-                pins={filteredByLocation}
-                onSelectPin={handleSelectPin}
-                onOpenDetail={handleOpenPinDetail}
-                selectedPinId={selectedPin?.id ?? null}
-                loading={loading}
-              />
-            </aside>
-          )}
-
-          <main className="flex-1 h-full w-full relative rounded-lg sm:rounded-xl overflow-hidden border border-gray-200 shadow-sm min-h-[600px] sm:min-h-[650px]">
+      {/* 地図を画面全体に敷き、ヘッダーと詳細パネルを上に浮かべる */}
+      <div className="hidden md:block relative w-full h-screen min-h-[600px] overflow-hidden">
+        <main className="sb-map-shell absolute inset-0 z-0 [--sb-map-top:92px]">
             <Map
               pins={filteredByLocation}
               flyTo={flyTo}
@@ -1348,77 +1281,117 @@ export default function Home() {
               onCreateFieldNote={handleCreateFieldNote}
               onResolveFieldNote={handleResolveFieldNote}
             />
-          </main>
+        </main>
+
+        <div className="absolute left-3 right-3 top-3 z-[9999]">
+          <div className="sb-panel !rounded-full p-2">
+            <HeaderNav
+              {...headerProps}
+              onNewSiteRecord={() => setShowSiteRecordForm(true)}
+              search={searchBar}
+              filter={
+                <PinAttributeFilter
+                  filters={attributeFilters}
+                  onChange={setAttributeFilters}
+                  matchCount={filteredByAttributes.length}
+                />
+              }
+              alert={<BreakingAlertBar variant="chip" {...alertProps} />}
+            />
+          </div>
+          {geocodeErrorNote && <div className="mt-2 w-fit">{geocodeErrorNote}</div>}
         </div>
+
+        {/* 現場一覧の開閉ボタン。詳細/検索結果の表示中は出さない。 */}
+        {!showDetailPanel && !searchMarker && !isDispatchListOpen && (
+          <button
+            type="button"
+            onClick={() => setIsDispatchListOpen(true)}
+            className="sb-btn absolute left-3 top-[92px] z-[1000] shadow-float"
+            aria-expanded={false}
+          >
+            現場一覧
+          </button>
+        )}
+
+        {showDesktopPanel && (
+          <div className="sb-panel absolute left-3 top-[92px] bottom-3 z-[1000] w-[min(440px,calc(50vw-32px))] flex flex-col overflow-hidden">
+            {showDetailPanel && selectedPin ? (
+              <div className="flex-1 overflow-y-auto">
+                <PinDetail
+                  pin={selectedPin}
+                  onClose={handleCloseSidePanel}
+                  onDeleted={handlePinDeleted}
+                />
+              </div>
+            ) : searchMarker && !selectedPin ? (
+              <div className="flex-1 overflow-y-auto">
+                <SearchLocationPanel
+                  label={searchMarker.label}
+                  address={searchMarker.address}
+                  lat={searchMarker.lat}
+                  lng={searchMarker.lng}
+                  onClose={handleCloseSidePanel}
+                  roadSuggestions={roadSuggestions}
+                  loadingRoads={loadingRoads}
+                  stopSuggestions={stopSuggestions}
+                  loadingStops={loadingStops}
+                  onHoverRoad={setHoveredRoadKey}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 px-4 py-2">
+                  <h2 className="font-display text-xl font-bold">現場一覧</h2>
+                  <button
+                    type="button"
+                    onClick={() => setIsDispatchListOpen(false)}
+                    className="sb-icon-btn"
+                    aria-label="現場一覧を閉じる"
+                    aria-expanded={true}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  <GroupedPinList
+                    pins={filteredByLocation}
+                    onSelectPin={handleSelectPin}
+                    onOpenDetail={handleOpenPinDetail}
+                    selectedPinId={selectedPin?.id ?? null}
+                    loading={loading}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ========== MOBILE LAYOUT (<md) ========== */}
       <div className="md:hidden flex flex-col h-[100dvh] w-full max-w-[100vw] fixed inset-0">
-        {/* Header - Fixed height at top */}
-        {/* overflow指定はあえて付けない: overflow-x-hidden + overflow-y-visible の
-            ように片方だけvisibleと組み合わせると、CSS仕様上visibleが自動的に
-            autoへ格上げされ、結局h-14の高さでユーザーステータスパネルの
-            ドロップダウンが縦方向にクリップされてしまう(要修正バグの原因)。
-            横方向の折り返し対策はHeaderNav側の内側コンテナで完結させているため、
-            ここではoverflowを完全にデフォルト(visible)のままにする。 */}
-        {/* min-h-14(h-14固定ではなく): globals.cssでheader要素全般に
-            safe-area分のpadding-topが加わるため、高さを固定するとその分
-            中身(HeaderNav)が縦方向に圧縮されてしまう。min-heightにすることで
-            padding分だけ外側に高さが伸び、中身の見た目はそのまま保たれる。 */}
-        <header className="relative w-full max-w-full shrink-0 min-h-14 px-3 box-border flex items-center justify-between bg-slate-900 text-white border-b border-slate-700 z-[9999]">
-          <HeaderNav
-            profile={profile}
-            onLogout={handleLogout}
-            onToggleMenu={() => setMenuOpen(!menuOpen)}
-            gpsTracking={gpsTracking}
-            gpsAcquiring={gpsAcquiring}
-            onToggleGpsTracking={handleToggleGpsTracking}
-            onNewSiteRecord={() => setShowSiteRecordForm(true)}
-          />
-        </header>
-
-        {/* Search Bar - Below speed banner */}
-        <div className="shrink-0 w-full bg-white border-b border-gray-100 z-20 box-border flex items-center">
-          <div className="flex-1 min-w-0">
-            <SearchBar
-              onSearch={setQuery}
-              onSubmit={handleSubmit}
-              loading={geocoding}
-              onClear={() => {
-                setSearchMarker(null);
-                setSelectedPin(null);
-                setRoadSuggestions([]);
-                setStopSuggestions([]);
-                setGeocodeError("");
-              }}
-            />
-            {geocodeError && (
-              <p className="px-3 pb-2 text-xs text-red-600">{geocodeError}</p>
-            )}
-          </div>
-          <div className="pr-3 flex-shrink-0">
+        {/* ヘッダー: overflow は指定しない(ドロップダウンが切れるため)。
+            globals.css が header に safe-area 分の padding-top を足す。 */}
+        <header className="relative w-full shrink-0 px-3 pb-2 box-border bg-paper border-b-[1.5px] border-ink z-[9999] space-y-2">
+          <HeaderNav {...headerProps} />
+          <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0">{searchBar}</div>
             <PinAttributeFilter
+              compact
               filters={attributeFilters}
               onChange={setAttributeFilters}
               matchCount={filteredByAttributes.length}
             />
           </div>
+          {geocodeErrorNote}
+        </header>
+        <div className="relative shrink-0 z-[9998]">
+          <BreakingAlertBar variant="strip" {...alertProps} />
         </div>
-
-        {/* Quick Location Filter - Below search bar */}
-        <QuickLocationFilter
-          pins={filteredByAttributes}
-          selectedFilter={selectedLocationFilter}
-          onFilterChange={(location) => {
-            setSelectedLocationFilter(location);
-            setSelectedPin(null);
-            setSearchMarker(null);
-          }}
-        />
 
         {/* Map Container - Takes remaining space */}
         <main
-          className="flex-1 h-full w-full relative overflow-hidden z-10"
+          className="sb-map-shell flex-1 h-full w-full relative overflow-hidden z-10 [--sb-map-top:64px] [--sb-map-bottom:72px]"
           style={{ touchAction: "manipulation", maxWidth: "100vw", boxSizing: "border-box" }}
         >
           {/* Map */}
@@ -1445,6 +1418,29 @@ export default function Home() {
             onCreateFieldNote={handleCreateFieldNote}
             onResolveFieldNote={handleResolveFieldNote}
           />
+          {/* 建物・地名の絞り込みチップは地図の上に重ねる */}
+          <div className="absolute inset-x-0 top-0 z-[1500] pointer-events-none">
+          {/* Quick Location Filter - Below search bar */}
+          <QuickLocationFilter
+            pins={filteredByAttributes}
+            selectedFilter={selectedLocationFilter}
+            onFilterChange={(location) => {
+              setSelectedLocationFilter(location);
+              setSelectedPin(null);
+              setSearchMarker(null);
+            }}
+          />
+          </div>
+          {/* 地図右側の「＋現場記録」丸ボタン */}
+          <button
+            type="button"
+            onClick={() => setShowSiteRecordForm(true)}
+            aria-label="現場記録を追加"
+            className="absolute right-3 bottom-[168px] z-[1500] flex h-16 w-16 flex-col items-center justify-center rounded-full bg-accent text-white border-[1.5px] border-ink shadow-float font-bold leading-none"
+          >
+            <span aria-hidden="true" className="text-2xl">＋</span>
+            <span className="text-sm">記録</span>
+          </button>
         </main>
 
         {/* Mobile Bottom Sheet - Site List (peek/half/full states)
@@ -1457,7 +1453,7 @@ export default function Home() {
             isOpen={true}
             onClose={() => {}}
             isPeekable={true}
-            peekHeight={64}
+            peekHeight={72}
             onStateChange={(state) => {
               // Handle state changes if needed
             }}
@@ -1478,10 +1474,13 @@ export default function Home() {
           <BottomSheet
             isOpen={showDetailPanel && selectedPin !== null}
             onClose={handleCloseSidePanel}
-            title={selectedPin.name}
             isPeekable={false}
           >
-            <PinDetail pin={selectedPin} onDeleted={handlePinDeleted} />
+            <PinDetail
+              pin={selectedPin}
+              onClose={handleCloseSidePanel}
+              onDeleted={handlePinDeleted}
+            />
           </BottomSheet>
         )}
 

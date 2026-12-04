@@ -11,6 +11,7 @@ interface Props {
   filters: PinAttributeFilters;
   onChange: (filters: PinAttributeFilters) => void;
   matchCount: number; // 現在の絞り込み条件に該当する現場数(ボタン・パネルに表示)
+  compact?: boolean; // アイコンのみのボタンにする(スマホ)
 }
 
 const UPDATED_WITHIN_OPTIONS: { id: PinUpdatedWithin; label: string }[] = [
@@ -22,7 +23,7 @@ const UPDATED_WITHIN_OPTIONS: { id: PinUpdatedWithin; label: string }[] = [
 
 // フリーワード検索バーとは別枠の「絞り込み」ボタン + ドロップダウンパネル。
 // タグ的なキーワード・図面有無・最終更新日の3条件を組み合わせて現場ピンを絞り込む。
-export default function PinAttributeFilter({ filters, onChange, matchCount }: Props) {
+export default function PinAttributeFilter({ filters, onChange, matchCount, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -61,29 +62,27 @@ export default function PinAttributeFilter({ filters, onChange, matchCount }: Pr
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`flex items-center gap-1 text-xs sm:text-sm font-medium rounded-lg px-2.5 sm:px-3 py-1.5 border transition-colors whitespace-nowrap ${
-          activeCount > 0
-            ? "bg-blue-600 text-white border-blue-600"
-            : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+        aria-label={activeCount > 0 ? `絞り込み(${activeCount}件の条件)` : "絞り込み"}
+        className={`${compact ? "sb-icon-btn" : "sb-btn"} ${
+          activeCount > 0 ? "!bg-accent !border-accent !text-white" : ""
         }`}
       >
-        <span>🔎 絞り込み</span>
-        {activeCount > 0 && (
-          <span className="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-white/20 text-[10px]">
-            {activeCount}
-          </span>
-        )}
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          <path d="M4 6h16M7 12h10M10 18h4" />
+        </svg>
+        {!compact && <span>絞り込み</span>}
+        {activeCount > 0 && <span className="text-sm">{activeCount}</span>}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-2xl z-[9999] p-3 space-y-4">
+        <div className="sb-panel absolute right-0 mt-2 w-80 max-w-[calc(100vw-24px)] z-[9999] p-4 space-y-4 text-ink">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-gray-700">絞り込み条件</p>
+            <p className="font-display text-lg font-bold">絞り込み条件</p>
             {activeCount > 0 && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-[11px] text-blue-600 hover:underline"
+                className="sb-btn-quiet"
               >
                 条件をクリア
               </button>
@@ -93,18 +92,15 @@ export default function PinAttributeFilter({ filters, onChange, matchCount }: Pr
           {/* タグ/カテゴリ絞り込み: 現場情報の文中にキーワードが含まれる現場だけに
               絞り込む簡易実装(複数選択時はすべてを満たす現場のみ表示)。 */}
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-gray-500">タグ</p>
-            <div className="flex flex-wrap gap-1.5">
+            <p className="text-sm font-bold text-ink-sub">タグ</p>
+            <div className="flex flex-wrap gap-2">
               {PIN_FILTER_KEYWORD_OPTIONS.map((keyword) => (
                 <button
                   key={keyword}
                   type="button"
                   onClick={() => toggleKeyword(keyword)}
-                  className={`text-[11px] font-medium rounded-full border px-2.5 py-1 transition-colors ${
-                    filters.keywords.includes(keyword)
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
-                  }`}
+                  aria-pressed={filters.keywords.includes(keyword)}
+                  className="sb-chip"
                 >
                   {keyword}
                 </button>
@@ -113,30 +109,27 @@ export default function PinAttributeFilter({ filters, onChange, matchCount }: Pr
           </div>
 
           {/* 図面有無 */}
-          <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
+          <label className="flex items-center gap-3 min-h-12 text-[15px] cursor-pointer">
             <input
               type="checkbox"
               checked={filters.hasDrawings}
               onChange={(e) => onChange({ ...filters, hasDrawings: e.target.checked })}
-              className="rounded border-gray-300"
+              className="w-5 h-5 accent-accent"
             />
             図面ありの現場のみ表示
           </label>
 
           {/* 最終更新日 */}
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-gray-500">最終更新日</p>
-            <div className="flex flex-wrap gap-1.5">
+            <p className="text-sm font-bold text-ink-sub">最終更新日</p>
+            <div className="flex flex-wrap gap-2">
               {UPDATED_WITHIN_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => onChange({ ...filters, updatedWithin: opt.id })}
-                  className={`text-[11px] font-medium rounded-full border px-2.5 py-1 transition-colors ${
-                    filters.updatedWithin === opt.id
-                      ? "bg-gray-800 text-white border-gray-800"
-                      : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
-                  }`}
+                  aria-pressed={filters.updatedWithin === opt.id}
+                  className="sb-chip"
                 >
                   {opt.label}
                 </button>
@@ -144,7 +137,7 @@ export default function PinAttributeFilter({ filters, onChange, matchCount }: Pr
             </div>
           </div>
 
-          <p className="text-[11px] text-gray-400 border-t border-gray-100 pt-2">
+          <p className="text-sm text-ink-sub border-t border-rule pt-3">
             該当する現場: {matchCount}件
           </p>
         </div>
