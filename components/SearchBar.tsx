@@ -43,33 +43,35 @@ const SearchBar = memo(function SearchBar({ onSearch, onSubmit, loading, onClear
   }
 
   return (
-    <div className="flex items-center gap-2 px-4 py-3">
-      <div className="relative w-2/3 max-w-[66%] md:w-full md:max-w-none flex-none md:flex-1">
-        <svg
-          className="absolute left-2.5 md:left-3 top-1/2 -translate-y-1/2 text-gray-400"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.35-4.35" />
-        </svg>
-        <input
-          type="text"
-          value={value}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
-          placeholder={mounted && isMobile ? "現場名・住所・地名で検索" : "現場名・住所・地名で検索 (Enterで場所を検索)"}
-          // iOS Safariはinputのfont-sizeが16px未満だとフォーカス時に自動ズームしてしまうため、
-          // 見た目の高さはpaddingで小さく保ちつつ、文字サイズは16px(text-base)以上を確保する
-          className="w-full border border-gray-300 rounded-lg pl-7 pr-2 py-1 text-base md:pl-9 md:pr-3 md:py-2 md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
-        />
-      </div>
+    <div className="relative w-full">
+      <svg
+        aria-hidden="true"
+        className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-sub pointer-events-none"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+      >
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.35-4.35" />
+      </svg>
+      <input
+        type="text"
+        aria-label="現場名・住所・地名で検索"
+        value={value}
+        onChange={handleChange}
+        onKeyDown={handleKeyDown}
+        placeholder={mounted && isMobile ? "現場名・住所・地名" : "現場名・住所・地名で検索"}
+        title="Enterで場所を検索"
+        // iOS Safariの自動ズーム防止のため文字サイズは16px(text-base)以上を保つ
+        className="sb-input !pl-11 text-base"
+      />
       {loading && (
-        <span className="text-[10px] md:text-xs text-gray-400 flex-shrink-0">検索中...</span>
+        <span role="status" className="absolute right-3 top-1/2 -translate-y-1/2 bg-wash pl-2 text-sm text-ink-sub">
+          検索中...
+        </span>
       )}
     </div>
   );

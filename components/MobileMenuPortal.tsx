@@ -79,7 +79,7 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
     <>
       {/* Backdrop - z-[99998] */}
       <div
-        className={`fixed inset-0 bg-black/80 z-[99998] pointer-events-auto transition-opacity duration-300 ease-in-out ${
+        className={`fixed inset-0 bg-ink/60 z-[99998] pointer-events-auto transition-opacity duration-300 ease-in-out ${
           visible ? "opacity-100" : "opacity-0"
         }`}
         onClick={onClose}
@@ -88,7 +88,7 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
 
       {/* Menu Panel - z-[99999] (最前面) - 左側配置(ハンバーガーが左端のため) - 画面外からスライドイン/アウト */}
       <div
-        className={`fixed inset-y-0 left-0 w-72 bg-slate-900 text-white z-[99999] shadow-2xl overflow-y-auto pointer-events-auto transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 w-72 bg-paper text-ink border-r-[1.5px] border-ink rounded-r-panel z-[99999] shadow-float overflow-y-auto pointer-events-auto transition-transform duration-300 ease-in-out ${
           visible ? "translate-x-0" : "-translate-x-full"
         }`}
         role="navigation"
@@ -96,20 +96,21 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
         style={{ maxHeight: "100vh", overflowY: "auto" }}
       >
         {/* Menu Header */}
-        <div className="border-b border-slate-700 px-4 py-4">
+        <div className="border-b border-rule px-4 py-4">
           <div className="text-right">
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-white text-2xl"
+              className="sb-icon-btn"
+              aria-label="メニューを閉じる"
             >
               ✕
             </button>
           </div>
           {profile && (
-            <div className="mt-3 text-xs">
-              <p className="text-gray-300">{profile.organizationName}</p>
-              <p className="font-semibold text-white mt-1">{profile.name}</p>
-              <p className="text-gray-400 text-[11px] mt-0.5">{profile.category}</p>
+            <div className="mt-3 text-sm">
+              <p className="text-ink-sub">{profile.organizationName}</p>
+              <p className="font-bold text-base mt-1">{profile.name}</p>
+              <p className="text-ink-sub mt-0.5">{profile.category}</p>
             </div>
           )}
         </div>
@@ -119,7 +120,7 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
           {/* 出動記録一覧(「出動中」「新規出動」はヘッダーに常設のためここには含めない) */}
           <Link
             href="/dispatch"
-            className="block px-4 py-3 text-sm text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg transition-colors"
+            className="sb-menu-item"
             onClick={onClose}
           >
             📋 出動記録
@@ -127,7 +128,7 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
 
           <Link
             href="/dispatch/import"
-            className="block px-4 py-3 text-sm text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg transition-colors"
+            className="sb-menu-item"
             onClick={onClose}
           >
             📄 報告書
@@ -136,27 +137,27 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
           {/* 管理者メニュー */}
           {profile?.accessLevel === "admin" && (
             <>
-              <div className="border-t border-slate-700 my-2" />
-              <div className="px-4 py-2 text-xs text-gray-500 font-semibold">
+              <div className="border-t border-rule my-2" />
+              <div className="px-4 py-2 text-sm text-ink-sub font-bold">
                 管理者
               </div>
               <Link
                 href="/admin/users"
-                className="block px-4 py-3 text-sm text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg transition-colors"
+                className="sb-menu-item"
                 onClick={onClose}
               >
                 👤 ユーザー管理
               </Link>
               <Link
                 href="/admin/activity"
-                className="block px-4 py-3 text-sm text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg transition-colors"
+                className="sb-menu-item"
                 onClick={onClose}
               >
                 📊 クルー別集計
               </Link>
               <Link
                 href="/admin/backup"
-                className="block px-4 py-3 text-sm text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg transition-colors"
+                className="sb-menu-item"
                 onClick={onClose}
               >
                 💾 バックアップ
@@ -165,13 +166,13 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
           )}
 
           {/* ログアウト */}
-          <div className="border-t border-slate-700 my-2" />
+          <div className="border-t border-rule my-2" />
           <button
             onClick={() => {
               onClose();
               onLogout();
             }}
-            className="w-full text-left px-4 py-3 text-sm text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg transition-colors"
+            className="sb-menu-item"
           >
             🚪 ログアウト
           </button>

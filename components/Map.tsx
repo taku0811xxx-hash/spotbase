@@ -9,7 +9,7 @@ import {
   Pane,
   useMap,
   useMapEvent,
-  useMapEvents,
+  useMapEvents, ZoomControl
 } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -908,7 +908,7 @@ function RadiusPresetControl() {
   }
 
   return (
-    <div className="absolute top-1.5 sm:top-4 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-0.5 sm:gap-1 bg-white rounded-full shadow-lg border border-gray-200 p-0.5 sm:p-1 pointer-events-auto">
+    <div className="absolute bottom-[calc(var(--sb-map-bottom,0px)+28px)] right-3 z-[1000] flex items-center gap-0.5 sm:gap-1 bg-white rounded-full shadow-lg border border-gray-200 p-0.5 sm:p-1 pointer-events-auto">
       {RADIUS_PRESETS_KM.map((km) => (
         <button
           key={km}
@@ -1184,7 +1184,7 @@ function FieldNoteSidePanel({
           <div
             className={`absolute z-[2000] bg-white shadow-2xl flex flex-col pointer-events-auto
               inset-x-0 bottom-0 max-h-[65vh] rounded-t-2xl border-t border-gray-200
-              sm:inset-y-0 sm:right-0 sm:left-auto sm:bottom-auto sm:top-0 sm:h-full sm:w-80
+              sm:right-0 sm:left-auto sm:bottom-0 sm:top-[var(--sb-map-top,0px)] sm:max-h-none sm:w-80
               sm:max-h-none sm:rounded-t-none sm:rounded-l-2xl sm:border-t-0 sm:border-l`}
           >
             <div className="flex items-center justify-between gap-2 p-3 border-b border-gray-200 flex-shrink-0">
@@ -1549,7 +1549,7 @@ export default function Map({
           配置は地図右上(ズームコントロール/半径プリセットと被らない位置)。 */}
       {(activeRouteCrew || activeRouteCrewId === SELF_ROUTE_ID) && (
         <div
-          className="absolute right-1.5 sm:right-4 top-1.5 sm:top-4 z-[2000] bg-slate-900/95 text-white rounded-lg shadow-lg px-2.5 sm:px-3 py-1.5 flex flex-col gap-1.5 pointer-events-auto max-w-[calc(100%-0.75rem)] sm:max-w-xs"
+          className="absolute right-1.5 sm:right-16 top-[calc(var(--sb-map-top,0px)+6px)] z-[2000] bg-slate-900/95 text-white rounded-lg shadow-lg px-2.5 sm:px-3 py-1.5 flex flex-col gap-1.5 pointer-events-auto max-w-[calc(100%-0.75rem)] sm:max-w-xs"
         >
           <div className="flex items-center gap-1.5 sm:gap-2">
             <span className="text-[10px] sm:text-xs font-medium whitespace-nowrap truncate min-w-0">
@@ -1639,7 +1639,7 @@ export default function Map({
         dragging={true}
         touchZoom={true}
         doubleClickZoom={true}
-        zoomControl={true}
+        zoomControl={false}
         // モバイルの長押し(Map.TapHoldによる'contextmenu'イベントのシミュレーション)は
         // 端末・ブラウザによって発火が不安定だったため、現場情報投稿の導線として
         // 採用するのをやめた(モバイルは下のFieldNoteMapInteractionHandlerで
@@ -1660,6 +1660,7 @@ export default function Map({
           overflow: "hidden",
         }}
       >
+      <ZoomControl position="topright" />
       {/* 地図初期化コンポーネント - invalidateSize() を実行してタイル描画を即座に開始 */}
       <MapInitializer />
       {/* FlyTo コンポーネント - 検索結果などで地図を移動 */}
