@@ -49,12 +49,48 @@ export type GeocodeResult = {
   displayName: string;
 };
 
+// 逆ジオコーディング(座標 → 住所)
+async function reverse(sp: URLSearchParams) {
+  const lat = Number(sp.get("lat") || NaN);
+  const lng = Number(sp.get("lng") || NaN);
+  if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) {
+    return NextResponse.json({ error: "座標が不正です" }, { status: 400 });
+  }
+  const url = new URL("https://nominatim.openstreetmap.org/reverse");
+  url.searchParams.set("lat", String(lat));
+  url.searchParams.set("lon", String(lng));
+  url.searchParams.set("format", "json");
+  url.searchParams.set("accept-language", "ja");
+  url.searchParams.set("addressdetails", "1");
+
+  try {
+    const res = await fetch(url.toString(), {
+      headers: { "Accept-Language": "ja", "User-Agent": "SpotBase/1.0 (Broadcast location management system)" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      console.error(`Nominatim reverse error: ${res.status}`);
+      return NextResponse.json({ address: null }, { status: 502 });
+    }
+    const data = (await res.json()) as { display_name?: string; address?: NominatimAddress };
+    return NextResponse.json({
+      address: data.display_name ? formatJapaneseAddress(data.address, data.display_name) : null,
+    });
+  } catch (err) {
+    console.error("Reverse geocoding error:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ address: null }, { status: 502 });
+  }
+}
+
 export async function GET(req: NextRequest) {
   // Nominatim(無料公開API)の利用規約保護のため、ユーザー単位で1分30回まで
   const auth = await verifyRequest(req, { rateLimit: { key: "geocode", limit: 30 } });
   if (!auth.ok) return auth.response;
 
-  const query = req.nextUrl.searchParams.get("q");
+  const sp = req.nextUrl.searchParams;
+  if (sp.has("lat") || sp.has("lng")) return reverse(sp);
+
+  const query = sp.get("q");
 
   if (!query || !query.trim()) {
     return NextResponse.json([], { status: 400 });

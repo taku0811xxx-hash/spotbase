@@ -18,12 +18,13 @@ export type RadarFrame = { path: string; time: number; isForecast: boolean };
 // RainViewer APIから過去(past)〜未来予測(nowcast)までの全タイムスタンプを取得するフック。
 // frames配列は時系列順(過去→最新→未来予測)、nowIndexは「最新の実測フレーム」の
 // インデックス(=過去/未来予測の境目)を表す。
-export function useRainRadarFrames() {
+export function useRainRadarFrames(enabled = true) {
   const [host, setHost] = useState<string | null>(null);
   const [frames, setFrames] = useState<RadarFrame[]>([]);
   const [nowIndex, setNowIndex] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return; // 表示しないときは外部へ問い合わせない
     let cancelled = false;
 
     async function load() {
@@ -71,7 +72,7 @@ export function useRainRadarFrames() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, []);
+  }, [enabled]);
 
   return { host, frames, nowIndex };
 }

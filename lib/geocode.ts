@@ -1,4 +1,5 @@
 import { authFetch } from "./authFetch";
+import { APP_MODE } from "./config";
 // OpenStreetMapのNominatim API(無料)を使って、地名・住所から緯度経度を検索する。
 // 商用の大量アクセスには向かないが、社内ツール程度の利用なら問題ない規模。
 // 利用ポリシー: https://operations.osmfoundation.org/policies/nominatim/
@@ -80,6 +81,19 @@ export async function reverseGeocode(
   lat: number,
   lng: number
 ): Promise<string | null> {
+  // pro: 座標と利用者のIPを第三者へ直接渡さないため、自社API経由にする
+  if (APP_MODE === "pro") {
+    try {
+      const res = await authFetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+      if (!res.ok) return null;
+      return ((await res.json()) as { address: string | null }).address;
+    } catch (err) {
+      console.error("逆ジオコーディング処理エラー:", err instanceof Error ? err.message : err);
+      return null;
+    }
+  }
+
+  // photo(静的書き出し)はAPIが無いため直接呼ぶ
   const url = new URL("https://nominatim.openstreetmap.org/reverse");
   url.searchParams.set("lat", String(lat));
   url.searchParams.set("lon", String(lng));
