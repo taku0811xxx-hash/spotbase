@@ -70,6 +70,7 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   最初の組織と管理者は `scripts/bootstrap-admin.mjs`。状態管理は `components/AuthProvider.tsx`。
 - 閲覧範囲: 他組織は見えない。`pins` などは管理者なら全分類、一般は同じ分類。
   `incidents` / `field_notes` は同じ組織なら分類を問わない。正確な条件は `firestore.rules`。
+- 道路検索は `/api/roads`、pro の逆ジオコーディングは `/api/geocode` 経由(ブラウザから直接呼ばない)。
 - 現場(`pins`)、出動記録(`dispatch_records`)、現場記録・報告書・対応履歴
   (`field_records`, `spot_reports`, `activity_logs`)。
 - 出動記録の保存後、半径300m以内を同じ場所とみなし、AI の要約で現場を自動生成・更新(`lib/pinSync.ts`)。
@@ -88,9 +89,14 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 ## 6. 既知の課題
 - レート制限はサーバーインスタンスごとのメモリ上(ベストエフォート)。
 - 公開 Overpass は不安定(502、30秒以上の待ち)。根本対策は専用サーバーか自前の地図データ配信。
-- **座標が第三者へ渡る経路が残っている**: `lib/roads.ts` はブラウザから Overpass の本家に加えて
-  `overpass.kumi.systems` と `maps.mail.ru` へフォールバックする。ほかにも Overpass や
-  Nominatim を直接呼ぶコードがある。操作なしの送信が無いかの網羅的な確認は未実施。
+- 座標・IP が第三者へ渡る経路のうち、未対応のもの(pro。どれもブラウザから直接):
+  - 撮影ポジション提案: Overpass 本家(`lib/osmContext.ts`)と Wikipedia(`lib/photos.ts`)
+  - 放送位置の提案: Overpass 本家(`lib/suggestBroadcastLocations.ts`)
+  - 移動経路の補間: OSRM 公開デモに経路上の点を送る(`lib/routeInterpolation.ts`)
+  - Google Fonts、unpkg(Leaflet のマーカー画像): IP と参照元
+  - 地図タイル(OSM・国土地理院)は直接取得のまま(方針として現状維持)
+  - `lib/waitingZone.ts` は Overpass を直接呼ぶが、現在どの画面からも使われていない
+- 道路検索のキャッシュはインスタンスのメモリ上だけ(10分)。
 - Storage の所有者単位の制限は未対応。`pins/` `dispatch_records/` はパスに組織 ID が無く、組織単位でも制限できない。
 - `pins` / `dispatch_records` / `incidents` / `field_notes` の更新で `organizationId` 等の書き換え禁止が未実装。
 - `site_overview_cache` は、期限切れや削除した現場の分が残る。組織内では分類をまたいで共有される。

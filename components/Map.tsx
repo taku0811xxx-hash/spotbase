@@ -26,6 +26,7 @@ import { FIELD_NOTE_CATEGORY_META, formatFieldNoteRelativeTime } from "@/lib/fie
 import FieldNoteForm from "./FieldNoteForm";
 import { getDailyLocationHistory, todayDateKey, yesterdayDateKey } from "@/lib/locationHistory";
 import { buildRoutePieces, type RoutePiece } from "@/lib/routeInterpolation";
+import { APP_MODE } from "@/lib/config";
 // 気象・災害系レイヤー(ハザードマップ/雨雲レーダー/警報注意報)のON/OFFボタンは
 // UIから削除した。タイルレイヤー自体は関連stateが常にfalseのため描画されない
 // (Pane構成やz-index調整を壊さないよう、レイヤー本体のコードは維持している)。
@@ -1522,7 +1523,7 @@ export default function Map({
   // 雨雲レーダーのタイムライン(過去〜最新〜未来予測)。選択中フレームのインデックスは
   // 初回ロード時に「最新の実測フレーム」で初期化し、以後はユーザーのスライダー操作/
   // 再生を優先する(タイムライン再取得のたびに選択位置が飛ばないようクランプのみ行う)。
-  const { host: rainRadarHost, frames: rainRadarFrames, nowIndex: rainRadarNowIndex } = useRainRadarFrames();
+  const { host: rainRadarHost, frames: rainRadarFrames, nowIndex: rainRadarNowIndex } = useRainRadarFrames(APP_MODE !== "pro" || showRainRadar);
   const [radarFrameIndex, setRadarFrameIndex] = useState<number | null>(null);
   useEffect(() => {
     if (rainRadarFrames.length === 0) return;
