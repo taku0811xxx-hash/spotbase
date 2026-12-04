@@ -113,7 +113,7 @@ export default function JoinPage() {
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="bg-gray-900 py-6 flex justify-center">
+        <div className="bg-gray-900 sb-auth-band py-6 flex justify-center">
           <Logo className="text-white" size="lg" />
         </div>
         <div className="p-8 space-y-4">

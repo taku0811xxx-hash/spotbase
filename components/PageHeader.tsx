@@ -15,16 +15,17 @@ export default function PageHeader({
   action,
 }: Props) {
   return (
-    <header className="sticky top-0 z-[1000] bg-gray-900 text-white shadow-sm">
+    <header className="sticky top-0 z-[1000] bg-paper text-ink border-b-[1.5px] border-ink">
       <div className="max-w-4xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-4 min-w-0">
           <Link href="/" className="flex-shrink-0">
-            <Logo className="text-white" iconOnly />
+            <Logo iconOnly />
           </Link>
-          <span className="w-px h-5 bg-gray-700 flex-shrink-0" />
+          <span className="w-px h-5 bg-rule flex-shrink-0" />
           <Link
             href={backHref}
-            className="flex items-center gap-1 text-sm text-gray-300 hover:text-white transition-colors flex-shrink-0"
+            className="sb-icon-btn sm:px-4 !text-[15px]"
+            aria-label={backLabel}
           >
             <svg
               width="16"
@@ -40,7 +41,7 @@ export default function PageHeader({
             </svg>
             <span className="hidden sm:inline">{backLabel}</span>
           </Link>
-          <h1 className="font-bold text-white truncate">{title}</h1>
+          <h1 className="font-display text-xl font-bold truncate">{title}</h1>
         </div>
         {action && <div className="flex-shrink-0">{action}</div>}
       </div>

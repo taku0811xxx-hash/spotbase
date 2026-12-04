@@ -46,7 +46,7 @@ export default function MobileMenu({ profile, onLogout }: Props) {
             {/* Menu Header */}
             <div className="border-b border-slate-700 px-4 py-4">
               <div className="text-right">
-                <button
+                <button aria-label="閉じる"
                   onClick={handleClose}
                   className="text-gray-400 hover:text-white text-2xl"
                 >

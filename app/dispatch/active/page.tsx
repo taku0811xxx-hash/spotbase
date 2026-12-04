@@ -19,11 +19,12 @@ const DEFAULT_STATUS_CONFIG = {
   label: "不明",
 };
 
+// 状態は色だけでなく形+文字で示す
 const statusColors: Record<string, { bg: string; text: string; label: string }> = {
-  準備中: { bg: "bg-gray-100", text: "text-gray-700", label: "準備中" },
-  移動中: { bg: "bg-blue-100", text: "text-blue-700", label: "移動中" },
-  現場対応中: { bg: "bg-red-100", text: "text-red-700", label: "現場対応中" },
-  完了: { bg: "bg-green-100", text: "text-green-700", label: "完了" },
+  準備中: { bg: "bg-wash", text: "text-st-preparing", label: "◆ 準備中" },
+  移動中: { bg: "bg-wash", text: "text-st-moving", label: "▲ 移動中" },
+  現場対応中: { bg: "bg-wash", text: "text-[#9a3d06]", label: "■ 現場対応中" },
+  完了: { bg: "bg-wash", text: "text-st-done", label: "○ 完了" },
 };
 
 

@@ -105,7 +105,7 @@ export default function OverviewCanvas({ center, radius, geojson, annotations = 
         <Swatch c="#b9b1a2" b="#6b655a" label="建物" />
         <Swatch c="#cfe0ff" b="#3b6fd8" label="駐車場" />
         <Swatch c="#8fc1e0" b="#3f7fab" label="水域" />
-        <span className="inline-flex items-center gap-1"><i className="inline-block w-3 h-3 rounded-full bg-green-600" />出入口</span>
+        <span className="inline-flex items-center gap-1"><i className="inline-block w-3 h-3 rounded-full bg-[#16a34a]" />出入口</span>
         <span className="inline-flex items-center gap-1"><i className="inline-block w-3 h-3 bg-amber-700" />門・柵</span>
         {(Object.keys(ROAD_STYLE) as RoadClass[]).map((k) => (
           <span key={k} className="inline-flex items-center gap-1">

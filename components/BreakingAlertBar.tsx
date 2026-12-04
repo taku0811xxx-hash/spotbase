@@ -79,6 +79,8 @@ export default function BreakingAlertBar({ alerts, incidents, loading, failed, v
         onClick={() => setOpen((v) => !v)}
         disabled={count === 0}
         aria-expanded={open}
+        aria-label={[label, note, time].filter(Boolean).join("、")}
+        title={[label, note, time].filter(Boolean).join("、")}
         className={`flex min-h-12 items-center gap-2 text-left text-[15px] font-bold border ${tone} ${
           variant === "strip" ? "w-full px-4 py-1 border-x-0" : "rounded-full px-4"
         }`}
@@ -86,8 +88,21 @@ export default function BreakingAlertBar({ alerts, incidents, loading, failed, v
         <span aria-hidden="true">{warn ? "▲" : "○"}</span>
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="whitespace-nowrap">{label}</span>
-          {note && <span className={`text-sm ${variant === "chip" ? "max-w-[9em] xl:max-w-none" : ""}`}>{note}</span>}
-          {time && <span className="text-sm font-normal whitespace-nowrap">{time}</span>}
+          {variant === "strip" ? (
+            <>
+              {note && <span className="text-sm">{note}</span>}
+              {time && <span className="text-sm font-normal">{time}</span>}
+            </>
+          ) : stale ? (
+            // PCヘッダーは2行に収める。狭い幅では短い表記にする(全文は title / aria-label)
+            <span className="text-sm whitespace-nowrap">
+              <span className="xl:hidden">古い可能性</span>
+              <span className="hidden xl:inline">{note}</span>
+              {latest > 0 && ` ${formatTime(latest)}`}
+            </span>
+          ) : (
+            time && <span className="text-sm font-normal whitespace-nowrap">{time}</span>
+          )}
         </span>
         {variant === "strip" && count > 0 && <span className="truncate font-medium">{items[0].title}</span>}
       </button>

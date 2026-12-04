@@ -45,9 +45,9 @@ export default function ConfirmDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[85vh] overflow-y-auto">
+      <div className="sb-panel text-ink w-full max-w-md max-h-[85vh] overflow-y-auto">
         <div className="p-5 border-b border-gray-100">
-          <h2 className="font-bold text-gray-900">{title}</h2>
+          <h2 className="font-display text-xl font-bold">{title}</h2>
         </div>
 
         <div className="p-5 space-y-3">
@@ -66,7 +66,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2.5 font-medium hover:bg-gray-50 hover:border-gray-400 hover:shadow-sm active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
+            className="sb-btn flex-1 disabled:opacity-50"
           >
             戻る
           </button>
@@ -74,7 +74,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={submitting}
-            className="flex-1 bg-blue-600 text-white rounded-lg py-2.5 font-medium shadow-sm hover:bg-blue-700 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150 disabled:opacity-50 disabled:hover:translate-y-0"
+            className="sb-btn-primary flex-1 !whitespace-normal disabled:opacity-50"
           >
             {submitting ? "登録中..." : confirmLabel}
           </button>

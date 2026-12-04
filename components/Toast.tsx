@@ -66,7 +66,7 @@ export default function Toast({ toast, onDismiss }: Props) {
           )}
         </div>
         <p className="text-sm text-gray-800 flex-1">{toast.message}</p>
-        <button
+        <button aria-label="閉じる"
           onClick={onDismiss}
           className="text-gray-400 hover:text-gray-600 flex-shrink-0"
         >
