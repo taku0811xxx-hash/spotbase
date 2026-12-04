@@ -14,6 +14,7 @@ import {
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { db, storage } from "./firebase";
 import { prefetchSiteOverview } from "./siteOverview/prefetch";
+import { shouldPrefetch, type PinSaveRoute } from "./siteOverview/prefetchPolicy";
 import { compressImage } from "./imageCompression";
 import type { LatestInfoSummary } from "./spotRecords";
 
@@ -221,7 +222,7 @@ function mergeDrawings(
   return merged.map((d) => ({ ...d, isLatest: d.id === latest.id }));
 }
 
-export async function createPin(input: NewPinInput): Promise<string> {
+export async function createPin(input: NewPinInput, route?: PinSaveRoute): Promise<string> {
   const pinRef = doc(collection(db, PINS_COLLECTION));
 
   // 先に画像をStorageにアップロードしてURLを集める(セクションごとにフォルダを分ける)
@@ -268,7 +269,8 @@ export async function createPin(input: NewPinInput): Promise<string> {
     recordedAt: serverTimestamp(),
   });
 
-  prefetchSiteOverview(input.lat, input.lng);
+  // 機密の現場の座標を、利用者の操作なしに外部へ送らないため、手動の登録だけ事前取得する
+  if (shouldPrefetch(route, true)) prefetchSiteOverview(input.lat, input.lng);
   return pinRef.id;
 }
 
@@ -306,7 +308,7 @@ export async function createQuickPin(input: QuickPinInput): Promise<string> {
     recordedBy: input.recordedBy,
     recordedAt: serverTimestamp(),
   });
-  prefetchSiteOverview(input.lat, input.lng);
+  // 事前取得はしない: 放送前の事案の位置になりうる座標を、利用者の操作なしに外部へ送らないため
   return pinRef.id;
 }
 
@@ -327,7 +329,7 @@ export type UpdatePinInput = Omit<
   newDrawings: File[];
 };
 
-export async function updatePin(pinId: string, input: UpdatePinInput) {
+export async function updatePin(pinId: string, input: UpdatePinInput, route?: PinSaveRoute) {
   const existing = await getPin(pinId);
   if (!existing) throw new Error("現場が見つかりません");
 
@@ -378,8 +380,8 @@ export async function updatePin(pinId: string, input: UpdatePinInput) {
     drawings,
   });
 
-  // 位置が変わった編集のときだけ
-  if (existing.lat !== input.lat || existing.lng !== input.lng) {
+  // 機密の現場の座標を、利用者の操作なしに外部へ送らないため、手動の編集で位置が変わったときだけ
+  if (shouldPrefetch(route, existing.lat !== input.lat || existing.lng !== input.lng)) {
     prefetchSiteOverview(input.lat, input.lng);
   }
 }

@@ -462,7 +462,7 @@ export default function PinForm({
           newShootingPhotos: shootingPhotos,
           newHazardPhotos: hazardPhotos,
           newDrawings: drawings,
-        });
+        }, "manual-edit");
         setConfirmOpen(false);
         setToast({ type: "success", message: "現場情報を更新しました" });
         setTimeout(() => router.push(`/pin/${existingPin.id}`), 600);
@@ -486,7 +486,8 @@ export default function PinForm({
           organizationId: profile.organizationId,
           category: profile.category,
           recordedBy: profile.name,
-        });
+          // 初期位置つきで開くのは出動記録からの引き継ぎ(事前取得しない)
+        }, initialPosition ? "dispatch-prefill" : "manual-register");
         setConfirmOpen(false);
         setToast({ type: "success", message: "現場を登録しました" });
         setTimeout(() => router.push(`/pin/${id}`), 600);

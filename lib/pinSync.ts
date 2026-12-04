@@ -96,7 +96,7 @@ export async function syncPinFromDispatch(
       newShootingPhotos: [],
       newHazardPhotos: [],
       newDrawings: [],
-    });
+    }, "dispatch-sync");
   } else {
     await createPin({
       name: params.locationName,
@@ -116,6 +116,6 @@ export async function syncPinFromDispatch(
       organizationId: params.organizationId,
       category: params.category,
       recordedBy: params.recordedBy,
-    });
+    }, "dispatch-sync");
   }
 }
