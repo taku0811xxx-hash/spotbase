@@ -240,6 +240,42 @@ body.sb-pro {
   top: var(--sb-map-top, 0px);
 }
 
+/* 地図上の操作部品(ズーム・吹き出し・出典) */
+.sb-pro .leaflet-control-zoom {
+  border: 1.5px solid var(--color-ink);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 0 10px 0 0;
+  box-shadow: var(--shadow-float);
+}
+.sb-pro .leaflet-bar.leaflet-control-zoom a {
+  width: 48px;
+  height: 48px;
+  line-height: 48px;
+  font-size: 22px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.sb-pro .leaflet-popup-content-wrapper,
+.sb-pro .leaflet-popup-tip {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border: 1.5px solid var(--color-ink);
+}
+.sb-pro .leaflet-popup-content-wrapper { border-radius: var(--radius-card); }
+.sb-pro .leaflet-popup-content { font-size: 15px; }
+.sb-pro .leaflet-container a.leaflet-popup-close-button {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 24px;
+  color: var(--color-ink);
+}
+.sb-pro .leaflet-container a.sb-btn { color: var(--color-ink); }
+.sb-pro .leaflet-container a.sb-btn-primary { color: #fff; }
+.sb-pro .leaflet-tooltip { font-size: 14px; font-weight: 700; color: var(--color-ink); }
+.sb-pro .leaflet-control-attribution { font-size: 14px; color: var(--color-ink); }
+
 @media print {
   body {
     background: #ffffff;

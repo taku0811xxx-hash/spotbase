@@ -1242,6 +1242,7 @@ export default function Home() {
   );
   const headerProps = {
     profile,
+    status: myStatus,
     onToggleMenu: () => setMenuOpen(!menuOpen),
     gpsTracking,
     gpsAcquiring,

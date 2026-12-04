@@ -24,7 +24,7 @@ type Props = {
 export default function SiteMap({ center, mode, onAerialError, annotations, selectedId, onSelect, draft, onDraftPoint, onDraftMove }: Props) {
   const errors = useRef(0);
   return (
-    <div className="relative h-[55vh] min-h-[320px] border border-gray-300">
+    <div className="relative h-[55vh] min-h-[320px] border border-ink rounded-card overflow-hidden">
       <MapContainer center={[center.lat, center.lng]} zoom={17} minZoom={5} maxZoom={19} className="h-full w-full">
         {mode === "map" ? (
           <TileLayer
@@ -53,7 +53,7 @@ export default function SiteMap({ center, mode, onAerialError, annotations, sele
           draft={draft} onDraftPoint={onDraftPoint} onDraftMove={onDraftMove} />
       </MapContainer>
       {mode === "aerial" && (
-        <div className="absolute bottom-1 left-1 z-[1000] bg-white/90 text-[11px] px-1.5 py-0.5 rounded">出典: 国土地理院</div>
+        <div className="absolute bottom-1 left-1 z-[1000] bg-paper text-sm px-2 py-0.5 rounded">出典: 国土地理院</div>
       )}
     </div>
   );

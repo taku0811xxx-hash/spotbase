@@ -28,6 +28,7 @@ import { getDailyLocationHistory, todayDateKey, yesterdayDateKey } from "@/lib/l
 import { buildRoutePieces, type RoutePiece } from "@/lib/routeInterpolation";
 import { isRoadRoutingEnabled } from "@/lib/osrmRoute";
 import { APP_MODE } from "@/lib/config";
+import { CREW_STATUS_STYLE } from "./statusStyle";
 // 気象・災害系レイヤー(ハザードマップ/雨雲レーダー/警報注意報)のON/OFFボタンは
 // UIから削除した。タイルレイヤー自体は関連stateが常にfalseのため描画されない
 // (Pane構成やz-index調整を壊さないよう、レイヤー本体のコードは維持している)。
@@ -53,16 +54,34 @@ const SHOW_LOCATE_CONTROL = false;
 // 機能で再利用する想定。trueに戻せば再表示できる。
 const SHOW_SELF_LOCATION_MARKER = false;
 
-// LeafletのデフォルトマーカーアイコンがNext.js環境だと壊れるための修正
-const defaultIcon = L.icon({
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  iconRetinaUrl:
-    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-});
+// 地図ピン共通のしずく型(約44px幅・濃い縁取り)。中身はコード内の定数だけを入れる。
+function dropPinSvg(fill: string, inner: string, width = 44) {
+  const height = Math.round((width * 54) / 44);
+  return `<svg width="${width}" height="${height}" viewBox="0 0 44 54" xmlns="http://www.w3.org/2000/svg">
+    <path d="M22 2C11 2 3 10 3 21c0 14 19 31 19 31s19-17 19-31C41 10 33 2 22 2z" fill="${fill}" stroke="#1c1b19" stroke-width="3"/>
+    ${inner}
+  </svg>`;
+}
+
+function dropPin(fill: string, inner: string, width = 44, className = "") {
+  const height = Math.round((width * 54) / 44);
+  return L.divIcon({
+    className,
+    html: dropPinSvg(fill, inner, width),
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height - 2],
+    popupAnchor: [0, -height + 6],
+  });
+}
+
+// 登録済み現場(青)。選択中は拡大し、朱色+白い内輪で強調する。
+const sitePinIcon = dropPin("#1d4e89", '<circle cx="22" cy="21" r="8" fill="#fff"/>');
+const selectedSitePinIcon = dropPin(
+  "#c2410c",
+  '<circle cx="22" cy="21" r="11" fill="#fff"/><circle cx="22" cy="21" r="5" fill="#1c1b19"/>',
+  58,
+  "sb-pin-selected"
+);
 
 // 検索でヒットした「まだ未登録の場所」用の、立体感のある赤いピンアイコン。
 // 外部画像に依存せず、SVGで自前描画しているので表示崩れが起きない。
@@ -106,23 +125,11 @@ const incidentIcon = L.divIcon({
         animation: pulse 1.5s ease-in-out infinite;
       }
     </style>
-    <svg width="40" height="50" viewBox="0 0 40 50" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="urgentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#ff0000"/>
-          <stop offset="100%" stop-color="#cc0000"/>
-        </linearGradient>
-      </defs>
-      <ellipse cx="20" cy="48" rx="9" ry="2.5" fill="rgba(0,0,0,0.4)"/>
-      <path d="M20 2C9 2 0 11 0 22c0 14 20 28 20 28s20-14 20-28c0-11-9-20-20-20z"
-            fill="url(#urgentGrad)" stroke="#990000" stroke-width="2"/>
-      <circle cx="20" cy="22" r="8" fill="white" opacity="0.95"/>
-      <text x="20" y="28" text-anchor="middle" font-size="14" font-weight="bold" fill="#ff0000">!</text>
-    </svg>
+    ${dropPinSvg("#cc0000", '<circle cx="22" cy="21" r="11" fill="#fff"/><text x="22" y="28" text-anchor="middle" font-size="19" font-weight="bold" fill="#990000">!</text>')}
   `,
-  iconSize: [40, 50],
-  iconAnchor: [20, 50],
-  popupAnchor: [0, -45],
+  iconSize: [44, 54],
+  iconAnchor: [22, 52],
+  popupAnchor: [0, -48],
 });
 
 // 未確認速報ピン用のアイコン（黄色でパルス波紋効果付き）
@@ -142,23 +149,14 @@ const breakingAlertIcon = L.divIcon({
         animation: ripple 1.2s ease-in-out infinite;
       }
     </style>
-    <svg width="36" height="46" viewBox="0 0 36 46" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="breakingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#fbbf24"/>
-          <stop offset="100%" stop-color="#f59e0b"/>
-        </linearGradient>
-      </defs>
-      <ellipse cx="18" cy="44" rx="8" ry="2" fill="rgba(0,0,0,0.3)"/>
-      <path d="M18 2C8 2 0 10 0 20c0 12 18 24 18 24s18-12 18-24c0-10-8-18-18-18z"
-            fill="url(#breakingGrad)" stroke="#d97706" stroke-width="1.5"/>
-      <circle cx="18" cy="20" r="5" fill="white" opacity="0.9"/>
-      <text x="18" y="25" text-anchor="middle" font-size="12" font-weight="bold" fill="#f59e0b">!!</text>
+    <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+      <path d="M22 3 L42 40 L2 40 Z" fill="#f59e0b" stroke="#1c1b19" stroke-width="3" stroke-linejoin="round"/>
+      <text x="22" y="35" text-anchor="middle" font-size="18" font-weight="bold" fill="#1c1b19">!!</text>
     </svg>
   `,
-  iconSize: [36, 46],
-  iconAnchor: [18, 46],
-  popupAnchor: [0, -42],
+  iconSize: [44, 44],
+  iconAnchor: [22, 40],
+  popupAnchor: [0, -38],
 });
 
 // 現在地(GPS)用のアイコン。青い光暈付きのドットで、他のピンと混同しないようにする。
@@ -175,14 +173,6 @@ const userLocationIcon = L.divIcon({
   popupAnchor: [0, -11],
 });
 
-// クルーピンのステータス別カラー(対応中=オレンジ/赤系、待機中=緑、移動中=青、帰社中=グレー)
-const CREW_STATUS_COLOR: Record<CrewStatus, { main: string; dark: string }> = {
-  現場対応中: { main: "#f97316", dark: "#c2410c" },
-  移動中: { main: "#2563eb", dark: "#1d4ed8" },
-  待機中: { main: "#16a34a", dark: "#15803d" },
-  帰社中: { main: "#6b7280", dark: "#4b5563" },
-};
-
 // クルー用ピンアイコンをキャッシュしつつステータスごとに生成する
 // (このファイルは default export のコンポーネント名が `Map` のため、
 //  組み込みの Map クラスは globalThis 経由で参照する必要がある)
@@ -191,21 +181,20 @@ function getCrewIcon(status: CrewStatus): L.DivIcon {
   const cached = crewIconCache.get(status);
   if (cached) return cached;
 
-  const { main, dark } = CREW_STATUS_COLOR[status] ?? CREW_STATUS_COLOR["待機中"];
+  const st = CREW_STATUS_STYLE[status] ?? CREW_STATUS_STYLE["待機中"];
+  // 形と色でステータスを示す(帰社中は中抜きの丸)
   const icon = L.divIcon({
     className: "",
     html: `
-      <svg width="30" height="40" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg">
-        <ellipse cx="15" cy="38" rx="7" ry="2" fill="rgba(0,0,0,0.3)"/>
-        <path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 15 24 15 24s15-13.5 15-24C30 6.7 23.3 0 15 0z"
-              fill="${main}" stroke="${dark}" stroke-width="1.5"/>
-        <circle cx="15" cy="15" r="9" fill="white"/>
-        <path d="M15 9.5a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zM9 21.5c0-2.9 2.7-4.8 6-4.8s6 1.9 6 4.8v.6H9v-.6z" fill="${dark}"/>
+      <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+        <title>${status}</title>
+        <path d="${st.path}" fill="${st.hollow ? "#faf7f2" : st.color}" stroke="#1c1b19" stroke-width="3" stroke-linejoin="round"/>
+        ${st.hollow ? `<circle cx="22" cy="22" r="12" fill="none" stroke="${st.color}" stroke-width="5"/>` : `<circle cx="22" cy="26" r="5" fill="#fff"/>`}
       </svg>
     `,
-    iconSize: [30, 40],
-    iconAnchor: [15, 40],
-    popupAnchor: [0, -36],
+    iconSize: [44, 44],
+    iconAnchor: [22, 22],
+    popupAnchor: [0, -22],
   });
   crewIconCache.set(status, icon);
   return icon;
@@ -230,15 +219,15 @@ const stayPointIcon = L.divIcon({
 // 現場一次情報(field_notes)用のアイコンをキャッシュしつつカテゴリごとに生成する。
 // カテゴリごとの絵文字・色は lib/fieldNotes.ts の FIELD_NOTE_CATEGORY_META に集約済み。
 //
-// アンカー位置について: このファイルの他のピン(defaultIcon/searchIcon/incidentIcon等)
+// アンカー位置について: このファイルの他のピン(sitePinIcon/searchIcon/incidentIcon等)
 // と同様、画像は「先端が下向きのしずく型(ピン)」として描画し、iconAnchorはその
 // 先端(画像下端中央 = [iconWidth/2, iconHeight])に合わせる。以前は円形バッジを
 // 描画しているにも関わらずiconAnchorだけ下端中央にしていたため、実際に見える円の
 // 中心と指定座標が一致せず、ズーム/パン時に位置がズレて見える不具合があった
 // (円をそのまま使うなら中心アンカー、ピン型にするなら先端アンカー、のどちらかに
 // 揃える必要がある。ここではアプリ全体の見た目に合わせてピン型+先端アンカーを採用)。
-const FIELD_NOTE_PIN_WIDTH = 32;
-const FIELD_NOTE_PIN_HEIGHT = 42;
+const FIELD_NOTE_PIN_WIDTH = 44;
+const FIELD_NOTE_PIN_HEIGHT = 58;
 const fieldNoteIconCache = new globalThis.Map<FieldNoteCategory, L.DivIcon>();
 function getFieldNoteIcon(category: FieldNoteCategory): L.DivIcon {
   const cached = fieldNoteIconCache.get(category);
@@ -251,7 +240,7 @@ function getFieldNoteIcon(category: FieldNoteCategory): L.DivIcon {
       <svg width="${FIELD_NOTE_PIN_WIDTH}" height="${FIELD_NOTE_PIN_HEIGHT}" viewBox="0 0 32 42" xmlns="http://www.w3.org/2000/svg">
         <ellipse cx="16" cy="39" rx="7" ry="2.2" fill="rgba(0,0,0,0.35)"/>
         <path d="M16 0C7.2 0 0 7.2 0 16c0 11 16 26 16 26s16-15 16-26C32 7.2 24.8 0 16 0z"
-              fill="${meta.color}" stroke="white" stroke-width="2"/>
+              fill="${meta.color}" stroke="#1c1b19" stroke-width="2.5"/>
         <circle cx="16" cy="16" r="9" fill="white" opacity="0.95"/>
         <text x="16" y="21" text-anchor="middle" font-size="14" line-height="1">${meta.emoji}</text>
       </svg>
@@ -265,7 +254,7 @@ function getFieldNoteIcon(category: FieldNoteCategory): L.DivIcon {
   return icon;
 }
 
-// 仮ピン(ドラフトマーカー)のサイズ。通常のピン(このファイルのdefaultIcon: 25×41)
+// 仮ピン(ドラフトマーカー)のサイズ。通常のピン(旧デフォルトピン: 25×41)
 // の約1.5倍(25×1.5=37.5→38, 41×1.5=61.5→62)を基準にし、目立たせつつも
 // 極端に大きくならないようにする。仮ピン自身のしずく型パスは32×42の
 // viewBoxで描いているため、アスペクト比が崩れないよう同じ比率(32:42)を保ったまま
@@ -825,7 +814,7 @@ function LocateControl({
         disabled={loading}
         aria-label="現在地を表示"
         title="現在地を表示"
-        className="absolute left-2 bottom-24 sm:left-4 sm:bottom-8 z-[2000] w-9 h-9 sm:w-10 sm:h-10 bg-white rounded-full shadow-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-95 transition-transform disabled:opacity-60 pointer-events-auto"
+        className="absolute left-2 bottom-24 sm:left-4 sm:bottom-8 z-[2000] sb-icon-btn !w-12 !h-12 shadow-float disabled:opacity-60 pointer-events-auto"
       >
         {loading ? (
           <span className="block w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
@@ -844,7 +833,7 @@ function LocateControl({
       {errorMessage && (
         <div
           role="alert"
-          className="absolute left-2 right-2 bottom-[9.5rem] sm:left-4 sm:right-auto sm:bottom-[5.5rem] sm:max-w-xs z-[2000] bg-red-600 text-white text-xs sm:text-sm rounded-lg shadow-lg px-3 py-2 pointer-events-auto"
+          className="absolute left-2 right-2 bottom-[9.5rem] sm:left-4 sm:right-auto sm:bottom-[5.5rem] sm:max-w-xs z-[2000] sb-card-alert text-sm font-bold shadow-float px-3 py-2 pointer-events-auto"
         >
           {errorMessage}
         </div>
@@ -908,7 +897,7 @@ function RadiusPresetControl() {
   }
 
   return (
-    <div className="absolute bottom-[calc(var(--sb-map-bottom,0px)+28px)] right-3 z-[1000] flex items-center gap-0.5 sm:gap-1 bg-white rounded-full shadow-lg border border-gray-200 p-0.5 sm:p-1 pointer-events-auto">
+    <div className="absolute bottom-[calc(var(--sb-map-bottom,0px)+28px)] right-3 z-[1000] flex items-center gap-1 sb-panel !rounded-full p-1 pointer-events-auto">
       {RADIUS_PRESETS_KM.map((km) => (
         <button
           key={km}
@@ -916,10 +905,8 @@ function RadiusPresetControl() {
           onClick={() => handleSelect(km)}
           aria-pressed={activeRadiusKm === km}
           title={`地図の中心から半径${km}kmが収まるズームへ移動`}
-          className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
-            activeRadiusKm === km
-              ? "bg-blue-600 text-white"
-              : "text-gray-600 hover:bg-gray-100"
+          className={`min-h-12 min-w-12 px-2 sm:px-3 rounded-full text-sm font-bold whitespace-nowrap ${
+            activeRadiusKm === km ? "bg-accent text-white" : "text-ink hover:bg-wash"
           }`}
         >
           {km}km
@@ -1084,28 +1071,28 @@ function MobileDraftConfirmBubble({
         marginTop: -10,
       }}
     >
-      <div className="relative bg-white rounded-xl shadow-2xl border border-gray-200 p-3 space-y-2 w-48">
+      <div className="relative sb-panel !rounded-card p-3 space-y-2 w-56">
         <button
           type="button"
           onClick={onDismiss}
           aria-label="閉じる"
           title="閉じる"
-          className="absolute top-1 right-1 w-5 h-5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 flex items-center justify-center text-xs leading-none"
+          className="sb-icon-btn !absolute top-1 right-1 !w-12"
         >
           ✕
         </button>
-        <p className="text-xs text-gray-500 pr-4">
+        <p className="text-sm text-ink-sub pr-12 min-h-12">
           📍 {lat.toFixed(5)}, {lng.toFixed(5)}
         </p>
         <button
           type="button"
           onClick={onConfirm}
-          className="block w-full text-center text-sm bg-blue-600 text-white hover:bg-blue-700 rounded px-3 py-2 font-medium transition-colors"
+          className="sb-btn-primary w-full !px-3 !text-[15px]"
         >
           ここに情報を投稿
         </button>
         {/* 吹き出しの三角形(下向き、仮ピンの先端を指す) */}
-        <div className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-3 h-3 bg-white border-b border-r border-gray-200 rotate-45" />
+        <div className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-3 h-3 bg-paper border-b border-r border-ink rotate-45" />
       </div>
     </div>,
     portalContainer
@@ -1182,13 +1169,13 @@ function FieldNoteSidePanel({
             onClick={onToggle}
           />
           <div
-            className={`absolute z-[2000] bg-white shadow-2xl flex flex-col pointer-events-auto
-              inset-x-0 bottom-0 max-h-[65vh] rounded-t-2xl border-t border-gray-200
+            className={`absolute z-[2000] bg-paper text-ink shadow-float flex flex-col pointer-events-auto
+              inset-x-0 bottom-0 max-h-[65vh] rounded-t-panel border-t border-ink
               sm:right-0 sm:left-auto sm:bottom-0 sm:top-[var(--sb-map-top,0px)] sm:max-h-none sm:w-80
-              sm:max-h-none sm:rounded-t-none sm:rounded-l-2xl sm:border-t-0 sm:border-l`}
+              sm:max-h-none sm:rounded-t-none sm:rounded-l-panel sm:border-t-0 sm:border-l`}
           >
             <div className="flex items-center justify-between gap-2 p-3 border-b border-gray-200 flex-shrink-0">
-              <h3 className="font-bold text-gray-900 text-sm">
+              <h3 className="font-display font-bold text-lg">
                 {panelView === "form"
                   ? "現場情報を投稿"
                   : `現場一次情報${notes.length > 0 ? ` (${notes.length}件)` : ""}`}
@@ -1196,7 +1183,8 @@ function FieldNoteSidePanel({
               <button
                 type="button"
                 onClick={onToggle}
-                className="text-gray-400 hover:text-gray-600 text-xl leading-none"
+                aria-label="閉じる"
+                className="sb-icon-btn"
               >
                 ✕
               </button>
@@ -1214,11 +1202,11 @@ function FieldNoteSidePanel({
               />
             ) : (
               <div className="overflow-y-auto flex-1 divide-y divide-gray-100">
-                <p className="p-3 text-xs text-gray-400 bg-gray-50 border-b border-gray-100">
+                <p className="p-3 text-sm text-ink-sub bg-wash border-b border-rule">
                   💡 地図をダブルクリック(PC)/長押し(モバイル)して新規投稿できます
                 </p>
                 {notes.length === 0 ? (
-                  <p className="p-4 text-sm text-gray-500 text-center">
+                  <p className="p-4 text-sm text-ink-sub text-center">
                     現在、投稿されている一次情報はありません
                   </p>
                 ) : (
@@ -1229,15 +1217,15 @@ function FieldNoteSidePanel({
                         <button
                           type="button"
                           onClick={() => handleFocus(note)}
-                          className="block w-full text-left space-y-1.5"
+                          className="block w-full min-h-12 text-left space-y-1.5"
                         >
-                          <span className="inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                          <span className="inline-block text-sm font-medium px-2 py-0.5 rounded-full bg-wash text-ink border border-chip-line">
                             {meta.label}
                           </span>
-                          <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">
+                          <p className="text-sm text-ink whitespace-pre-wrap break-words">
                             {note.comment}
                           </p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-sm text-ink-sub">
                             {note.authorName || "不明"} ・ {formatFieldNoteRelativeTime(note.createdAt)}
                           </p>
                         </button>
@@ -1245,7 +1233,7 @@ function FieldNoteSidePanel({
                           <button
                             type="button"
                             onClick={() => onResolveFieldNote(note.id)}
-                            className="block w-full text-center text-xs bg-green-600 text-white hover:bg-green-700 rounded px-2 py-1.5 transition-colors font-medium"
+                            className="sb-btn w-full"
                           >
                             ✅ 復旧済み
                           </button>
@@ -1549,17 +1537,17 @@ export default function Map({
           配置は地図右上(ズームコントロール/半径プリセットと被らない位置)。 */}
       {(activeRouteCrew || activeRouteCrewId === SELF_ROUTE_ID) && (
         <div
-          className="absolute right-1.5 sm:right-16 top-[calc(var(--sb-map-top,0px)+6px)] z-[2000] bg-slate-900/95 text-white rounded-lg shadow-lg px-2.5 sm:px-3 py-1.5 flex flex-col gap-1.5 pointer-events-auto max-w-[calc(100%-0.75rem)] sm:max-w-xs"
+          className="absolute right-1.5 sm:right-16 top-[calc(var(--sb-map-top,0px)+6px)] z-[2000] sb-panel text-ink px-3 py-2 flex flex-col gap-2 pointer-events-auto max-w-[calc(100%-0.75rem)] sm:max-w-xs"
         >
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <span className="text-[10px] sm:text-xs font-medium whitespace-nowrap truncate min-w-0">
+            <span className="text-sm font-bold whitespace-nowrap truncate min-w-0">
               📍 {activeRouteCrewId === SELF_ROUTE_ID ? "自分" : activeRouteCrew?.name} の経路を表示中
             </span>
             <button
               onClick={() => setActiveRouteCrewId(null)}
               title="経路を非表示にする"
               aria-label="経路を非表示にする"
-              className="flex-shrink-0 ml-auto w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-[11px] sm:text-xs transition-colors"
+              className="sb-icon-btn ml-auto !w-12"
             >
               ✕
             </button>
@@ -1579,11 +1567,8 @@ export default function Map({
               <button
                 key={mode}
                 onClick={() => setRouteDateMode(mode)}
-                className={`text-[10px] sm:text-xs rounded px-1.5 py-0.5 transition-colors ${
-                  routeDateMode === mode
-                    ? "bg-white text-slate-900 font-semibold"
-                    : "bg-white/10 hover:bg-white/20 text-white"
-                }`}
+                aria-pressed={routeDateMode === mode}
+                className="sb-chip"
               >
                 {label}
               </button>
@@ -1594,19 +1579,19 @@ export default function Map({
                 value={routeCustomDate}
                 max={todayDateKey()}
                 onChange={(e) => setRouteCustomDate(e.target.value || todayDateKey())}
-                className="text-[10px] sm:text-xs rounded px-1 py-0.5 text-slate-900 bg-white"
+                className="sb-input !w-auto"
               />
             )}
           </div>
 
           {isRouteLoading ? (
-            <p className="text-[10px] sm:text-xs text-white/70">
+            <p className="text-sm text-ink-sub">
               {historicalLoading || !isRoadRoutingEnabled(APP_MODE) ? "読み込み中..." : "道路に沿って経路を補間中..."}
             </p>
           ) : effectiveRoutePath.length === 0 ? (
-            <p className="text-[10px] sm:text-xs text-white/70">この日の記録はありません</p>
+            <p className="text-sm text-ink-sub">この日の記録はありません</p>
           ) : (
-            <p className="text-[9px] sm:text-[10px] text-white/60 leading-tight">
+            <p className="text-sm text-ink-sub leading-tight">
               {isRoadRoutingEnabled(APP_MODE) ? "薄い実線=推定経路(道路補間) / " : ""}破線=データ欠損区間(直線で表示)
             </p>
           )}
@@ -1762,7 +1747,8 @@ export default function Map({
           <Marker
             key={pin.id}
             position={[pin.lat, pin.lng]}
-            icon={defaultIcon}
+            icon={selectedPin?.id === pin.id ? selectedSitePinIcon : sitePinIcon}
+            zIndexOffset={selectedPin?.id === pin.id ? 1000 : 0}
             eventHandlers={{
               click: () => onSelectPin?.(pin),
             }}
@@ -1770,7 +1756,7 @@ export default function Map({
             <Popup>
               <div className="space-y-1">
                 <p className="font-bold">{pin.name}</p>
-                <p className="text-sm text-gray-600">{pin.address}</p>
+                <p className="text-sm text-ink-sub">{pin.address}</p>
               </div>
             </Popup>
           </Marker>
@@ -1808,7 +1794,7 @@ export default function Map({
             <Popup>
               <div className="space-y-2 w-52">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-bold text-gray-900">
+                  <p className="font-bold text-ink">
                     (自分) {selfName}
                     {selfCategory ? ` / ${selfCategory}` : ""}
                   </p>
@@ -1820,30 +1806,30 @@ export default function Map({
                   <a
                     href={`tel:${selfPhone}`}
                     style={{ color: "#1a1a1a" }}
-                    className="block text-center text-sm bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded px-2 py-1.5 transition-colors font-semibold"
+                    className="sb-btn w-full"
                   >
                     📞 {selfPhone}
                   </a>
                 ) : (
-                  <p className="text-center text-xs text-gray-400 bg-gray-50 border border-gray-200 rounded px-2 py-1.5">
+                  <p className="text-center text-sm text-ink-sub bg-wash border border-rule rounded px-2 py-1.5">
                     連絡先未登録
                   </p>
                 )}
                 {selfPath.length > 1 ? (
                   activeRouteCrewId === SELF_ROUTE_ID ? (
-                    <p className="text-center text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1.5 font-medium">
+                    <p className="text-center text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1.5 font-medium">
                       📍 経路表示中(右上のバーから閉じられます)
                     </p>
                   ) : (
                     <button
                       onClick={() => setActiveRouteCrewId(SELF_ROUTE_ID)}
-                      className="block w-full text-center text-sm bg-orange-100 text-orange-800 hover:bg-orange-200 rounded px-2 py-1.5 transition-colors font-medium"
+                      className="sb-btn w-full"
                     >
                       📍 自分の移動経路を見る
                     </button>
                   )
                 ) : (
-                  <p className="text-center text-xs text-gray-400">
+                  <p className="text-center text-sm text-ink-sub">
                     移動経路を記録中です
                   </p>
                 )}
@@ -1852,7 +1838,7 @@ export default function Map({
                 {onCreateFieldNote && (
                   <button
                     onClick={() => openFieldNoteComposer(selfPosition.lat, selfPosition.lng)}
-                    className="block w-full text-center text-sm bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 rounded px-2 py-1.5 transition-colors font-medium"
+                    className="sb-btn w-full"
                   >
                     ⛔ この場所の情報を入力
                   </button>
@@ -1879,10 +1865,10 @@ export default function Map({
               <Popup>
                 <div className="space-y-2 w-52">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold text-gray-900">{crew.name}</p>
+                    <p className="font-bold text-ink">{crew.name}</p>
                   </div>
-                  <p className="text-sm text-gray-600">{crew.role}</p>
-                  <div className="text-xs text-gray-500 space-y-0.5">
+                  <p className="text-sm text-ink-sub">{crew.role}</p>
+                  <div className="text-sm text-ink-sub space-y-0.5">
                     <p>🚐 {crew.vehicle}</p>
                     <p>🕒 最終更新: {crew.updatedAt}</p>
                   </div>
@@ -1894,7 +1880,7 @@ export default function Map({
                   <a
                     href={`tel:${crew.phone}`}
                     style={{ color: "#1a1a1a" }}
-                    className="block text-center text-sm bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded px-2 py-1.5 transition-colors font-semibold"
+                    className="sb-btn w-full"
                   >
                     📞 {crew.phone}
                   </a>
@@ -1902,13 +1888,13 @@ export default function Map({
                     activeRouteCrewId === crew.id ? (
                       // 非表示操作は地図右上のインフォメーションバーに集約しているため、
                       // ここには重複するボタンを置かず、状態を示すラベルのみ表示する。
-                      <p className="text-center text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1.5 font-medium">
+                      <p className="text-center text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1.5 font-medium">
                         📍 経路表示中(右上のバーから閉じられます)
                       </p>
                     ) : (
                       <button
                         onClick={() => setActiveRouteCrewId(crew.id)}
-                        className="block w-full text-center text-sm bg-orange-100 text-orange-800 hover:bg-orange-200 rounded px-2 py-1.5 transition-colors font-medium"
+                        className="sb-btn w-full"
                       >
                         📍 経路を見る
                       </button>
@@ -1934,14 +1920,14 @@ export default function Map({
           const isSelfRoute = activeRouteCrewId === SELF_ROUTE_ID;
           const pathOptions =
             piece.style === "gap"
-              ? { color: "#94a3b8", weight: 4, opacity: 0.7, dashArray: "2 10" }
+              ? { color: "#1c1b19", weight: 5, opacity: 0.85, dashArray: "2 12" }
               : piece.style === "interpolated"
                 ? isSelfRoute
-                  ? { color: "#2563eb", weight: 4, opacity: 0.55 }
-                  : { color: "#ea580c", weight: 4, opacity: 0.55, dashArray: "4 6" }
+                  ? { color: "#1d4e89", weight: 6, opacity: 0.65 }
+                  : { color: "#c2410c", weight: 6, opacity: 0.65, dashArray: "6 10" }
                 : isSelfRoute
-                  ? { color: "#2563eb", weight: 5, opacity: 0.9 }
-                  : { color: "#ea580c", weight: 5, opacity: 0.9, dashArray: "10 8" };
+                  ? { color: "#1d4e89", weight: 7, opacity: 1 }
+                  : { color: "#c2410c", weight: 7, opacity: 1, dashArray: "14 10" };
           return (
             <Polyline
               key={`route-piece-${activeRouteCrewId}-${idx}`}
@@ -1959,12 +1945,12 @@ export default function Map({
           <Popup>
             <div className="space-y-1">
               <p className="font-bold">{searchMarker.label}</p>
-              <p className="text-xs text-gray-500">まだ現場として未登録です</p>
+              <p className="text-sm text-ink-sub">まだ現場として未登録です</p>
               <a
                 href={`/dispatch/new?lat=${searchMarker.lat}&lng=${searchMarker.lng}&locationName=${encodeURIComponent(
                   searchMarker.address
                 )}`}
-                className="inline-block mt-1 text-blue-600 underline text-sm"
+                className="sb-btn mt-1 w-full"
               >
                 ここで出動記録を作成する
               </a>
@@ -2032,14 +2018,14 @@ export default function Map({
               <Popup>
                 <div className="space-y-1.5 w-56">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="text-sm font-medium px-2 py-0.5 rounded-full bg-wash text-ink border border-chip-line">
                       {meta.label}
                     </span>
                   </div>
                   {note.name && (
-                    <p className="text-sm font-semibold text-gray-900">{note.name}</p>
+                    <p className="text-sm font-semibold text-ink">{note.name}</p>
                   )}
-                  <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">
+                  <p className="text-sm text-ink whitespace-pre-wrap break-words">
                     {note.comment}
                   </p>
                   {note.tags && note.tags.length > 0 && (
@@ -2047,7 +2033,7 @@ export default function Map({
                       {note.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200"
+                          className="text-sm font-medium px-1.5 py-0.5 rounded-full bg-wash text-ink-sub border border-chip-line"
                         >
                           {tag}
                         </span>
@@ -2055,23 +2041,23 @@ export default function Map({
                     </div>
                   )}
                   {note.contactInfo && (
-                    <p className="text-xs text-gray-700 whitespace-pre-wrap break-words">
+                    <p className="text-sm text-ink-sub whitespace-pre-wrap break-words">
                       📞 {note.contactInfo}
                     </p>
                   )}
                   {/* ユーザーが自由に追加したカスタム項目(電波情報・駐車場情報等)を
                       「項目名: 内容」のリストとして表示する。 */}
                   {note.customFields && note.customFields.length > 0 && (
-                    <dl className="text-xs text-gray-700 space-y-1 border-t border-gray-100 pt-1.5">
+                    <dl className="text-sm text-ink-sub space-y-1 border-t border-gray-100 pt-1.5">
                       {note.customFields.map((field, i) => (
                         <div key={`${field.key}-${i}`} className="flex gap-1">
-                          <dt className="font-medium text-gray-500 flex-shrink-0">{field.key}:</dt>
+                          <dt className="font-medium text-ink-sub flex-shrink-0">{field.key}:</dt>
                           <dd className="whitespace-pre-wrap break-words">{field.value}</dd>
                         </div>
                       ))}
                     </dl>
                   )}
-                  <div className="text-xs text-gray-500 space-y-0.5">
+                  <div className="text-sm text-ink-sub space-y-0.5">
                     <p>投稿者: {note.authorName || "不明"}</p>
                     <p>
                       {note.createdAt?.toDate?.()
@@ -2089,7 +2075,7 @@ export default function Map({
                   {onResolveFieldNote && (
                     <button
                       onClick={() => onResolveFieldNote(note.id)}
-                      className="block w-full text-center text-sm bg-green-600 text-white hover:bg-green-700 rounded px-2 py-1.5 transition-colors font-medium"
+                      className="sb-btn w-full"
                     >
                       ✅ 復旧済み
                     </button>
@@ -2112,17 +2098,17 @@ export default function Map({
             <div className="space-y-2 w-56">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-lg font-bold text-red-600">
+                  <span className="text-sm font-bold text-alert-text">
                     {incident.urgency === "high"
-                      ? "🔴"
+                      ? "🔴 緊急度高"
                       : incident.urgency === "medium"
-                        ? "🟡"
-                        : "🔵"}
+                        ? "🟡 緊急度中"
+                        : "🔵 緊急度低"}
                   </span>
-                  <h4 className="font-bold text-gray-900">{incident.title}</h4>
+                  <h4 className="font-bold text-ink">{incident.title}</h4>
                 </div>
-                <p className="text-sm text-gray-700">{incident.description}</p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-sm text-ink-sub">{incident.description}</p>
+                <p className="text-sm text-ink-sub mt-1">
                   📍 {incident.locationName}
                 </p>
               </div>
@@ -2130,7 +2116,7 @@ export default function Map({
                 <a
                   href={`/dispatch/new?incidentId=${incident.id}`}
                   style={{ color: "#ffffff" }}
-                  className="flex-1 text-center text-sm bg-red-600 text-white hover:bg-red-700 rounded px-2 py-1.5 transition-colors font-medium"
+                  className="sb-btn-primary flex-1 !min-h-12 !text-[15px]"
                 >
                   🎥 出動作成
                 </a>
@@ -2152,24 +2138,24 @@ export default function Map({
             <div className="space-y-2 w-64">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-lg font-bold text-yellow-600">⚡</span>
-                  <h4 className="font-bold text-gray-900">{alert.title}</h4>
+                  <span className="text-sm font-bold text-alert-text">▲ 速報</span>
+                  <h4 className="font-bold text-ink">{alert.title}</h4>
                 </div>
-                <p className="text-sm text-gray-700">{alert.description}</p>
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-sm text-ink-sub">{alert.description}</p>
+                <p className="text-sm text-ink-sub mt-2">
                   📍 {alert.locationName}
                 </p>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-sm text-ink-sub mt-1">
                   情報源: {alert.source === "bluesky" ? "Bluesky" : "RSS"}
                 </p>
                 <div className="flex gap-2 mt-1 flex-wrap">
                   {alert.keywords.slice(0, 3).map((keyword, idx) => (
-                    <span key={idx} className="text-xs bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded">
+                    <span key={idx} className="text-sm bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded">
                       {keyword}
                     </span>
                   ))}
                 </div>
-                <p className="text-xs text-gray-400 mt-2">
+                <p className="text-sm text-ink-sub mt-2">
                   信頼度: {alert.confidenceScore}% | 報告数: {alert.count}
                 </p>
               </div>
@@ -2179,7 +2165,7 @@ export default function Map({
                     alert.locationName
                   )}`}
                   style={{ color: "#ffffff" }}
-                  className="flex-1 text-center text-sm bg-yellow-600 text-white hover:bg-yellow-700 rounded px-2 py-1.5 transition-colors font-medium"
+                  className="sb-btn-primary flex-1 !min-h-12 !text-[15px]"
                 >
                   🎥 出動作成
                 </a>
@@ -2205,10 +2191,10 @@ export default function Map({
             <Popup>
               <div className="space-y-1">
                 <p className="font-bold">{road.name}(駐車の候補)</p>
-                <p className="text-xs text-gray-500">
+                <p className="text-sm text-ink-sub">
                   車線数(OSMデータ): {road.lanes || "不明"}
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-sm text-ink-sub">
                   駐車できるとは限りません。現地で必ず確認してください。
                 </p>
               </div>
@@ -2233,7 +2219,7 @@ export default function Map({
             <Popup>
               <div className="space-y-1">
                 <p className="font-bold">{road.name}(駐停車の候補)</p>
-                <p className="text-xs text-gray-400">
+                <p className="text-sm text-ink-sub">
                   短時間の停車向けの候補です。現地で必ず確認してください。
                 </p>
               </div>

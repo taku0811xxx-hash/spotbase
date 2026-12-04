@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { authFetch } from "@/lib/authFetch";
 import { APP_MODE } from "@/lib/config";
 import type { OverviewCollection } from "@/lib/siteOverview/toGeoJson";
@@ -147,43 +148,46 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
     { id: "overview", label: "簡易見取り図" },
   ];
 
-  return (
-    <div className="fixed inset-0 z-[3000] flex items-end md:items-center justify-center bg-black/40" onClick={onClose}>
+  // body直下に描画する(詳細パネル内だとヘッダーの下に潜るため)
+  return createPortal(
+    <div className="fixed inset-0 z-[10000] flex items-end md:items-center justify-center bg-ink/50" onClick={onClose}>
       <div
         role="dialog"
         aria-label="事前確認"
-        className="bg-white w-full md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-t-2xl md:rounded-2xl p-4 space-y-3"
+        className="sb-panel text-ink w-full md:max-w-3xl max-h-[92dvh] overflow-y-auto !rounded-t-panel max-md:!rounded-b-none p-4 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-bold truncate">事前確認:{name}</h2>
-          <button onClick={onClose} aria-label="閉じる" className="text-gray-500 hover:bg-gray-100 rounded px-2 py-1">✕</button>
+          <h2 className="font-display text-xl font-bold truncate min-w-0">事前確認:{name}</h2>
+          <button onClick={onClose} aria-label="閉じる" className="sb-icon-btn">✕</button>
         </div>
-        <div className="flex gap-1">
+        <div role="tablist" className="flex gap-2">
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => select(t.id)}
-              className={`flex-1 text-sm rounded-lg py-2 ${mode === t.id ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700"}`}
+              role="tab"
+              aria-selected={mode === t.id}
+              className="sb-tab !flex-1 !px-2"
             >
               {t.label}
             </button>
           ))}
         </div>
-        {notice && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">{notice}</p>}
+        {notice && <p className="sb-card-alert text-sm font-bold p-3"><span aria-hidden="true">▲ </span>{notice}</p>}
 
-        <div className="text-sm rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 flex items-center gap-2">
+        <div className="sb-card text-sm px-3 py-2 flex items-center gap-2 max-sm:flex-wrap">
           {!annReady ? (
-            <span className="text-gray-600">{NOT_READY}</span>
+            <span className="text-ink-sub">{NOT_READY}</span>
           ) : annotations.length > 0 ? (
-            <span className="text-gray-800">この現場には {annotations.length} 件の記録があります(最終更新: {formatDaysAgo(Math.max(0, Math.floor((Date.now() - lastUpdated) / 86400000)))})</span>
+            <span className="text-ink-sub">この現場には {annotations.length} 件の記録があります(最終更新: {formatDaysAgo(Math.max(0, Math.floor((Date.now() - lastUpdated) / 86400000)))})</span>
           ) : (
-            <span className="text-gray-700">この現場の記録はまだありません。駐車位置・電源・出入口などを描き込んでおくと、次回以降の事前確認に役立ちます。</span>
+            <span className="text-ink-sub">この現場の記録はまだありません。駐車位置・電源・出入口などを描き込んでおくと、次回以降の事前確認に役立ちます。</span>
           )}
           {annReady && mode !== "overview" && (
             <button type="button" onClick={() => (editMode ? leaveEdit() : setEditMode(true))}
-              className={`ml-auto shrink-0 min-h-10 px-3 rounded-lg text-sm font-medium ${editMode ? "bg-gray-800 text-white" : "bg-blue-600 text-white"}`}>
+              className={`ml-auto shrink-0 ${editMode ? "sb-btn !bg-ink !text-white" : "sb-btn-primary"}`}>
               {editMode ? "編集を終える" : "編集モード"}
             </button>
           )}
@@ -210,7 +214,7 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
         {mode === "overview" && (
           <div>
             {loading && (
-              <p role="status" className={`text-sm text-gray-500 text-center ${data ? "py-2" : "py-8"}`}>
+              <p role="status" className={`text-sm text-ink-sub text-center ${data ? "py-2" : "py-8"}`}>
                 {data ? "見取り図を更新中…" : "見取り図を生成中…"}
                 <br />
                 混雑時は、最大1分ほどかかります。待つ間に「地図」「航空写真」タブへ切り替えられます。
@@ -218,9 +222,9 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
             )}
             {error && (
               <div className="py-4 space-y-2">
-                <p className="text-sm text-red-600">{error}</p>
+                <p className="text-sm font-bold text-alert-text">{error}</p>
                 <button type="button" onClick={() => loadOverview(tooLarge ? 150 : 250, !!data)}
-                  className="min-h-10 px-4 rounded-lg text-sm font-medium bg-blue-600 text-white">
+                  className="sb-btn-primary">
                   {tooLarge ? "範囲を150mに縮めて再試行" : "再試行"}
                 </button>
               </div>
@@ -228,44 +232,47 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
             {data && (
               <>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs text-gray-600">
+                  <span className="text-sm text-ink-sub">
                     {data.fetchedAt ? `取得日: ${new Date(data.fetchedAt).toLocaleDateString("ja-JP")}` : ""}
                   </span>
                   <button type="button" disabled={loading} onClick={() => loadOverview(data.radius, true)}
-                    className="min-h-10 px-3 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 disabled:opacity-50">
+                    className="sb-btn disabled:opacity-50">
                     更新
                   </button>
                 </div>
                 {(data.stale || data.refreshFailed) && (
-                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mb-2">
+                  <p className="sb-card-alert text-sm font-bold p-3 mb-2">
+                    <span aria-hidden="true">▲ </span>
                     {data.stale
                       ? "古い情報です。最新の地図データを取得できなかったため、以前に取得した見取り図を表示しています。"
                       : "更新できなかったため、前回取得した見取り図を表示しています。"}
                   </p>
                 )}
                 {data.sparse && (
-                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mb-2">
+                  <p className="sb-card-alert text-sm font-bold p-3 mb-2">
+                    <span aria-hidden="true">▲ </span>
                     この地域は地図データが乏しく、見取り図の情報が十分ではありません。「航空写真」タブで周辺をご確認ください。
                   </p>
                 )}
                 {data.partial && (
-                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mb-2">
+                  <p className="sb-card-alert text-sm font-bold p-3 mb-2">
+                    <span aria-hidden="true">▲ </span>
                     建物や道路が多い地域のため、一部のデータが欠けている可能性があります。「航空写真」タブも併せてご確認ください。
                   </p>
                 )}
                 <OverviewCanvas center={data.center} radius={data.radius} geojson={data.geojson}
                   annotations={annotations} selectedId={selectedId} onSelect={setSelectedId} />
-                <p className="text-xs text-gray-600 mt-2">
+                <p className="text-sm text-ink-sub mt-2">
                   OpenStreetMap のデータに基づく概略図です。実際と異なる場合があります。電源・回線の情報は含みません。
                 </p>
-                <p className="text-xs text-gray-500">© OpenStreetMap contributors</p>
+                <p className="text-sm text-ink-sub">© OpenStreetMap contributors</p>
               </>
             )}
           </div>
         )}
 
         {annReady && (selected || draft || editMode || message) && (
-          <div className="sticky bottom-0 -mx-4 -mb-4 px-4 py-3 bg-white border-t border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,.08)]">
+          <div className="sticky bottom-0 -mx-4 -mb-4 px-4 py-3 bg-paper border-t border-ink shadow-float">
             <AnnotationPanel
               editMode={editMode}
               draft={draft}
@@ -292,6 +299,7 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

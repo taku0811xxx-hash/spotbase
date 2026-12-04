@@ -4,6 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import type { BreakingAlert } from "@/lib/breaking/parseLocation";
 import type { Incident } from "@/lib/incidents";
 
+const STALE_AFTER_MS = 6 * 60 * 60 * 1000; // 最新の速報がこれより古ければ注意表示
+
+// APIのJSON経由(seconds / _seconds)とFirestoreのTimestampの両方を読む
+function toMillis(t: unknown): number {
+  if (!t || typeof t !== "object") return typeof t === "string" ? Date.parse(t) || 0 : 0;
+  const v = t as { toMillis?: () => number; seconds?: number; _seconds?: number };
+  if (typeof v.toMillis === "function") return v.toMillis();
+  return (v.seconds ?? v._seconds ?? 0) * 1000;
+}
+
+function formatTime(ms: number) {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
+}
+
 type Props = {
   alerts: BreakingAlert[];
   incidents: Incident[];
@@ -44,8 +60,17 @@ export default function BreakingAlertBar({ alerts, incidents, loading, failed, v
     })),
   ];
   const count = items.length;
-  const label = count > 0 ? `緊急速報 ${count}件` : failed ? "速報を取得できません" : loading ? "速報を確認中" : "速報なし";
-  const tone = count > 0 || failed ? "bg-alert-bg border-alert-line text-alert-text" : "bg-wash border-chip-line text-ink-sub";
+  const latest = Math.max(
+    0,
+    ...incidents.map((i) => toMillis(i.updatedAt) || toMillis(i.detectedAt)),
+    ...alerts.map((a) => toMillis(a.updatedAt) || toMillis(a.createdAt))
+  );
+  const stale = failed || (latest > 0 && Date.now() - latest >= STALE_AFTER_MS);
+  const label = count > 0 ? `緊急速報 ${count}件` : stale ? "緊急速報" : loading ? "速報を確認中" : "速報なし";
+  const note = stale ? "最終取得が古い可能性があります" : "";
+  const time = latest > 0 ? `最終取得 ${formatTime(latest)}` : "";
+  const warn = count > 0 || stale;
+  const tone = warn ? "bg-alert-bg border-alert-line text-alert-text" : "bg-wash border-chip-line text-ink-sub";
 
   return (
     <div ref={wrapRef} className={variant === "strip" ? "relative w-full" : "relative flex-shrink-0"}>
@@ -54,12 +79,16 @@ export default function BreakingAlertBar({ alerts, incidents, loading, failed, v
         onClick={() => setOpen((v) => !v)}
         disabled={count === 0}
         aria-expanded={open}
-        className={`flex min-h-12 items-center gap-2 text-[15px] font-bold border ${tone} ${
-          variant === "strip" ? "w-full px-4 border-x-0" : "rounded-full px-4 whitespace-nowrap"
+        className={`flex min-h-12 items-center gap-2 text-left text-[15px] font-bold border ${tone} ${
+          variant === "strip" ? "w-full px-4 py-1 border-x-0" : "rounded-full px-4"
         }`}
       >
-        <span aria-hidden="true">{count > 0 || failed ? "▲" : "○"}</span>
-        <span className="whitespace-nowrap">{label}</span>
+        <span aria-hidden="true">{warn ? "▲" : "○"}</span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="whitespace-nowrap">{label}</span>
+          {note && <span className={`text-sm ${variant === "chip" ? "max-w-[9em] xl:max-w-none" : ""}`}>{note}</span>}
+          {time && <span className="text-sm font-normal whitespace-nowrap">{time}</span>}
+        </span>
         {variant === "strip" && count > 0 && <span className="truncate font-medium">{items[0].title}</span>}
       </button>
 
