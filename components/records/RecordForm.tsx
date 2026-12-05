@@ -59,6 +59,7 @@ function Fields({ defs, values, onChange }: {
       {defs.map((f) => (
         <label key={f.key} className="block">
           <span className="mb-1 block font-bold">{f.label}</span>
+          {f.hint && <span className="mb-1 block text-ink-sub">{f.hint}</span>}
           <textarea rows={2} maxLength={MAX_RECORD_TEXT} value={values[f.key] ?? ""}
             onChange={(e) => onChange(f.key, e.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2" />
