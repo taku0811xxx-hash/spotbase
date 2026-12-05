@@ -16,6 +16,7 @@ import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
 
 import { draftKey, readDraft, writeDraft } from "@/lib/recordDraft";
+import { afterCopy, nextSecret } from "@/lib/recordCopy";
 import ContactFields from "./ContactFields";
 import SimilarPlaces from "@/components/places/SimilarPlaces";
 
@@ -44,7 +45,7 @@ type Props = {
 type Saved = {
   recordId: string; pinId: string; newPlace: boolean; placeName: string; placeAddress: string; position: Pos | null;
   kind: RecordKind; productionId: string; newProduction: string; newProductionSecret: boolean | null;
-  visitDate: string; common: Record<string, string>; typeFields: Record<string, string>; secret: boolean; contacts: Contact[];
+  visitDate: string; common: Record<string, string>; typeFields: Record<string, string>; secret: boolean; contacts: Contact[]; fromSecret?: boolean;
 };
 const ALREADY_SAVED = "この記録はすでに保存されています";
 
@@ -59,6 +60,7 @@ function Fields({ defs, values, onChange }: {
       {defs.map((f) => (
         <label key={f.key} className="block">
           <span className="mb-1 block font-bold">{f.label}</span>
+          {f.hint && <span className="mb-1 block text-ink-sub">{f.hint}</span>}
           <textarea rows={2} maxLength={MAX_RECORD_TEXT} value={values[f.key] ?? ""}
             onChange={(e) => onChange(f.key, e.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2" />
@@ -101,6 +103,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const [drawingFiles, setDrawingFiles] = useState<File[]>([]);
   const [secret, setSecret] = useState(record?.visibility === "secret");
   const [contacts, setContacts] = useState<Contact[]>(record?.contacts ?? []);
+  const [fromSecret, setFromSecret] = useState(false); // 秘匿の記録からコピーした内容がある
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const recordId = useRef(record?.id ?? "");
@@ -116,7 +119,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const initialSnapshot = useRef("");
   const snapshot: Omit<Saved, "recordId" | "pinId"> = {
     newPlace, placeName, placeAddress, position, kind, productionId, newProduction, newProductionSecret,
-    visitDate, common, typeFields, secret, contacts,
+    visitDate, common, typeFields, secret, contacts, fromSecret,
   };
   const serialized = JSON.stringify([pin?.id ?? "", snapshot]);
   initialSnapshot.current ||= serialized;
@@ -154,10 +157,11 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
     setNewProductionSecret(v.newProductionSecret); setVisitDate(v.visitDate);
     setCommon(v.common ?? {}); setTypeFields(v.typeFields ?? {}); setSecret(v.secret);
     setContacts(v.contacts ?? []);
+    setFromSecret(!!v.fromSecret);
     setRestorable(null);
   }
 
-  // 同じ場所の最新の記録(自分が読めるもの)。写真と秘匿の設定は引き継がない。
+  // 同じ場所の最新の記録(自分が読めるもの)。写真は引き継がない。秘匿の記録からのコピーは秘匿にする。
   const [previous, setPrevious] = useState<VisitRecord | null>(null);
   useEffect(() => {
     setPrevious(null);
@@ -181,6 +185,10 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
       noPersist.current = true;
       clearDraft();
     }
+    const next = afterCopy(from, secret);
+    setSecret(next.secret);
+    // 一度秘匿の内容を写したら、あとで別の記録を写しても確認は残す(種別違いの追加項目などが残りうる)
+    setFromSecret((v) => v || next.fromSecret);
     setCommon({ ...from.common });
     setContacts((from.contacts ?? []).map((c) => ({ ...c })));
     if (from.kind === kind) setTypeFields({ ...from.typeFields });
@@ -409,8 +417,8 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
                 前回の記録({previous.visitDate})をコピー
               </button>
               <p className="text-ink-sub">
-                共通項目と連絡先、種別が同じ場合は追加項目を写します。写真と秘匿の設定は引き継ぎません。
-                {previous.visibility === "secret" && "前回は秘匿の記録です。秘匿にするかを確認してください。"}
+                共通項目と連絡先、種別が同じ場合は追加項目を写します。写真は引き継ぎません。
+                {previous.visibility === "secret" && "前回は秘匿の記録のため、コピーすると秘匿になります。"}
               </p>
             </section>
           )}
@@ -481,7 +489,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
 
           <section className="sb-card space-y-1 p-3">
             <label className="flex items-center gap-2 font-bold">
-              <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
+              <input type="checkbox" checked={secret} onChange={(e) => setSecret(nextSecret(e.target.checked, fromSecret, (m) => window.confirm(m)))} />
               秘匿にする
             </label>
             <p className="text-ink-sub">
