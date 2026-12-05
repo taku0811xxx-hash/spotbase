@@ -61,3 +61,9 @@ firebase-service-account*.json
 *-firebase-adminsdk-*.json
 serviceAccount*.json
 service-account*.json
+
+# 手元だけに置く提案資料・メモ(リポジトリ直下)
+/*.key
+/*.pptx
+/*.pdf
+/SPOTBASE_IMPLEMENTATION.md
