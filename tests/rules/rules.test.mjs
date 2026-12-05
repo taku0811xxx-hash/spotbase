@@ -91,7 +91,7 @@ const NO_ORG_USERS = ["noorg-empty", "noorg-missing", "noorg-null", "noorg-nodoc
 // 組織IDで絞り込まれるコレクション(read/create/update/delete すべて拒否されるべきもの)
 const ORG_COLLECTIONS = [
   "pins", "dispatch_records", "field_records", "spot_reports", "activity_logs", "incidents", "field_notes",
-  "location_histories", "user_locations", "site_annotations",
+  "location_histories", "user_locations", "site_annotations", "pin_revisions", "org_settings",
 ];
 async function seedOrgDocs() {
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -259,28 +259,23 @@ test("site_annotations: 他組織のピンへの作成・組織/分類の詐称�
   await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { organizationId: "orgB", pinId: "pB" })));
   await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { pinId: "pT" }))); // 親ピンの分類と不一致
   await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { pinId: "nonexistent" })));
-  await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { category: "技術", pinId: "pT" }))); // 自分の分類でない
   await assertFails(env.authenticatedContext("bob").firestore().doc("site_annotations/x").set(annDoc("bob", "Bob", { organizationId: "orgB", pinId: "pA" })));
 });
-test("site_annotations: 分類違いの一般ユーザーは他分類のピンの描き込みを作れず読めない。管理者は読める・作れる", async () => {
+test("site_annotations: 職種が違っても同じ組織なら読める・作れる・編集できる", async () => {
   await seedAnn();
   const carol = env.authenticatedContext("carol").firestore();
-  await assertFails(carol.doc("site_annotations/a1").get());
-  await assertFails(carol.doc("site_annotations/x").set(annDoc("carol", "Carol", { pinId: "pA" })));
-  await assertFails(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
-  await assertSucceeds(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("category", "==", "技術").where("pinId", "==", "pT").get());
-  const admin = env.authenticatedContext("admin").firestore();
-  await assertSucceeds(admin.doc("site_annotations/a1").get());
-  await assertSucceeds(admin.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
-  await assertSucceeds(admin.doc("site_annotations/x").set(annDoc("admin", "Admin", { pinId: "pA" })));
-  await assertFails(admin.doc("site_annotations/b1").get());
+  await assertSucceeds(carol.doc("site_annotations/a1").get());
+  await assertSucceeds(carol.doc("site_annotations/x").set(annDoc("carol", "Carol", { pinId: "pA" })));
+  await assertSucceeds(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
+  await assertSucceeds(carol.doc("site_annotations/a1").update({ label: "x", updatedBy: "carol", updatedByName: "Carol", updatedAt: TS() }));
+  await assertFails(env.authenticatedContext("admin").firestore().doc("site_annotations/b1").get());
 });
 test("site_annotations: 他組織は読めない(単体・クエリ)", async () => {
   await seedAnn();
   const bob = env.authenticatedContext("bob").firestore();
   await assertFails(bob.doc("site_annotations/a1").get());
-  await assertFails(bob.collection("site_annotations").where("organizationId", "==", "orgA").where("category", "==", "記者").get());
-  await assertSucceeds(bob.collection("site_annotations").where("organizationId", "==", "orgB").where("category", "==", "記者").get());
+  await assertFails(bob.collection("site_annotations").where("organizationId", "==", "orgA").get());
+  await assertSucceeds(bob.collection("site_annotations").where("organizationId", "==", "orgB").get());
   await assertFails(A().doc("site_annotations/b1").get());
 });
 test("site_annotations: 種類・形・頂点数・文字数・キーの検証", async () => {
@@ -331,9 +326,8 @@ test("site_annotations: 更新(編集・確認した)と変更不可フィール
   await assertFails(A().doc("site_annotations/a1").update({ ...ok, createdAt: TS() }));
   await assertFails(A().doc("site_annotations/a1").update({ ...ok, kind: "evil" }));
   await assertFails(A().doc("site_annotations/a1").update({ ...ok, updatedBy: "bob" }));
-  // 他組織・他分類の一般ユーザーは更新不可
+  // 他組織は更新不可
   await assertFails(env.authenticatedContext("bob").firestore().doc("site_annotations/a1").update({ label: "x", updatedBy: "bob", updatedByName: "Bob", updatedAt: TS() }));
-  await assertFails(env.authenticatedContext("carol").firestore().doc("site_annotations/a1").update({ label: "x", updatedBy: "carol", updatedByName: "Carol", updatedAt: TS() }));
 });
 test("site_annotations: 削除は作成者か管理者のみ", async () => {
   await seedAnn();
@@ -480,5 +474,51 @@ test("storage 旧パス: 組織の利用者・管理者でも読み書き削除�
       await assertFails(as(uid).ref(path).put(bytes(10), img));
       await assertFails(as(uid).ref(path).delete());
     }
+  }
+});
+
+// ================= 場所(pins): 職種を権限に使わない =================
+const seedPin = () => env.withSecurityRulesDisabled((ctx) =>
+  ctx.firestore().doc("pins/p1").set({ organizationId: "orgA", category: "記者", name: "n", lat: 35, lng: 139 }));
+test("pins: 同じ組織なら職種が違っても読める・一覧できる。他組織は不可", async () => {
+  await seedPin();
+  const carol = env.authenticatedContext("carol").firestore();
+  await assertSucceeds(carol.doc("pins/p1").get());
+  await assertSucceeds(carol.collection("pins").where("organizationId", "==", "orgA").get());
+  const bob = env.authenticatedContext("bob").firestore();
+  await assertFails(bob.doc("pins/p1").get());
+  await assertFails(bob.collection("pins").where("organizationId", "==", "orgA").get());
+  await assertFails(bob.doc("pins/p1").update({ dispatchCount: 1 }));
+});
+test("pins: 削除は管理者のみ", async () => {
+  await seedPin();
+  for (const uid of ["alice", "carol", "bob"]) {
+    await assertFails(env.authenticatedContext(uid).firestore().doc("pins/p1").delete());
+  }
+  await assertSucceeds(env.authenticatedContext("admin").firestore().doc("pins/p1").delete());
+});
+test("pins: 基本情報はクライアントから直接は書き換えられない(サーバーが履歴を残して更新する)", async () => {
+  await seedPin();
+  for (const uid of ["alice", "carol", "admin"]) {
+    const ref = env.authenticatedContext(uid).firestore().doc("pins/p1");
+    for (const patch of [{ name: "x" }, { lat: 1 }, { hazards: "x" }, { drawings: [] }, { category: "x" }]) {
+      await assertFails(ref.update(patch));
+    }
+    await assertSucceeds(ref.update({ aiProposal: { content: {} } }));
+  }
+});
+test("pin_revisions / org_settings: クライアントは書けない。履歴は同じ組織が読める", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("pin_revisions/r1").set({ organizationId: "orgA", pinId: "p1" });
+    await ctx.firestore().doc("org_settings/orgA").set({ organizationId: "orgA", jobTypes: ["x"] });
+  });
+  await assertSucceeds(env.authenticatedContext("carol").firestore().doc("pin_revisions/r1").get());
+  await assertFails(env.authenticatedContext("bob").firestore().doc("pin_revisions/r1").get());
+  for (const uid of ["alice", "admin"]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(db.doc("pin_revisions/r2").set({ organizationId: "orgA" }));
+    await assertFails(db.doc("pin_revisions/r1").delete());
+    await assertFails(db.doc("org_settings/orgA").get());
+    await assertFails(db.doc("org_settings/orgA").set({ jobTypes: ["y"] }));
   }
 });

@@ -2,8 +2,8 @@
 // Firebase・node:crypto に依存しない(クライアントからも import でき、単体テストを node --test で直接実行できる)。
 // トークン生成・ハッシュ化は lib/inviteToken.ts(サーバー専用)。
 
-export const INVITE_CATEGORIES = ["記者", "技術", "カメラマン", "ディレクター"] as const;
-export type InviteCategory = (typeof INVITE_CATEGORIES)[number];
+// 招待に付ける職種(users.category の初期値)。選べる値は会社ごと(lib/jobTypes.ts)。
+export type InviteCategory = string;
 
 // 発行時に選べる有効期限(日)
 export const INVITE_EXPIRY_DAYS = [1, 3, 7, 14, 30] as const;
@@ -93,8 +93,8 @@ export function parseExpiryDays(v: unknown): number | null {
   return (INVITE_EXPIRY_DAYS as readonly number[]).includes(v as number) ? (v as number) : null;
 }
 
-export function isInviteCategory(v: unknown): v is InviteCategory {
-  return typeof v === "string" && (INVITE_CATEGORIES as readonly string[]).includes(v);
+export function isInviteCategory(v: unknown, jobTypes: readonly string[]): v is InviteCategory {
+  return typeof v === "string" && jobTypes.includes(v);
 }
 
 // 画面表示用(登録フォームのクライアント検証)

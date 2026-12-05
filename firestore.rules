@@ -50,11 +50,33 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    function isAdmin() {
+      return requesterProfile().accessLevel == "admin";
+    }
+
+    // 場所: 閲覧は同じ組織の全員(職種は権限に使わない)。削除は管理者のみ。
+    // 基本情報はクライアントから直接書き換えられない(PATCH /api/pins/[pinId] が履歴を残して更新する。
+    // 一覧は lib/pinFields.ts と合わせる)。AI提案のキャッシュ等はクライアントから更新できる。
     match /pins/{pinId} {
-      allow read: if canView(resource.data);
-      allow create: if isSignedIn() && isOwnOrgData(request.resource.data);
-      allow update: if canView(resource.data) && keepsOrg();
-      allow delete: if canView(resource.data);
+      allow read: if sameOrg(resource.data);
+      allow create: if isSignedIn() && sameOrg(request.resource.data);
+      allow update: if sameOrg(resource.data) && keepsOrg() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'parentLocation', 'name', 'address', 'lat', 'lng', 'parkingInfo', 'shootingSpots',
+          'ipTransmissionInfo', 'fpuInfo', 'hazards', 'photoPaths', 'parkingPhotoPaths',
+          'shootingPhotoPaths', 'hazardPhotoPaths', 'drawings', 'category', 'recordedBy', 'recordedAt']);
+      allow delete: if sameOrg(resource.data) && isAdmin();
+    }
+
+    // 場所の基本情報の変更履歴。書き込みはサーバーだけ。
+    match /pin_revisions/{revisionId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+
+    // 会社の設定(職種の一覧)。サーバー(Admin SDK)だけが読み書きする。
+    match /org_settings/{orgId} {
+      allow read, write: if false;
     }
 
     match /dispatch_records/{recordId} {
@@ -96,10 +118,8 @@ service cloud.firestore {
     }
 
     match /site_annotations/{annId} {
-      // 事前確認の「現場メモ」(地図への描き込み)。閲覧はpinsと同じ(同組織かつ管理者/同分類)。
-      // 親ピンの閲覧制限を迂回されないよう、category は親ピンのものを複製して持たせ、
-      // create 時に get() で親ピンの organizationId / category との一致を検証する。
-      // 非管理者のクエリには organizationId と category の条件が必要(pinsと同じ)。
+      // 事前確認の「現場メモ」(地図への描き込み)。閲覧・作成・編集は同じ組織の全員(職種は権限に使わない)。
+      // category は親ピンのものを複製して持つ(create 時に親ピンとの一致を検証する。権限には使わない)。
       // 時刻(createdAt / updatedAt / lastConfirmedAt)は request.time のみ許可(確認日の偽装防止)。
       // 名前(createdByName / updatedByName)は users.name との一致を検証する(uid が正、名前は表示用)。
       // 頂点数は 1(point)/ 3〜50(polygon)。各頂点の中身はルールでは先頭3点までしか検証できない
@@ -132,8 +152,8 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/pins/$(d.pinId)).data;
       }
 
-      allow read: if canView(resource.data);
-      allow create: if isSignedIn() && canView(request.resource.data) &&
+      allow read: if sameOrg(resource.data);
+      allow create: if isSignedIn() && sameOrg(request.resource.data) &&
         annKeysOk(request.resource.data) && annContentOk(request.resource.data) &&
         annPin(request.resource.data).get('organizationId', null) == request.resource.data.organizationId &&
         annPin(request.resource.data).get('category', null) == request.resource.data.category &&
@@ -144,7 +164,7 @@ service cloud.firestore {
         request.resource.data.createdAt == request.time &&
         request.resource.data.updatedAt == request.time &&
         request.resource.data.lastConfirmedAt == request.time;
-      allow update: if canView(resource.data) &&
+      allow update: if sameOrg(resource.data) &&
         annKeysOk(request.resource.data) && annContentOk(request.resource.data) &&
         request.resource.data.organizationId == resource.data.organizationId &&
         request.resource.data.category == resource.data.category &&
@@ -157,7 +177,7 @@ service cloud.firestore {
         request.resource.data.updatedAt == request.time &&
         (request.resource.data.lastConfirmedAt == resource.data.lastConfirmedAt ||
          request.resource.data.lastConfirmedAt == request.time);
-      allow delete: if canView(resource.data) &&
+      allow delete: if sameOrg(resource.data) &&
         (resource.data.createdBy == request.auth.uid || requesterProfile().accessLevel == "admin");
     }
 

@@ -7,13 +7,13 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  updateDoc,
   where,
   Timestamp,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { prefetchSiteOverview } from "./siteOverview/prefetch";
 import { shouldPrefetch, type PinSaveRoute } from "./siteOverview/prefetchPolicy";
+import { authFetch } from "./authFetch";
 import { uploadSiteFile } from "./orgStorage";
 import type { LatestInfoSummary } from "./spotRecords";
 
@@ -323,25 +323,31 @@ export async function updatePin(pinId: string, input: UpdatePinInput, route?: Pi
     input.newDrawings,
     input.recordedBy
   );
-  const drawings = mergeDrawings(existing.drawings ?? [], addedDrawings);
-
-  await updateDoc(doc(db, PINS_COLLECTION, pinId), {
-    parentLocation: input.parentLocation,
-    name: input.name,
-    address: input.address,
-    lat: input.lat,
-    lng: input.lng,
-    parkingInfo: input.parkingInfo,
-    shootingSpots: input.shootingSpots,
-    ipTransmissionInfo: input.ipTransmissionInfo,
-    fpuInfo: input.fpuInfo,
-    hazards: input.hazards,
-    photoPaths: [...(existing.photoPaths ?? []), ...addedPhotoPaths],
-    parkingPhotoPaths: [...(existing.parkingPhotoPaths ?? []), ...addedParkingPhotoPaths],
-    shootingPhotoPaths: [...(existing.shootingPhotoPaths ?? []), ...addedShootingPhotoPaths],
-    hazardPhotoPaths: [...(existing.hazardPhotoPaths ?? []), ...addedHazardPhotoPaths],
-    drawings,
+  // 基本情報の書き換えはサーバーで行う(変更前の値を履歴に残すため)
+  const res = await authFetch(`/api/pins/${encodeURIComponent(pinId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      parentLocation: input.parentLocation,
+      name: input.name,
+      address: input.address,
+      lat: input.lat,
+      lng: input.lng,
+      parkingInfo: input.parkingInfo,
+      shootingSpots: input.shootingSpots,
+      ipTransmissionInfo: input.ipTransmissionInfo,
+      fpuInfo: input.fpuInfo,
+      hazards: input.hazards,
+      addedPhotos: {
+        photoPaths: addedPhotoPaths,
+        parkingPhotoPaths: addedParkingPhotoPaths,
+        shootingPhotoPaths: addedShootingPhotoPaths,
+        hazardPhotoPaths: addedHazardPhotoPaths,
+      },
+      addedDrawings: addedDrawings.map((d) => ({ path: d.path, fileName: d.fileName })),
+    }),
   });
+  if (!res.ok) throw new Error("現場情報の更新に失敗しました");
 
   // 機密の現場の座標を、利用者の操作なしに外部へ送らないため、手動の編集で位置が変わったときだけ
   if (shouldPrefetch(route, existing.lat !== input.lat || existing.lng !== input.lng)) {
@@ -355,24 +361,21 @@ export async function deletePin(pinId: string) {
   await deleteDoc(doc(db, PINS_COLLECTION, pinId));
 }
 
-// 一覧取得: Firestoreのセキュリティルール上、組織をまたぐ一覧取得はできないため、
-// 必ず組織IDで絞り込む。管理者は分類を問わず、一般ユーザーは同じ分類のみ。
+// 一覧取得: 同じ組織の全員が全件を読める。ルールの反映前(分類一致が必要な旧ルール)でも
+// 一覧が止まらないよう、一般ユーザーは権限エラーのときだけ従来の条件で取り直す。
 export async function getAllPins(scope: {
   organizationId: string;
   category: string;
   isAdmin: boolean;
 }): Promise<Pin[]> {
-  const q = scope.isAdmin
-    ? query(
-        collection(db, PINS_COLLECTION),
-        where("organizationId", "==", scope.organizationId)
-      )
-    : query(
-        collection(db, PINS_COLLECTION),
-        where("organizationId", "==", scope.organizationId),
-        where("category", "==", scope.category)
-      );
-  const snap = await getDocs(q);
+  const base = where("organizationId", "==", scope.organizationId);
+  let snap;
+  try {
+    snap = await getDocs(query(collection(db, PINS_COLLECTION), base));
+  } catch (err) {
+    if (scope.isAdmin || (err as { code?: string }).code !== "permission-denied") throw err;
+    snap = await getDocs(query(collection(db, PINS_COLLECTION), base, where("category", "==", scope.category)));
+  }
   return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Pin, "id">) }));
 }
 

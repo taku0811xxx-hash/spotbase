@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
 import { verifyRequest } from "@/lib/auth/verifyRequest";
+import { getOrgJobTypes } from "@/lib/jobTypesServer";
 
 // 管理者専用: 自分と同じ組織に、新しいメンバー(またはその組織の管理者)を発行する。
 // ブラウザから直接Firebase Authの新規作成を呼ぶと、作成した瞬間に呼び出し側が
@@ -29,6 +30,10 @@ export async function POST(req: NextRequest) {
       { error: "パスワードは6文字以上にしてください" },
       { status: 400 }
     );
+  }
+
+  if (!(await getOrgJobTypes(callerProfile.organizationId)).includes(category)) {
+    return NextResponse.json({ error: "職種が正しくありません" }, { status: 400 });
   }
 
   try {

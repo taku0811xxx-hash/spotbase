@@ -426,9 +426,12 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         <Link href={`/pin/${pin.id}/edit`} className="sb-btn">
           編集
         </Link>
-        <button onClick={() => setDeleteConfirmOpen(true)} className="sb-btn-quiet">
-          削除
-        </button>
+        {/* pro の場所の削除は管理者だけ(firestore.rules と同じ) */}
+        {(APP_MODE !== "pro" || profile?.accessLevel === "admin") && (
+          <button onClick={() => setDeleteConfirmOpen(true)} className="sb-btn-quiet">
+            削除
+          </button>
+        )}
       </div>
 
       {/* タブ。pro は折り返して全部表示する。photo は従来どおり横スクロール(右端のフェードで続きを示す)。

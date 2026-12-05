@@ -117,6 +117,5 @@ export async function canAccessPin(profile: VerifiedProfile, pinId: string): Pro
   const snap = await getAdminDb().collection("pins").doc(pinId).get();
   const pin = snap.data();
   if (!snap.exists || !pin) return false;
-  if (pin.organizationId !== profile.organizationId) return false;
-  return profile.accessLevel === "admin" || pin.category === profile.category;
+  return pin.organizationId === profile.organizationId;
 }

@@ -159,7 +159,7 @@ export default function PinsListPage() {
                           📍 {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
                         </p>
                         <p>記録者: {pin.recordedBy}</p>
-                        <p>分類: {pin.category}</p>
+                        <p>職種: {pin.category}</p>
                       </div>
                     </div>
                   </Link>
