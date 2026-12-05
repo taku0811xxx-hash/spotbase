@@ -1286,7 +1286,7 @@ export default function Home() {
         </main>
 
         <div className="absolute left-3 right-3 top-3 z-[9999]">
-          <div className="sb-panel !rounded-full p-[var(--sb-header-pad)]">
+          <div className="sb-header sb-panel !rounded-full p-[var(--sb-header-pad)]">
             <HeaderNav
               {...headerProps}
               onNewSiteRecord={() => setShowSiteRecordForm(true)}

@@ -136,6 +136,9 @@ body.sb-pro {
   --sb-btn-px: 20px;
   --sb-chip-h: 48px;           /* チップ・タブ */
   --sb-panel-tab-h: 44px;      /* 詳細パネルのタブ */
+  --sb-tab-px: 10px;           /* 詳細パネルのタブの左右 */
+  --sb-close-size: 48px;       /* 詳細パネルの閉じるボタン */
+  --sb-detail-card-title: 18px;
   --sb-icon-size: 48px;        /* アイコンのみのボタン */
   --sb-input-h: 48px;
   --sb-tile-h: 56px;           /* 描き込みの種類ボタン */
@@ -160,48 +163,114 @@ body.sb-pro {
   font-size: var(--sb-text-body);
 }
 
+/* PC(幅1366px以上が基準)。幅 768〜1365px は下でもう一段小さくする */
 @media (pointer: fine) and (min-width: 768px) {
   body.sb-pro {
     --sb-text-body: 14px;
     --sb-text-label: 12px;
     --sb-text-ui: 14px;
-    --sb-text-btn-primary: 15px;
-    --sb-text-heading: 24px;
-    --sb-ctl-h: 36px;
-    --sb-btn-h: 38px;
-    --sb-btn-primary-h: 40px;
+    --sb-text-btn-primary: 14px;
+    --sb-text-heading: 20px;
+    --sb-ctl-h: 34px;
+    --sb-btn-h: 36px;
+    --sb-btn-primary-h: 36px;
     --sb-btn-px: 16px;
     --sb-chip-h: 36px;
-    --sb-panel-tab-h: 36px;
-    --sb-icon-size: 40px;
-    --sb-input-h: 40px;
-    --sb-tile-h: 40px;
-    --sb-map-ctl: 40px;
-    --sb-popup-close: 36px;
+    --sb-panel-tab-h: 32px;
+    --sb-tab-px: 12px;
+    --sb-icon-size: 36px;
+    --sb-close-size: 32px;
+    --sb-input-h: 36px;
+    --sb-tile-h: 36px;
+    --sb-map-ctl: 36px;
+    --sb-popup-close: 32px;
     --sb-pin-size: 32px;
     --sb-cluster-s: 32px;
     --sb-cluster-m: 38px;
     --sb-cluster-l: 44px;
     --sb-header-pad: 6.5px;
-    --sb-float-top: 80px;
-    --sb-panel-w: 390px;
+    --sb-float-top: 72px;
+    --sb-panel-w: 380px;
     --sb-panel-gap: 12px;
-    --sb-card-pad: 12px;
-    --sb-modal-pad: 12px;
+    --sb-card-pad: 14px;
+    --sb-modal-pad: 10px;
     --sb-modal-gap: 8px;
-    --sb-thumb-h: 104px;
+    --sb-thumb-h: 80px;
     /* Tailwind の文字サイズ(text-xs 〜 text-3xl) */
     --text-xs: 12px;
     --text-sm: 13px;
     --text-base: 14px;
-    --text-lg: 16px;
-    --text-xl: 18px;
+    --text-lg: 15px;
+    --text-xl: 16px;
     --text-2xl: 20px;
     --text-3xl: 24px;
   }
   body.sb-pro input,
   body.sb-pro select,
   body.sb-pro textarea { font-size: var(--sb-text-body) !important; }
+}
+
+@media (pointer: fine) and (min-width: 768px) and (max-width: 1365.98px) {
+  body.sb-pro {
+    --sb-text-body: 13px;
+    --sb-text-ui: 13px;
+    --sb-text-btn-primary: 13px;
+    --sb-ctl-h: 32px;
+    --sb-btn-h: 34px;
+    --sb-btn-primary-h: 34px;
+    --sb-btn-px: 14px;
+    --sb-chip-h: 32px;
+    --sb-tab-px: 10px;
+    --sb-tile-h: 32px;
+    --sb-pin-size: 28px;
+    --sb-panel-w: 360px;
+    --sb-panel-gap: 10px;
+    --sb-card-pad: 12px;
+    --text-sm: 12px;
+    --text-base: 13px;
+  }
+}
+
+/* ヘッダー内の操作は幅の段階によらず同じ高さ(PCは36px、全体で52px) */
+@media (pointer: fine) and (min-width: 768px) {
+  .sb-pro .sb-header .sb-btn,
+  .sb-pro .sb-header .sb-btn-primary,
+  .sb-pro .sb-header .sb-icon-btn,
+  .sb-pro .sb-header input.sb-input { min-height: var(--sb-input-h) !important; }
+  .sb-pro [role="dialog"][aria-label="事前確認"] .grid > button { border-width: 2px; line-height: 1.1; flex-direction: row; gap: 6px; }
+  .sb-pro [role="dialog"][aria-label="事前確認"] h2 { font-size: 16px; }
+}
+
+/* ===== 詳細パネル(pro のみ。PinDetail が sb-detail を付ける) ===== */
+.sb-pro .sb-detail { padding: 16px; }
+.sb-pro .sb-detail-name {
+  font-size: var(--sb-text-heading);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.sb-pro .sb-detail-meta { font-size: var(--sb-text-label); line-height: 1.45; }
+.sb-pro .sb-detail .sb-icon-btn { min-width: var(--sb-close-size); min-height: var(--sb-close-size); width: var(--sb-close-size); height: var(--sb-close-size); }
+.sb-pro .sb-detail-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-paper);
+  padding-block: 2px;
+}
+.sb-pro .sb-detail-tabs .sb-tab {
+  min-height: var(--sb-panel-tab-h);
+  padding: 0 var(--sb-tab-px);
+}
+.sb-pro .sb-detail .sb-card-alert h2 { font-size: var(--sb-detail-card-title); }
+@media (pointer: fine) and (min-width: 768px) {
+  body.sb-pro { --sb-detail-card-title: 15px; }
+  .sb-pro .sb-detail-actions > * { font-size: 14px; } /* 幅の段階によらず14px */
+}
+/* ボトムシートは外側にも余白があるので、内側を詰めてタブを2段に収める */
+@media (max-width: 767px) {
+  .sb-pro .sb-detail { padding-inline: 2px; }
 }
 
 @layer components {
