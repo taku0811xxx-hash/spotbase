@@ -948,9 +948,9 @@ export default function Home() {
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-      let images: string[] | undefined;
+      let imagePaths: string[] | undefined;
       if (input.imageFiles.length > 0) {
-        images = await uploadFieldNoteImages(tempId, input.imageFiles);
+        imagePaths = await uploadFieldNoteImages(tempId, input.imageFiles);
       }
       let drawings: FieldNoteDrawing[] | undefined;
       if (input.drawingFiles.length > 0) {
@@ -970,7 +970,7 @@ export default function Home() {
         lng: input.lng,
         tags: input.tags,
         contactInfo: input.contactInfo,
-        images,
+        imagePaths,
         drawings,
         name: input.name,
         referenceId: input.referenceId,

@@ -8,20 +8,20 @@ import { useAuth } from "./AuthProvider";
 import { deleteAnnotationsForPin } from "@/lib/siteAnnotations";
 import { deletePin, type Pin, type PinDrawing, type PinExif } from "@/lib/pins";
 import { APP_MODE } from "@/lib/config";
+import { StorageFileLink, StorageImage } from "./StorageFile";
 import SpotRecordsTab from "./spot/SpotRecordsTab";
 import ConfirmDialog from "./ConfirmDialog";
 const SitePreviewSheet = dynamic(() => import("./SitePreview/SitePreviewSheet"), { ssr: false });
 import Toast, { type ToastState } from "./Toast";
 
-function PhotoGrid({ urls, alt }: { urls: string[]; alt: string }) {
-  if (urls.length === 0) return null;
+function PhotoGrid({ paths, alt }: { paths: string[]; alt: string }) {
+  if (paths.length === 0) return null;
   return (
     <div className="grid grid-cols-2 gap-2 mt-2">
-      {urls.map((url) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={url}
-          src={url}
+      {paths.map((path) => (
+        <StorageImage
+          key={path}
+          path={path}
           alt={alt}
           className="rounded-card border border-rule object-cover w-full h-[var(--sb-thumb-h)]"
         />
@@ -33,20 +33,20 @@ function PhotoGrid({ urls, alt }: { urls: string[]; alt: string }) {
 function Field({
   label,
   value,
-  photoUrls,
+  photoPaths,
   alt,
 }: {
   label: string;
   value?: string;
-  photoUrls?: string[];
+  photoPaths?: string[];
   alt: string;
 }) {
-  if (!value && (!photoUrls || photoUrls.length === 0)) return null;
+  if (!value && (!photoPaths || photoPaths.length === 0)) return null;
   return (
     <div>
       <p className="text-sm font-bold text-ink-sub">{label}</p>
       {value && <p className="whitespace-pre-wrap">{value}</p>}
-      {photoUrls && <PhotoGrid urls={photoUrls} alt={alt} />}
+      {photoPaths && <PhotoGrid paths={photoPaths} alt={alt} />}
     </div>
   );
 }
@@ -122,7 +122,7 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
   if (isPhotoMode) {
     return (
       <div className="space-y-5">
-        {pin.photoUrls.length > 0 ? (
+        {pin.photoUrls && pin.photoUrls.length > 0 ? (
           <div className="space-y-3">
             {pin.photoUrls.map((url) => (
               // eslint-disable-next-line @next/next/no-img-element
@@ -159,33 +159,33 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
 
   return (
     <div className="space-y-5">
-      {(pin.hazards || (pin.hazardPhotoUrls?.length ?? 0) > 0) && (
+      {(pin.hazards || (pin.hazardPhotoPaths?.length ?? 0) > 0) && (
         <div className="sb-card-alert p-[var(--sb-card-pad)]">
           <h2 className="font-display text-lg font-bold">
             <span aria-hidden="true">▲ </span>危険箇所・注意事項
           </h2>
           {pin.hazards && <p className="mt-2 whitespace-pre-wrap break-words">{pin.hazards}</p>}
-          {pin.hazardPhotoUrls && <PhotoGrid urls={pin.hazardPhotoUrls} alt={`${pin.name} 危険箇所`} />}
+          {pin.hazardPhotoPaths && <PhotoGrid paths={pin.hazardPhotoPaths} alt={`${pin.name} 危険箇所`} />}
         </div>
       )}
 
-      {pin.photoUrls.length > 0 && (
+      {(pin.photoPaths?.length ?? 0) > 0 && (
         <div>
           <h2 className="font-display text-lg font-bold">現場全体の写真</h2>
-          <PhotoGrid urls={pin.photoUrls} alt={pin.name} />
+          <PhotoGrid paths={pin.photoPaths ?? []} alt={pin.name} />
         </div>
       )}
 
       <Field
         label="駐車場所"
         value={pin.parkingInfo}
-        photoUrls={pin.parkingPhotoUrls}
+        photoPaths={pin.parkingPhotoPaths}
         alt={`${pin.name} 駐車場所`}
       />
       <Field
         label="撮影ポイント"
         value={pin.shootingSpots}
-        photoUrls={pin.shootingPhotoUrls}
+        photoPaths={pin.shootingPhotoPaths}
         alt={`${pin.name} 撮影ポイント`}
       />
       <Field label="携帯回線(IP伝送)の状況" value={pin.ipTransmissionInfo} alt={pin.name} />
@@ -199,7 +199,7 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
         !pin.ipTransmissionInfo &&
         !pin.fpuInfo &&
         !pin.hazards &&
-        pin.photoUrls.length === 0 && (
+        !pin.photoPaths?.length && (
           <p className="text-[length:var(--sb-text-ui)] text-ink-sub">まだ基本情報が登録されていません</p>
         )}
 
@@ -237,11 +237,13 @@ function AiSummarySection({ pin }: { pin: Pin }) {
 // 「図面管理」タブの中身。「最新図面(最新版)」を大きく表示し、それ以外は
 // 「過去の図面履歴」としてアップロード日時・アップロード者付きで一覧表示する。
 function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
-  if (!drawings || drawings.length === 0) {
+  // パスを持たない旧データは表示しない
+  const stored = (drawings ?? []).filter((d) => d.path);
+  if (stored.length === 0) {
     return <p className="text-sm text-gray-400">図面はまだ登録されていません</p>;
   }
 
-  const sorted = [...drawings].sort(
+  const sorted = [...stored].sort(
     (a, b) => b.uploadedAt.toMillis() - a.uploadedAt.toMillis()
   );
   const latest = sorted.find((d) => d.isLatest) ?? sorted[0];
@@ -253,24 +255,21 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
       <div className="space-y-2">
         <p className="text-xs font-medium text-gray-600">最新図面(最新版)</p>
         {isPdf ? (
-          <a
-            href={latest.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-2 text-sm bg-blue-50 border border-blue-100 rounded-lg px-3 py-3 hover:bg-blue-100 transition-colors"
+          <StorageFileLink
+            path={latest.path}
+            className="w-full flex items-center justify-between gap-2 text-sm bg-blue-50 border border-blue-100 rounded-lg px-3 py-3 hover:bg-blue-100 transition-colors"
           >
             <span className="truncate">📄 {latest.fileName}</span>
             <span className="text-[11px] text-blue-600 flex-shrink-0">開く / ダウンロード</span>
-          </a>
+          </StorageFileLink>
         ) : (
-          <a href={latest.url} target="_blank" rel="noopener noreferrer">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={latest.url}
+          <StorageFileLink path={latest.path} className="block w-full">
+            <StorageImage
+              path={latest.path}
               alt={latest.fileName}
               className="rounded-lg border border-gray-200 w-full max-h-96 object-contain bg-gray-50"
             />
-          </a>
+          </StorageFileLink>
         )}
         <p className="text-[11px] text-gray-400">
           {latest.uploadedAt.toDate().toLocaleString("ja-JP")} / {latest.uploadedBy}
@@ -283,17 +282,15 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
           <ul className="space-y-1.5">
             {history.map((d) => (
               <li key={d.id}>
-                <a
-                  href={d.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-2 text-xs bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-100 transition-colors"
+                <StorageFileLink
+                  path={d.path}
+                  className="w-full flex items-center justify-between gap-2 text-xs bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-100 transition-colors"
                 >
                   <span className="truncate">{d.fileName}</span>
                   <span className="text-gray-400 flex-shrink-0">
                     {d.uploadedAt.toDate().toLocaleDateString("ja-JP")} / {d.uploadedBy}
                   </span>
-                </a>
+                </StorageFileLink>
               </li>
             ))}
           </ul>

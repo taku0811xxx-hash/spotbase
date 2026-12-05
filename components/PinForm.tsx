@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { StorageFileLink, StorageImage } from "./StorageFile";
 import { createPin, updatePin, type Pin, type PinDrawing } from "@/lib/pins";
 import { APP_MODE } from "@/lib/config";
 import { useAuth } from "@/components/AuthProvider";
@@ -89,18 +90,12 @@ const inputClass =
 const fileInputClass =
   "block w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:text-xs file:font-medium hover:file:bg-blue-100";
 
-function ExistingPhotos({ urls }: { urls: string[] }) {
-  if (urls.length === 0) return null;
+function ExistingPhotos({ paths }: { paths: string[] }) {
+  if (paths.length === 0) return null;
   return (
     <div className="grid grid-cols-4 gap-1.5 mt-2">
-      {urls.map((url) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={url}
-          src={url}
-          alt=""
-          className="rounded border border-gray-200 object-cover w-full h-14"
-        />
+      {paths.map((path) => (
+        <StorageImage key={path} path={path} alt="登録済みの写真" className="rounded border border-gray-200 object-cover w-full h-14" />
       ))}
     </div>
   );
@@ -110,20 +105,20 @@ function PhotoPicker({
   label,
   files,
   onChange,
-  existingUrls,
+  existingPaths,
 }: {
   label: string;
   files: File[];
   onChange: (files: File[]) => void;
-  existingUrls?: string[];
+  existingPaths?: string[];
 }) {
   return (
     <div>
       <p className="text-xs text-gray-500 mb-1">{label}</p>
-      {existingUrls && existingUrls.length > 0 && (
+      {existingPaths && existingPaths.length > 0 && (
         <>
           <p className="text-[11px] text-gray-400">登録済みの写真</p>
-          <ExistingPhotos urls={existingUrls} />
+          <ExistingPhotos paths={existingPaths} />
         </>
       )}
       <input
@@ -162,7 +157,8 @@ function DrawingManager({
     onChange(files.filter((_, i) => i !== index));
   }
 
-  const sorted = [...(existingDrawings ?? [])].sort(
+  // パスを持たない旧データは表示しない
+  const sorted = (existingDrawings ?? []).filter((d) => d.path).sort(
     (a, b) => b.uploadedAt.toMillis() - a.uploadedAt.toMillis()
   );
   const latest = sorted.find((d) => d.isLatest) ?? sorted[0];
@@ -227,15 +223,13 @@ function DrawingManager({
       {latest && (
         <div>
           <p className="text-xs text-gray-500 mb-1.5">最新図面(最新版)</p>
-          <a
-            href={latest.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-2 text-sm bg-blue-50 border border-blue-100 rounded-lg px-3 py-2.5 hover:bg-blue-100 transition-colors"
+          <StorageFileLink
+            path={latest.path}
+            className="w-full flex items-center justify-between gap-2 text-sm bg-blue-50 border border-blue-100 rounded-lg px-3 py-2.5 hover:bg-blue-100 transition-colors"
           >
             <span className="truncate">{latest.fileName}</span>
             <span className="text-[11px] text-blue-600 flex-shrink-0">開く / ダウンロード</span>
-          </a>
+          </StorageFileLink>
         </div>
       )}
 
@@ -245,17 +239,15 @@ function DrawingManager({
           <ul className="space-y-1.5">
             {history.map((d) => (
               <li key={d.id}>
-                <a
-                  href={d.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-2 text-xs bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-100 transition-colors"
+                <StorageFileLink
+                  path={d.path}
+                  className="w-full flex items-center justify-between gap-2 text-xs bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-100 transition-colors"
                 >
                   <span className="truncate">{d.fileName}</span>
                   <span className="text-gray-400 flex-shrink-0">
                     {d.uploadedAt.toDate().toLocaleDateString("ja-JP")} / {d.uploadedBy}
                   </span>
-                </a>
+                </StorageFileLink>
               </li>
             ))}
           </ul>
@@ -562,7 +554,7 @@ export default function PinForm({
                   label="写真"
                   files={photos}
                   onChange={setPhotos}
-                  existingUrls={existingPin?.photoUrls}
+                  existingPaths={existingPin?.photoPaths}
                 />
               </Section>
 
@@ -741,7 +733,7 @@ export default function PinForm({
                 label="駐車場所の写真"
                 files={parkingPhotos}
                 onChange={setParkingPhotos}
-                existingUrls={existingPin?.parkingPhotoUrls}
+                existingPaths={existingPin?.parkingPhotoPaths}
               />
             </div>
           </Field>
@@ -758,7 +750,7 @@ export default function PinForm({
                 label="撮影ポイントの写真"
                 files={shootingPhotos}
                 onChange={setShootingPhotos}
-                existingUrls={existingPin?.shootingPhotoUrls}
+                existingPaths={existingPin?.shootingPhotoPaths}
               />
             </div>
           </Field>
@@ -830,7 +822,7 @@ export default function PinForm({
                 label="危険箇所の写真"
                 files={hazardPhotos}
                 onChange={setHazardPhotos}
-                existingUrls={existingPin?.hazardPhotoUrls}
+                existingPaths={existingPin?.hazardPhotoPaths}
               />
             </div>
           </Field>
@@ -841,7 +833,7 @@ export default function PinForm({
             label="現場全体の写真"
             files={photos}
             onChange={setPhotos}
-            existingUrls={existingPin?.photoUrls}
+            existingPaths={existingPin?.photoPaths}
           />
         </Section>
 

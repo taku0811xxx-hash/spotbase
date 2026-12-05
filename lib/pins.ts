@@ -11,11 +11,10 @@ import {
   where,
   Timestamp,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "./firebase";
+import { db } from "./firebase";
 import { prefetchSiteOverview } from "./siteOverview/prefetch";
 import { shouldPrefetch, type PinSaveRoute } from "./siteOverview/prefetchPolicy";
-import { compressImage } from "./imageCompression";
+import { uploadSiteFile } from "./orgStorage";
 import type { LatestInfoSummary } from "./spotRecords";
 
 export type AiProposal = {
@@ -64,7 +63,7 @@ export type AiProposal = {
 // 過去の図面も履歴として残り続ける(削除しない限り消えない)。
 export type PinDrawing = {
   id: string;
-  url: string;
+  path: string; // Storage のパス
   fileName: string;
   uploadedAt: Timestamp;
   uploadedBy: string;
@@ -106,10 +105,12 @@ export type Pin = {
   fpuInfo: string; // FPU伝送の状況
   signalInfo?: string; // 旧項目(電波状況)。古いデータの表示互換用
   hazards: string; // 危険箇所・注意事項
-  photoUrls: string[]; // 現場全体の写真
-  parkingPhotoUrls: string[]; // 駐車場所の写真
-  shootingPhotoUrls: string[]; // 撮影ポイントの写真
-  hazardPhotoUrls: string[]; // 危険箇所・注意事項の写真
+  // 写真は Storage のパスで持つ(lib/storagePath.ts)
+  photoPaths?: string[]; // 現場全体の写真
+  parkingPhotoPaths?: string[]; // 駐車場所の写真
+  shootingPhotoPaths?: string[]; // 撮影ポイントの写真
+  hazardPhotoPaths?: string[]; // 危険箇所・注意事項の写真
+  photoUrls?: string[]; // photoモードの表示分岐だけが参照する旧項目(pro は読み書きしない)
   drawings?: PinDrawing[]; // 図面(配置図等、PDF/画像)のアップロード履歴
   customFields?: PinCustomField[]; // ユーザーが自由なタイトルで追加したカスタム項目
   exif?: PinExif; // 写真のEXIF情報(散歩・フォトスポット系の派生プロダクト向け、SpotBase本体では未使用)
@@ -126,10 +127,11 @@ const PINS_COLLECTION = "pins";
 export type NewPinInput = Omit<
   Pin,
   | "id"
+  | "photoPaths"
+  | "parkingPhotoPaths"
+  | "shootingPhotoPaths"
+  | "hazardPhotoPaths"
   | "photoUrls"
-  | "parkingPhotoUrls"
-  | "shootingPhotoUrls"
-  | "hazardPhotoUrls"
   | "drawings"
   | "recordedAt"
   | "signalInfo"
@@ -147,29 +149,14 @@ async function uploadPhotos(
   folder: string,
   files: File[]
 ): Promise<string[]> {
-  const urls: string[] = [];
+  const paths: string[] = [];
   for (const [i, file] of files.entries()) {
-    // クライアントサイドで画像を圧縮
-    const compressedResult = await compressImage(file, {
-      maxWidth: 1920,
-      maxHeight: 1920,
-      quality: 0.8,
-      format: "webp",
-      maxSizeKB: 500,
-    });
-
-    const storageRef = ref(
-      storage,
-      `pins/${pinId}/${folder}/${Date.now()}-${i}-${compressedResult.file.name}`
-    );
-    await uploadBytes(storageRef, compressedResult.file);
-    urls.push(await getDownloadURL(storageRef));
+    paths.push(await uploadSiteFile(pinId, file, "photo", `${Date.now()}-${i}-${folder}`));
   }
-  return urls;
+  return paths;
 }
 
-// 図面(PDF/画像)をStorageにアップロードする。写真と異なり、PDFは画像圧縮の
-// 対象外(compressImageは画像専用)なので、拡張子で分岐してそのままアップロードする。
+// 図面(PDF/画像)をアップロードする。
 async function uploadDrawings(
   pinId: string,
   files: File[],
@@ -177,28 +164,10 @@ async function uploadDrawings(
 ): Promise<PinDrawing[]> {
   const uploaded: PinDrawing[] = [];
   for (const [i, file] of files.entries()) {
-    const isImage = file.type.startsWith("image/");
-    const uploadFile = isImage
-      ? (
-          await compressImage(file, {
-            maxWidth: 2400,
-            maxHeight: 2400,
-            quality: 0.85,
-            format: "webp",
-            maxSizeKB: 2000,
-          })
-        ).file
-      : file;
-
-    const storageRef = ref(
-      storage,
-      `pins/${pinId}/drawings/${Date.now()}-${i}-${uploadFile.name}`
-    );
-    await uploadBytes(storageRef, uploadFile);
-    const url = await getDownloadURL(storageRef);
+    const path = await uploadSiteFile(pinId, file, "drawing", `${Date.now()}-${i}-drawing`);
     uploaded.push({
-      id: storageRef.name,
-      url,
+      id: path.slice(path.lastIndexOf("/") + 1),
+      path,
       fileName: file.name,
       uploadedAt: Timestamp.now(),
       uploadedBy,
@@ -226,18 +195,18 @@ export async function createPin(input: NewPinInput, route?: PinSaveRoute): Promi
   const pinRef = doc(collection(db, PINS_COLLECTION));
 
   // 先に画像をStorageにアップロードしてURLを集める(セクションごとにフォルダを分ける)
-  const photoUrls = await uploadPhotos(pinRef.id, "general", input.photos);
-  const parkingPhotoUrls = await uploadPhotos(
+  const photoPaths = await uploadPhotos(pinRef.id, "general", input.photos);
+  const parkingPhotoPaths = await uploadPhotos(
     pinRef.id,
     "parking",
     input.parkingPhotos
   );
-  const shootingPhotoUrls = await uploadPhotos(
+  const shootingPhotoPaths = await uploadPhotos(
     pinRef.id,
     "shooting",
     input.shootingPhotos
   );
-  const hazardPhotoUrls = await uploadPhotos(
+  const hazardPhotoPaths = await uploadPhotos(
     pinRef.id,
     "hazard",
     input.hazardPhotos
@@ -258,10 +227,10 @@ export async function createPin(input: NewPinInput, route?: PinSaveRoute): Promi
     ipTransmissionInfo: input.ipTransmissionInfo,
     fpuInfo: input.fpuInfo,
     hazards: input.hazards,
-    photoUrls,
-    parkingPhotoUrls,
-    shootingPhotoUrls,
-    hazardPhotoUrls,
+    photoPaths,
+    parkingPhotoPaths,
+    shootingPhotoPaths,
+    hazardPhotoPaths,
     drawings,
     organizationId: input.organizationId,
     category: input.category,
@@ -299,10 +268,10 @@ export async function createQuickPin(input: QuickPinInput): Promise<string> {
     ipTransmissionInfo: "",
     fpuInfo: "",
     hazards: "",
-    photoUrls: [],
-    parkingPhotoUrls: [],
-    shootingPhotoUrls: [],
-    hazardPhotoUrls: [],
+    photoPaths: [],
+    parkingPhotoPaths: [],
+    shootingPhotoPaths: [],
+    hazardPhotoPaths: [],
     organizationId: input.organizationId,
     category: input.category,
     recordedBy: input.recordedBy,
@@ -333,18 +302,18 @@ export async function updatePin(pinId: string, input: UpdatePinInput, route?: Pi
   const existing = await getPin(pinId);
   if (!existing) throw new Error("現場が見つかりません");
 
-  const addedPhotoUrls = await uploadPhotos(pinId, "general", input.newPhotos);
-  const addedParkingPhotoUrls = await uploadPhotos(
+  const addedPhotoPaths = await uploadPhotos(pinId, "general", input.newPhotos);
+  const addedParkingPhotoPaths = await uploadPhotos(
     pinId,
     "parking",
     input.newParkingPhotos
   );
-  const addedShootingPhotoUrls = await uploadPhotos(
+  const addedShootingPhotoPaths = await uploadPhotos(
     pinId,
     "shooting",
     input.newShootingPhotos
   );
-  const addedHazardPhotoUrls = await uploadPhotos(
+  const addedHazardPhotoPaths = await uploadPhotos(
     pinId,
     "hazard",
     input.newHazardPhotos
@@ -367,16 +336,10 @@ export async function updatePin(pinId: string, input: UpdatePinInput, route?: Pi
     ipTransmissionInfo: input.ipTransmissionInfo,
     fpuInfo: input.fpuInfo,
     hazards: input.hazards,
-    photoUrls: [...existing.photoUrls, ...addedPhotoUrls],
-    parkingPhotoUrls: [
-      ...(existing.parkingPhotoUrls ?? []),
-      ...addedParkingPhotoUrls,
-    ],
-    shootingPhotoUrls: [
-      ...existing.shootingPhotoUrls,
-      ...addedShootingPhotoUrls,
-    ],
-    hazardPhotoUrls: [...existing.hazardPhotoUrls, ...addedHazardPhotoUrls],
+    photoPaths: [...(existing.photoPaths ?? []), ...addedPhotoPaths],
+    parkingPhotoPaths: [...(existing.parkingPhotoPaths ?? []), ...addedParkingPhotoPaths],
+    shootingPhotoPaths: [...(existing.shootingPhotoPaths ?? []), ...addedShootingPhotoPaths],
+    hazardPhotoPaths: [...(existing.hazardPhotoPaths ?? []), ...addedHazardPhotoPaths],
     drawings,
   });
 

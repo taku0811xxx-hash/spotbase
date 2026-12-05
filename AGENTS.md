@@ -98,7 +98,9 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 移動経路の道路補間(OSRM 公開デモ)は pro では停止し、直線の破線で表示する(`lib/osrmRoute.ts`)。
   photo は経路表示を使っていない。再開するには自前の経路サーバーが必要。
 - 道路検索のキャッシュはインスタンスのメモリ上だけ(10分)。
-- Storage の所有者単位の制限は未対応。`pins/` `dispatch_records/` はパスに組織 ID が無く、組織単位でも制限できない。
+- Storage(pro)は `orgs/{orgId}/sites/{siteId}/files/{uid}/…` で組織ごとに分離する。Firestore にはURLではなくパスを保存し、
+  `lib/orgStorage.ts`(アップロードと `getBlob`)と `components/StorageFile.tsx`(表示)を使う。`getDownloadURL` は使わない。
+  バケットの CORS は `cors.json`。出動記録などを削除してもファイルは残る。管理画面のバックアップに実ファイルは含まれない。
 - `pins` / `dispatch_records` / `incidents` / `field_notes` の更新で `organizationId` 等の書き換え禁止が未実装。
 - `site_overview_cache` は、期限切れや削除した現場の分が残る。組織内では分類をまたいで共有される。
 

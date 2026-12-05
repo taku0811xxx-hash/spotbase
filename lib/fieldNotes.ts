@@ -9,9 +9,8 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "./firebase";
-import { compressImage } from "./imageCompression";
+import { db } from "./firebase";
+import { uploadSiteFile } from "./orgStorage";
 
 // 現場クルーが地図上に投稿する一次情報(ロケ地・搬入ロジ・許諾知見・注意情報等)。
 // pinsのような詳細な現場情報とは別に、「今この瞬間」の速報的なメモを
@@ -66,7 +65,7 @@ export type FieldNoteCustomField = {
 // 過去の図面も履歴として残り続ける。
 export type FieldNoteDrawing = {
   id: string;
-  url: string;
+  path: string; // Storage のパス
   fileName: string;
   uploadedAt: Timestamp;
   uploadedBy: string;
@@ -88,7 +87,7 @@ export type FieldNote = {
   resolvedByUid: string | null;
   tags?: string[]; // 例: ['電源あり', 'ロケバス可', '屋根あり', '許可必要']
   contactInfo?: string; // 許諾先・担当者メモ(公開)
-  images?: string[]; // ロケハン写真URL配列
+  imagePaths?: string[]; // ロケハン写真の Storage パス
   drawings?: FieldNoteDrawing[]; // 図面(配置図等、PDF/画像)のアップロード履歴
   name?: string; // 現場名・ロケ地名
   referenceId?: string; // 管理ID・参照番号(現場記録フォーム独自の任意識別子)
@@ -110,7 +109,7 @@ export type NewFieldNoteInput = {
   lng: number;
   tags?: string[];
   contactInfo?: string;
-  images?: string[];
+  imagePaths?: string[];
   drawings?: FieldNoteDrawing[];
   name?: string;
   referenceId?: string;
@@ -184,7 +183,7 @@ export async function createFieldNote(
     resolvedByUid: null,
     ...(input.tags && input.tags.length > 0 ? { tags: input.tags } : {}),
     ...(input.contactInfo ? { contactInfo: input.contactInfo } : {}),
-    ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
+    ...(input.imagePaths && input.imagePaths.length > 0 ? { imagePaths: input.imagePaths } : {}),
     ...(input.drawings && input.drawings.length > 0
       ? { drawings: input.drawings }
       : {}),
@@ -201,40 +200,23 @@ export async function createFieldNote(
 }
 
 /**
- * 現場記録フォームの写真を圧縮してFirebase Storageにアップロードし、
- * ダウンロードURLの配列を返す。
- * Storageルールの都合上、既存のpins/配下のパス(読み書き許可済み)を間借りする形で
- * `pins/site_records/{tempId}/...` に保存する(field_notesドキュメントのIDは
- * addDoc完了後にしか分からないため、アップロード時点ではtempIdを別途採番する)。
+ * 現場記録フォームの写真をアップロードし、Storage のパスの配列を返す。
+ * field_notesドキュメントのIDは作成後にしか分からないため、tempIdを別途採番する。
  */
 export async function uploadFieldNoteImages(
   tempId: string,
   files: File[]
 ): Promise<string[]> {
-  const urls: string[] = [];
+  const paths: string[] = [];
   for (const [i, file] of files.entries()) {
-    const compressed = await compressImage(file, {
-      maxWidth: 1920,
-      maxHeight: 1920,
-      quality: 0.8,
-      format: "webp",
-      maxSizeKB: 500,
-    });
-    const storageRef = ref(
-      storage,
-      `pins/site_records/${tempId}/${Date.now()}-${i}-${compressed.file.name}`
-    );
-    await uploadBytes(storageRef, compressed.file);
-    urls.push(await getDownloadURL(storageRef));
+    paths.push(await uploadSiteFile(`note_${tempId}`, file, "photo", `${Date.now()}-${i}-image`));
   }
-  return urls;
+  return paths;
 }
 
 /**
- * 現場記録フォームの図面(PDF/画像)をFirebase Storageにアップロードし、
- * 図面履歴(アップロード日時・アップロード者付き)の配列を返す。
- * PDFは画像圧縮の対象外(compressImageは画像専用)なので、拡張子で分岐してそのまま
- * アップロードする。新規作成時点では他に図面がないため、最後の1件が常にisLatest: trueになる。
+ * 現場記録フォームの図面(PDF/画像)をアップロードし、図面履歴の配列を返す。
+ * 新規作成時点では他に図面がないため、最後の1件が常にisLatest: trueになる。
  */
 export async function uploadFieldNoteDrawings(
   tempId: string,
@@ -243,28 +225,10 @@ export async function uploadFieldNoteDrawings(
 ): Promise<FieldNoteDrawing[]> {
   const drawings: FieldNoteDrawing[] = [];
   for (const [i, file] of files.entries()) {
-    const isImage = file.type.startsWith("image/");
-    const uploadFile = isImage
-      ? (
-          await compressImage(file, {
-            maxWidth: 2400,
-            maxHeight: 2400,
-            quality: 0.85,
-            format: "webp",
-            maxSizeKB: 2000,
-          })
-        ).file
-      : file;
-
-    const storageRef = ref(
-      storage,
-      `pins/site_records/${tempId}/drawings/${Date.now()}-${i}-${uploadFile.name}`
-    );
-    await uploadBytes(storageRef, uploadFile);
-    const url = await getDownloadURL(storageRef);
+    const path = await uploadSiteFile(`note_${tempId}`, file, "drawing", `${Date.now()}-${i}-drawing`);
     drawings.push({
-      id: storageRef.name,
-      url,
+      id: path.slice(path.lastIndexOf("/") + 1),
+      path,
       fileName: file.name,
       uploadedAt: Timestamp.now(),
       uploadedBy,

@@ -1,5 +1,6 @@
 "use client";
 
+import { StorageImage } from "@/components/StorageFile";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { getDispatchRecord, type DispatchRecord } from "@/lib/dispatchRecords";
@@ -30,7 +31,7 @@ export default function DispatchReportPage() {
     getDispatchRecord(params.id).then((r) => {
       setRecord(r);
       if (r?.photos?.length) {
-        setPhotoPositions(createInitialPositions(r.photos));
+        setPhotoPositions(createInitialPositions(r.photos.filter((p) => p.path)));
       }
     });
   }, [params.id]);
@@ -156,7 +157,7 @@ export default function DispatchReportPage() {
                           content={record[key] as string | undefined}
                           photos={
                             record[`${key.replace("Info", "Photos")}` as keyof DispatchRecord] as
-                              | Array<{ url: string; caption?: string }>
+                              | Array<{ path: string; caption?: string }>
                               | undefined
                           }
                         />
@@ -177,11 +178,10 @@ export default function DispatchReportPage() {
                           </p>
                           {record.hazardPhotos && record.hazardPhotos.length > 0 && (
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
-                              {record.hazardPhotos.map((photo, i) => (
+                              {record.hazardPhotos.filter((p) => p.path).map((photo, i) => (
                                 <div key={i} className="print-card">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={photo.url}
+                                  <StorageImage
+                                    path={photo.path} eager
                                     alt={photo.caption || ""}
                                     className="w-full h-32 object-cover rounded border-2 border-red-200"
                                   />
@@ -332,7 +332,7 @@ function SectionCard({
   label: string;
   icon: string;
   content?: string;
-  photos?: Array<{ url: string; caption?: string }>;
+  photos?: Array<{ path: string; caption?: string }>;
 }) {
   const hasPhotos = Array.isArray(photos) && photos.length > 0;
 
@@ -366,13 +366,12 @@ function SectionCard({
       {hasPhotos &&
         Array.isArray(photos) &&
         photos.length > 0 &&
-        photos.every((p) => p && typeof p.url === "string") && (
+        photos.some((p) => p?.path) && (
           <div className="grid grid-cols-2 gap-2 mt-3">
-            {photos.map((photo, i) => (
+            {photos.filter((p) => p.path).map((photo, i) => (
               <div key={i} className="print-card break-inside-avoid">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photo.url}
+                <StorageImage
+                  path={photo.path} eager
                   alt={photo.caption || ""}
                   className="w-full h-32 object-cover rounded border-2 border-gray-200"
                 />
