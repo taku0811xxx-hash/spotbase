@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getAllPins, searchPins, type Pin } from "@/lib/pins";
 import { useAuth } from "@/components/AuthProvider";
 import PageHeader from "@/components/PageHeader";
+import SiteListStats from "@/components/records/SiteListStats";
 
 export default function PinsListPage() {
   const { profile } = useAuth();
@@ -138,6 +139,7 @@ export default function PinsListPage() {
                         {pin.name}
                       </h3>
                       <p className="text-sm text-gray-600 mb-4">{pin.address}</p>
+                      <div className="mb-3"><SiteListStats siteId={pin.id} /></div>
 
                       {/* 情報プレビュー */}
                       <div className="space-y-2 text-sm text-gray-700 mb-4 flex-1">

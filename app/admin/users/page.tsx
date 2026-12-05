@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { DEFAULT_JOB_TYPES } from "@/lib/jobTypes";
 import JobTypesSection from "@/components/admin/JobTypesSection";
+import ProductionsSection from "@/components/admin/ProductionsSection";
 import { authFetch } from "@/lib/authFetch";
 import { INVITE_EXPIRY_DAYS } from "@/lib/invites";
 import PageHeader from "@/components/PageHeader";
@@ -418,6 +419,8 @@ export default function AdminUsersPage() {
         </section>
 
         <JobTypesSection jobTypes={jobTypes} onSaved={applyJobTypes} onToast={setToast} />
+
+        <ProductionsSection organizationId={profile.organizationId} onToast={setToast} />
 
         <section className="bg-white rounded-xl border border-gray-200 p-6 sm:p-8">
           <h2 className="font-semibold text-gray-900 mb-3">

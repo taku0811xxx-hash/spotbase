@@ -9,6 +9,7 @@ interface Props {
   onOpenDetail?: (pin: Pin) => void; // 「開く」ボタン押下時: 現場詳細パネルを開く
   selectedPinId?: string | null; // 選択中の現場ID（「開く」ボタンの表示制御に使用）
   loading?: boolean;
+  renderMeta?: (pin: Pin) => React.ReactNode; // pro: 記録の有無などの表示
 }
 
 // ピンの parentLocation を取得（フォールバック処理付き）
@@ -46,6 +47,7 @@ const GroupedPinList = memo(function GroupedPinList({
   onOpenDetail,
   selectedPinId = null,
   loading = false,
+  renderMeta,
 }: Props) {
   // parentLocation でグループ化
   const groupedPins = useMemo(() => {
@@ -119,6 +121,7 @@ const GroupedPinList = memo(function GroupedPinList({
                           <div className="flex-1 min-w-0">
                             <p className="font-bold truncate">{getDisplayName(pin)}</p>
                             <p className="text-sm text-ink-sub truncate">{pin.address}</p>
+                            {renderMeta?.(pin)}
                           </div>
                           {pin.dispatchCount && pin.dispatchCount > 0 && (
                             <span className="text-sm px-2 py-0.5 bg-ink text-white rounded-full whitespace-nowrap flex-shrink-0 font-semibold">

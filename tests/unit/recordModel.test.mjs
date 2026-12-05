@@ -1,7 +1,7 @@
 // 現場記録の検証と集計の単体テスト。実行: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canModifyRecord, computeSiteStats, isVisitDate, parseRecordContent } from "../../lib/recordModel.ts";
+import { canModifyRecord, computeSiteStats, groupVisits, isVisitDate, parseRecordContent } from "../../lib/recordModel.ts";
 
 const schema = { kinds: ["news", "other"], commonKeys: ["parking"], typeKeys: (k) => (k === "news" ? ["pressContact"] : []) };
 const prefix = "orgs/o/sites/s/records/u/r/";
@@ -44,4 +44,11 @@ test("権限: 編集は本人と管理者だけ。他組織は不可", () => {
   assert.equal(canModifyRecord(r, { uid: "v", organizationId: "o", isAdmin: false }), false);
   assert.equal(canModifyRecord(r, { uid: "v", organizationId: "o", isAdmin: true }), true);
   assert.equal(canModifyRecord(r, { uid: "u", organizationId: "p", isAdmin: true }), false);
+});
+test("訪問のまとめ: 同じ作品・日はひとつ。作品未選択は日付で、統合作品は統合先で。新しい順", () => {
+  const r = (id, productionId, visitDate) => ({ id, productionId, visitDate });
+  const groups = groupVisits(
+    [r("1", "a", "2026-01-01"), r("2", "old", "2026-01-01"), r("3", null, "2026-01-01"), r("4", null, "2026-01-01"), r("5", "a", "2026-02-01")],
+    (id) => (id === "old" ? "a" : null));
+  assert.deepEqual(groups.map((g) => g.records.map((x) => x.id).join("")), ["5", "34", "12"]);
 });

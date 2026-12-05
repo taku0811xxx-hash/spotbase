@@ -101,3 +101,20 @@ export function canModifyRecord(
   return !!actor.organizationId && record.organizationId === actor.organizationId &&
     (actor.isAdmin || record.authorUid === actor.uid);
 }
+
+// 画面用: 同じ作品・同じ日の記録を1つの訪問にまとめる(作品が未選択なら日付でまとめる)。新しい日付順。
+// 呼び出し側は1つの場所の記録だけを渡す。統合された作品は統合先として扱う。
+export function groupVisits<T extends { productionId: string | null; visitDate: string }>(
+  records: readonly T[],
+  mergedInto: (productionId: string) => string | null = () => null
+): { key: string; visitDate: string; productionId: string | null; records: T[] }[] {
+  const groups = new Map<string, { key: string; visitDate: string; productionId: string | null; records: T[] }>();
+  for (const r of records) {
+    const productionId = r.productionId ? mergedInto(r.productionId) ?? r.productionId : null;
+    const key = `${r.visitDate}|${productionId ?? ""}`;
+    const group = groups.get(key) ?? { key, visitDate: r.visitDate, productionId, records: [] };
+    group.records.push(r);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.visitDate.localeCompare(a.visitDate) || a.key.localeCompare(b.key));
+}
