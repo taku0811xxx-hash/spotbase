@@ -59,6 +59,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   npm run test:unit
   npm run test:rules   # Firebase エミュレータ(Java が必要)
   ```
+- 同じフォルダで、複数のビルド(`build` / `build:photo`)を同時に動かさない。並行作業は `git worktree` を使う。
+  `.build-photo-tmp` が残っていたら削除せず、`build:photo` が表示する手順で戻す。
 - 開発サーバー: `npm run dev:pro` / `dev:photo` / `dev:walk`
 - ビルドは webpack を使う(Turbopack では firebase-admin が正常に動かないことがある)。
 - `overrides` の `jose@4.15.9` は firebase-admin の依存(jwks-rsa)対策。不用意に上げない。
