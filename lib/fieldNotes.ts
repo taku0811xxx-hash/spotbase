@@ -94,7 +94,7 @@ export type FieldNote = {
   referenceId?: string; // 管理ID・参照番号(現場記録フォーム独自の任意識別子)
   address?: string; // 住所(ジオコーディング結果、または手入力)
   addressNote?: string; // 補足住所・アクセス方法
-  privateNote?: string; // 非公開メモ(社内共有のみ想定。将来的なアクセス制御は別途検討)
+  privateNote?: string; // 組織内で共有するメモ。非公開ではない(組織の全員が読める)
   customFields?: FieldNoteCustomField[]; // ユーザーが自由に追加した項目(電波情報・駐車場情報等)
 };
 
