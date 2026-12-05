@@ -4,6 +4,7 @@
 // ラベル・メモは React のテキストとしてのみ描画する(HTML 文字列を Leaflet に渡さない)。
 // divIcon の html に入れるのはコード内の定数(KIND_META のアイコン文字)だけ。
 import L from "leaflet";
+import { pinScale } from "@/lib/uiSize";
 import { Marker, Polygon, Polyline, Tooltip, useMapEvents } from "react-leaflet";
 import { KIND_META, isStale, type AnnotationDraft, type LatLng, type SiteAnnotation } from "@/lib/siteAnnotations";
 
@@ -11,10 +12,11 @@ export type DraftState = AnnotationDraft & { id?: string };
 
 function pinIcon(kind: keyof typeof KIND_META, opts: { stale?: boolean; selected?: boolean; text?: string }) {
   const m = KIND_META[kind];
-  const size = opts.selected ? 52 : 44;
+  const scale = pinScale();
+  const size = Math.round((opts.selected ? 52 : 44) * scale);
   const border = "#1c1b19";
   const html = `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${m.color};color:#fff;` +
-    `display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;` +
+    `display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.round(18 * scale)}px;` +
     `border:3px solid ${border};box-shadow:${opts.selected ? "0 0 0 4px #fff,0 0 0 7px #c2410c" : "0 1px 4px rgba(0,0,0,.5)"};opacity:${opts.stale ? 0.45 : 1};` +
     `${opts.stale ? "filter:grayscale(.6);" : ""}">${opts.text ?? m.icon}</div>`;
   return L.divIcon({ html, className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2] });

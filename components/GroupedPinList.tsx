@@ -73,11 +73,11 @@ const GroupedPinList = memo(function GroupedPinList({
   }, [pins]);
 
   if (loading) {
-    return <p className="text-[15px] text-ink-sub px-3 py-2">読み込み中...</p>;
+    return <p className="text-[length:var(--sb-text-ui)] text-ink-sub px-3 py-2">読み込み中...</p>;
   }
 
   if (pins.length === 0) {
-    return <p className="text-[15px] text-ink-sub px-3 py-2">該当する現場がありません</p>;
+    return <p className="text-[length:var(--sb-text-ui)] text-ink-sub px-3 py-2">該当する現場がありません</p>;
   }
 
   return (
@@ -113,7 +113,7 @@ const GroupedPinList = memo(function GroupedPinList({
                         type="button"
                         onClick={() => onSelectPin(pin)}
                         aria-pressed={isSelected}
-                        className="flex-1 min-w-0 min-h-12 text-left px-3 py-2 rounded-card text-[15px]"
+                        className="flex-1 min-w-0 min-h-[var(--sb-ctl-h)] text-left px-3 py-2 rounded-card text-[length:var(--sb-text-ui)]"
                       >
                         <div className="flex items-start justify-between gap-1">
                           <div className="flex-1 min-w-0">
@@ -137,7 +137,7 @@ const GroupedPinList = memo(function GroupedPinList({
                             e.stopPropagation();
                             onOpenDetail(pin);
                           }}
-                          className="sb-btn-primary !min-h-12 !px-4 !text-[15px] flex-shrink-0 mr-2"
+                          className="sb-btn-primary !min-h-[var(--sb-ctl-h)] !px-4 !text-[length:var(--sb-text-ui)] flex-shrink-0 mr-2"
                           aria-label={`${getDisplayName(pin)}の詳細を開く`}
                         >
                           開く

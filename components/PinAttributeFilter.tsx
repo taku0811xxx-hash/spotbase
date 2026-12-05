@@ -110,7 +110,7 @@ export default function PinAttributeFilter({ filters, onChange, matchCount, comp
           </div>
 
           {/* 図面有無 */}
-          <label className="flex items-center gap-3 min-h-12 text-[15px] cursor-pointer">
+          <label className="flex items-center gap-3 min-h-[var(--sb-ctl-h)] text-[length:var(--sb-text-ui)] cursor-pointer">
             <input
               type="checkbox"
               checked={filters.hasDrawings}

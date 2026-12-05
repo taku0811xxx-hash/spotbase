@@ -23,7 +23,7 @@ function PhotoGrid({ urls, alt }: { urls: string[]; alt: string }) {
           key={url}
           src={url}
           alt={alt}
-          className="rounded-card border border-rule object-cover w-full h-32"
+          className="rounded-card border border-rule object-cover w-full h-[var(--sb-thumb-h)]"
         />
       ))}
     </div>
@@ -160,7 +160,7 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
   return (
     <div className="space-y-5">
       {(pin.hazards || (pin.hazardPhotoUrls?.length ?? 0) > 0) && (
-        <div className="sb-card-alert p-4">
+        <div className="sb-card-alert p-[var(--sb-card-pad)]">
           <h2 className="font-display text-lg font-bold">
             <span aria-hidden="true">▲ </span>危険箇所・注意事項
           </h2>
@@ -200,7 +200,7 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
         !pin.fpuInfo &&
         !pin.hazards &&
         pin.photoUrls.length === 0 && (
-          <p className="text-[15px] text-ink-sub">まだ基本情報が登録されていません</p>
+          <p className="text-[length:var(--sb-text-ui)] text-ink-sub">まだ基本情報が登録されていません</p>
         )}
     </div>
   );
@@ -335,7 +335,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto p-4 sm:p-5 space-y-4 text-ink">
+    <div className="max-w-4xl mx-auto p-4 sm:p-5 space-y-[var(--sb-panel-gap)] text-ink">
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       <ConfirmDialog
         open={deleteConfirmOpen}
@@ -358,7 +358,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
           {!isPhotoMode && pin.referenceId && (
             <p className="text-sm font-bold text-ink-sub break-all">ID: {pin.referenceId}</p>
           )}
-          <h1 className="font-display text-[30px] font-extrabold leading-tight break-words">{pin.name}</h1>
+          <h1 className="font-display text-[length:var(--sb-text-heading)] font-extrabold leading-tight break-words">{pin.name}</h1>
           <p className="mt-1 text-base break-words">{pin.address}</p>
           {recordedAt && (
             <p className="mt-1 text-sm text-ink-sub">最終更新: {recordedAt.toLocaleDateString("ja-JP")}</p>
@@ -401,7 +401,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
                 onClick={() => setTab(t.id)}
                 title={t.label}
                 // 長い独自項目名でもはみ出さないよう、pro は幅の上限と文字の折り返しを許す
-                className={isPhotoMode ? "sb-tab" : "sb-tab !min-h-11 !px-3.5 max-w-full !whitespace-normal break-all"}
+                className={isPhotoMode ? "sb-tab" : "sb-tab !min-h-[var(--sb-panel-tab-h)] !px-3.5 max-w-full !whitespace-normal break-all"}
               >
                 {t.label}
               </button>

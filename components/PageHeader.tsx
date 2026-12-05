@@ -24,7 +24,7 @@ export default function PageHeader({
           <span className="w-px h-5 bg-rule flex-shrink-0" />
           <Link
             href={backHref}
-            className="sb-icon-btn sm:px-4 !text-[15px]"
+            className="sb-icon-btn sm:px-4 !text-[length:var(--sb-text-ui)]"
             aria-label={backLabel}
           >
             <svg

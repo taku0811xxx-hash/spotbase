@@ -45,7 +45,7 @@ const HeaderNav = memo(function HeaderNav({
       </button>
       <Link
         href="/"
-        className={`font-display text-2xl font-extrabold leading-[48px] ${search ? "hidden lg:block px-1" : "mr-auto"}`}
+        className={`font-display text-2xl font-extrabold leading-[var(--sb-icon-size)] ${search ? "hidden lg:block px-1" : "mr-auto"}`}
       >
         SpotBase
       </Link>

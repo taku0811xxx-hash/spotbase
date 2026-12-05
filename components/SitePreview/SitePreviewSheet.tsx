@@ -154,7 +154,7 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
       <div
         role="dialog"
         aria-label="事前確認"
-        className="sb-panel text-ink w-full md:max-w-3xl max-h-[92dvh] overflow-y-auto !rounded-t-panel max-md:!rounded-b-none p-4 space-y-3"
+        className="sb-panel text-ink w-full md:max-w-3xl max-h-[92dvh] overflow-y-auto !rounded-t-panel max-md:!rounded-b-none p-[var(--sb-modal-pad)] space-y-[var(--sb-modal-gap)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
@@ -272,7 +272,7 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
         )}
 
         {annReady && (selected || draft || editMode || message) && (
-          <div className="sticky bottom-0 -mx-4 -mb-4 px-4 py-3 bg-paper border-t border-ink shadow-float">
+          <div className="sticky bottom-0 z-[1001] -mx-[var(--sb-modal-pad)] -mb-[var(--sb-modal-pad)] px-[var(--sb-modal-pad)] py-[var(--sb-modal-pad)] bg-paper border-t border-ink shadow-float">
             <AnnotationPanel
               editMode={editMode}
               draft={draft}
