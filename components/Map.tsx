@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import MapWheelGuard, { blockWheelZoom } from "./MapWheelGuard";
 import { pinScale } from "@/lib/uiSize";
+import SitePinLayer from "./SitePinLayer";
 import type { Pin } from "@/lib/pins";
 import type { RoadSuggestion } from "@/lib/roads";
 import type { Incident } from "@/lib/incidents";
@@ -1763,26 +1764,16 @@ export default function Map({
       </Pane>
 
 
-      {showPins && pins
-        .filter((pin) => isValidCoordinate(pin.lat, pin.lng))
-        .map((pin) => (
-          <Marker
-            key={pin.id}
-            position={[pin.lat, pin.lng]}
-            icon={selectedPin?.id === pin.id ? selectedSitePinIcon : sitePinIcon}
-            zIndexOffset={selectedPin?.id === pin.id ? 1000 : 0}
-            eventHandlers={{
-              click: () => onSelectPin?.(pin),
-            }}
-          >
-            <Popup>
-              <div className="space-y-1">
-                <p className="font-bold">{pin.name}</p>
-                <p className="text-sm text-ink-sub">{pin.address}</p>
-              </div>
-            </Popup>
-          </Marker>
-        ))}
+      {/* 現場ピン。広域では統合し、選択中のピンは常に個別に表示する */}
+      {showPins && (
+        <SitePinLayer
+          pins={pins.filter((pin) => isValidCoordinate(pin.lat, pin.lng))}
+          selectedId={selectedPin?.id ?? null}
+          icon={sitePinIcon}
+          selectedIcon={selectedSitePinIcon}
+          onSelect={onSelectPin}
+        />
+      )}
 
       {/* 自分自身の現在地ピン:
           - このタブでGPS追跡ON(またはtempLocationVisible)中は、ローカルのuserLocation
