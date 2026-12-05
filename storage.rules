@@ -38,25 +38,26 @@ service firebase.storage {
       allow delete: if request.auth != null && ownerOrAdmin(profile(), orgId, uid);
     }
     // 記録の写真・図面。秘匿・削除済みの記録の分は、記録した本人と管理者だけが読める。
-    // 本人・管理者以外は記録(visit_records)を参照し、組織・場所・作成者がパスと一致して
+    // 本人・管理者以外は記録(visit_records)を参照し、組織・作成者がパスと一致して
     // 公開のときだけ読める(記録がまだ無い・参照できない場合は拒否)。
+    // 場所は照合しない(場所の統合で記録の siteId が変わっても、ファイルは移動しないため)。
     // 秘匿にする前に取得されたファイルや、発行済みのトークン付きURLは回収できない。
-    function openRecord(orgId, siteId, authorUid, recordId) {
+    function openRecord(orgId, authorUid, recordId) {
       return isOpenRecord(
         firestore.get(/databases/(default)/documents/visit_records/$(recordId)).data,
-        orgId, siteId, authorUid);
+        orgId, authorUid);
     }
-    function isOpenRecord(r, orgId, siteId, authorUid) {
-      return r.organizationId == orgId && r.siteId == siteId && r.authorUid == authorUid &&
+    function isOpenRecord(r, orgId, authorUid) {
+      return r.organizationId == orgId && r.authorUid == authorUid &&
         r.visibility == 'org' && r.deletedAt == null;
     }
-    function canReadRecordFile(p, orgId, siteId, authorUid, recordId) {
+    function canReadRecordFile(p, orgId, authorUid, recordId) {
       return memberOf(p, orgId) &&
         (request.auth.uid == authorUid || p.get('accessLevel', '') == 'admin' ||
-         openRecord(orgId, siteId, authorUid, recordId));
+         openRecord(orgId, authorUid, recordId));
     }
     match /orgs/{orgId}/sites/{siteId}/records/{authorUid}/{recordId}/{fileName} {
-      allow get: if request.auth != null && canReadRecordFile(profile(), orgId, siteId, authorUid, recordId);
+      allow get: if request.auth != null && canReadRecordFile(profile(), orgId, authorUid, recordId);
       allow create, update: if request.auth != null && request.auth.uid == authorUid &&
         isAllowedFile() && inOrg(orgId);
       allow delete: if request.auth != null && ownerOrAdmin(profile(), orgId, authorUid);

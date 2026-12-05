@@ -399,6 +399,12 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         )}
       </div>
 
+      {APP_MODE === "pro" && pin.mergedInto && (
+        <p role="alert" className="sb-card-alert p-3">
+          この場所は統合されました。<Link href={`/pin/${pin.mergedInto}`} className="underline">統合先を開く</Link>
+        </p>
+      )}
+
       {SiteStatsBadges && !isPhotoMode && <SiteStatsBadges siteId={pin.id} />}
 
       <div className="sb-detail-actions flex flex-wrap items-center gap-2">

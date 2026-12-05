@@ -64,3 +64,8 @@ test("作品の秘匿: 閲覧と、名前が漏れない統合だけを許す", 
   assert.equal(canMergeProductions(s, s), true);
   assert.equal(canMergeProductions(s, { secret: true, createdBy: "v" }), false);
 });
+test("入力: すでに付いている写真は、場所の統合で前のパスでも残せる", () => {
+  const old = "orgs/o/sites/old/records/u/r/a.webp";
+  assert.equal(parseRecordContent({ ...base, photos: [{ path: old }] }, schema, prefix), null);
+  assert.equal(parseRecordContent({ ...base, photos: [{ path: old }] }, schema, prefix, new Set([old])).photos.length, 1);
+});

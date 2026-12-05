@@ -15,6 +15,8 @@ import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, t
 import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
 
+import SimilarPlaces from "@/components/places/SimilarPlaces";
+
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false });
 
 type Pos = { lat: number; lng: number };
@@ -234,6 +236,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
                     <p className="text-ink-sub">{position ? "位置を指定しました(地図を押すと変えられます)" : "地図を押して位置を指定してください"}</p>
                   </div>
                 )}
+                {newPlace && <SimilarPlaces pins={pins} name={placeName} position={position} onUse={pickPin} />}
                 <PlaceMap pins={pins} selectedId={null} position={newPlace ? position : null} focus={focus}
                   onPick={pickPin} onPosition={pickPosition} />
               </>

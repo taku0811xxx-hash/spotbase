@@ -59,12 +59,14 @@ service cloud.firestore {
     // 一覧は lib/pinFields.ts と合わせる)。AI提案のキャッシュ等はクライアントから更新できる。
     match /pins/{pinId} {
       allow read: if sameOrg(resource.data);
-      allow create: if isSignedIn() && sameOrg(request.resource.data);
+      allow create: if isSignedIn() && sameOrg(request.resource.data) &&
+        !request.resource.data.keys().hasAny(['aliases', 'mergedInto']);
       allow update: if sameOrg(resource.data) && keepsOrg() &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'parentLocation', 'name', 'address', 'lat', 'lng', 'parkingInfo', 'shootingSpots',
           'ipTransmissionInfo', 'fpuInfo', 'hazards', 'photoPaths', 'parkingPhotoPaths',
-          'shootingPhotoPaths', 'hazardPhotoPaths', 'drawings', 'category', 'recordedBy', 'recordedAt']);
+          'shootingPhotoPaths', 'hazardPhotoPaths', 'drawings', 'category', 'recordedBy', 'recordedAt',
+          'aliases', 'mergedInto', 'mergedAt', 'mergedBy']);
       allow delete: if sameOrg(resource.data) && isAdmin();
     }
 

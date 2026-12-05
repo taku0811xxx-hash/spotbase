@@ -615,7 +615,6 @@ for (const [label, patch] of [["秘匿に変更", { visibility: "secret" }], ["�
 test("storage 記録の写真: 記録が無い・パスと一致しない写真は、他のメンバーは読めない", async () => {
   for (const path of [
     "orgs/orgA/sites/s1/records/alice/none/a.webp", // 記録が無い
-    "orgs/orgA/sites/other/records/alice/r1/a.webp", // 場所が違う
     "orgs/orgA/sites/s1/records/admin/r1/a.webp", // 作成者が違う
   ]) {
     await putAsAdmin(path);
@@ -665,4 +664,18 @@ test("site_info など: 同じ組織は読める・他組織は読めない・�
     await assertFails(dbAs(uid).doc("ai_usage_logs/l1").get());
     await assertFails(dbAs(uid).doc("ai_usage_logs/l2").set({ organizationId: "orgA" }));
   }
+});
+
+test("pins: 統合の情報(別名・統合先)はクライアントから書けない", async () => {
+  await seedPin();
+  for (const uid of ["alice", "admin"]) {
+    await assertFails(dbAs(uid).doc("pins/p1").update({ mergedInto: "x" }));
+    await assertFails(dbAs(uid).doc("pins/p1").update({ aliases: ["x"] }));
+  }
+  await assertFails(dbAs("alice").doc("pins/n").set({ organizationId: "orgA", mergedInto: "p1" }));
+});
+test("storage 記録の写真: 場所の統合で記録の場所が変わっても、元のパスのまま読める", async () => {
+  await putAsAdmin(REC_PHOTO);
+  await setRecord({ siteId: "merged" });
+  await assertSucceeds(as("carol").ref(REC_PHOTO).getDownloadURL());
 });

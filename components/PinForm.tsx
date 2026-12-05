@@ -10,6 +10,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { geocodeQuery, reverseGeocode } from "@/lib/geocode";
 import Toast, { type ToastState } from "./Toast";
 import ConfirmDialog from "./ConfirmDialog";
+import SimilarPlaces from "./places/SimilarPlaces";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const LocationPicker = dynamic(() => import("./LocationPicker"), {
@@ -631,6 +632,9 @@ export default function PinForm({
           )}
 
           <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 sm:static sm:border-0 sm:p-0 sm:bg-transparent">
+            {!isEdit && APP_MODE === "pro" && (
+              <SimilarPlaces name={name} position={position} onUse={(p) => router.push(`/pin/${p.id}`)} />
+            )}
             <button
               type="submit"
               className="w-full max-w-2xl mx-auto flex items-center justify-center gap-2 bg-blue-600 text-white rounded-lg py-3 font-medium shadow-sm hover:bg-blue-700 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150"
@@ -849,6 +853,9 @@ export default function PinForm({
         </Section>
 
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 sm:static sm:border-0 sm:p-0 sm:bg-transparent">
+          {!isEdit && APP_MODE === "pro" && (
+            <SimilarPlaces name={name} position={position} onUse={(p) => router.push(`/pin/${p.id}`)} />
+          )}
           <button
             type="submit"
             className="w-full max-w-2xl mx-auto flex items-center justify-center gap-2 bg-blue-600 text-white rounded-lg py-3 font-medium shadow-sm hover:bg-blue-700 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150"
