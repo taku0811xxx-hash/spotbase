@@ -4,6 +4,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import type { VerifiedProfile } from "@/lib/auth/verifyRequest";
 import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, TYPE_FIELDS_VERSION, type RecordKind } from "@/lib/recordKinds";
+import { canSeeProduction } from "@/lib/productionModel";
 import { canModifyRecord, computeSiteStats, type RecordContent, type RecordSchema } from "@/lib/recordModel";
 
 export const RECORD_SCHEMA: RecordSchema = {
@@ -53,7 +54,9 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
         id = data.mergedInto;
         data = (await tx.get(db.collection("productions").doc(id))).data();
       }
-      if (!data || data.organizationId !== organizationId) return "badproduction";
+      // 他人の秘匿作品は選べない(すでに付いている作品はそのまま保存できる)。存在も知らせない。
+      if (!data || data.organizationId !== organizationId ||
+          (id !== current?.productionId && !canSeeProduction(data, who))) return "badproduction";
       production = { id, name: data.name };
     }
 

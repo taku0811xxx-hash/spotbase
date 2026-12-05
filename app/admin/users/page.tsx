@@ -420,7 +420,7 @@ export default function AdminUsersPage() {
 
         <JobTypesSection jobTypes={jobTypes} onSaved={applyJobTypes} onToast={setToast} />
 
-        <ProductionsSection organizationId={profile.organizationId} onToast={setToast} />
+        <ProductionsSection onToast={setToast} />
 
         <section className="bg-white rounded-xl border border-gray-200 p-6 sm:p-8">
           <h2 className="font-semibold text-gray-900 mb-3">

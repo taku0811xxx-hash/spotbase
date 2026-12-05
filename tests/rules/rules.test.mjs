@@ -537,7 +537,7 @@ const seedRecords = () => env.withSecurityRulesDisabled(async (ctx) => {
   await db.doc("visit_records/gone").set(rec({ deletedAt: new Date() }));
   await db.doc("record_revisions/v1").set({ organizationId: "orgA", recordId: "secret", authorUid: "alice" });
   await db.doc("site_stats/p1").set({ organizationId: "orgA", publicRecordCount: 1, hasSecretRecords: true });
-  await db.doc("productions/w1").set({ organizationId: "orgA", name: "w" });
+  await db.doc("productions/w1").set({ organizationId: "orgA", name: "w", secret: false });
 });
 const dbAs = (uid) => env.authenticatedContext(uid).firestore();
 const siteQuery = (uid) => dbAs(uid).collection("visit_records")
@@ -620,4 +620,23 @@ test("storage 記録の写真: 記録が無い・パスと一致しない写真�
     await putAsAdmin(path);
     await assertFails(as("carol").ref(path).getDownloadURL());
   }
+});
+
+// ================= 作品マスタ: 秘匿作品 =================
+test("productions: 秘匿作品は作成者と管理者だけが読める。他のメンバーは名前を知れない", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc("productions/s").set({ organizationId: "orgA", name: "secret", secret: true, createdBy: "alice" });
+    await db.doc("productions/o").set({ organizationId: "orgA", name: "open", secret: false, createdBy: "alice" });
+  });
+  const col = (uid) => dbAs(uid).collection("productions").where("organizationId", "==", "orgA");
+  await assertSucceeds(dbAs("alice").doc("productions/s").get());
+  await assertSucceeds(dbAs("admin").doc("productions/s").get());
+  await assertFails(dbAs("carol").doc("productions/s").get());
+  await assertFails(dbAs("bob").doc("productions/s").get());
+  await assertFails(col("carol").get());
+  await assertFails(col("carol").where("name", "==", "secret").get());
+  await assertFails(col("carol").where("secret", "==", true).get());
+  await assertSucceeds(col("carol").where("secret", "==", false).get());
+  await assertSucceeds(col("admin").get());
 });

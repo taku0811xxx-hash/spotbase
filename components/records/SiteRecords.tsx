@@ -89,7 +89,7 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
     if (!user || !profile) return;
     try {
       const scope = { organizationId: profile.organizationId, uid: user.uid, isAdmin: profile.accessLevel === "admin" };
-      const [r, p] = await Promise.all([listSiteRecords(scope, pin.id), listProductions(profile.organizationId)]);
+      const [r, p] = await Promise.all([listSiteRecords(scope, pin.id), listProductions()]);
       setRecords(r);
       setProductions(p);
       setError("");

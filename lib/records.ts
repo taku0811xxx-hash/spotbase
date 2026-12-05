@@ -17,7 +17,7 @@ export type VisitRecord = Omit<RecordContent, "kind"> & {
   createdAt: Timestamp;
 };
 export type Production = {
-  id: string; name: string; kind: string; defaultSecret: boolean; disabled: boolean; mergedInto: string | null;
+  id: string; name: string; kind: string; secret: boolean; defaultSecret: boolean; disabled: boolean; mergedInto: string | null;
 };
 export type SiteStats = { publicRecordCount: number; lastPublicVisitAt: string | null; hasSecretRecords: boolean };
 export type RecordScope = { organizationId: string; uid: string; isAdmin: boolean };
@@ -44,11 +44,9 @@ export async function listSiteRecords(scope: RecordScope, siteId: string): Promi
     .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
 }
 
-export async function listProductions(organizationId: string): Promise<Production[]> {
-  const snap = await getDocs(query(collection(db, "productions"), where("organizationId", "==", organizationId)));
-  return snap.docs
-    .map((d) => ({ ...(d.data() as Omit<Production, "id">), id: d.id }))
-    .sort((a, b) => a.name.localeCompare(b.name, "ja"));
+// 秘匿作品の絞り込みはサーバーで行う
+export async function listProductions(): Promise<Production[]> {
+  return (await send<{ productions: Production[] }>("/api/productions", "GET")).productions;
 }
 
 export async function listSiteStats(organizationId: string): Promise<Record<string, SiteStats>> {
@@ -89,9 +87,9 @@ export async function deleteRecord(id: string) {
   await send(`/api/records/${encodeURIComponent(id)}`, "DELETE");
   notify();
 }
-export const createProduction = (name: string, kind: string, defaultSecret: boolean) =>
-  send<{ id: string; name: string }>("/api/productions", "POST", { name, kind, defaultSecret });
+export const createProduction = (name: string, kind: string, secret: boolean) =>
+  send<{ id: string; name: string }>("/api/productions", "POST", { name, kind, secret });
 export const updateProduction = (
   id: string,
-  patch: { name?: string; disabled?: boolean; defaultSecret?: boolean; mergeIntoId?: string }
+  patch: { name?: string; disabled?: boolean; secret?: boolean; defaultSecret?: boolean; mergeIntoId?: string }
 ) => send(`/api/productions/${encodeURIComponent(id)}`, "PATCH", patch);

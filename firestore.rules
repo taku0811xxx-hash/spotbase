@@ -74,9 +74,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // 作品マスタ。閲覧は同じ組織の全員。登録・整理は API(Admin SDK)だけ。
+    // 作品マスタ。閲覧は同じ組織の全員。秘匿作品(secret)は作成者と管理者だけ(lib/productionModel.ts と同じ条件)。
+    // secret が無い旧ドキュメントは、SDK からは作成者と管理者だけ(画面は API 経由で一覧する)。
+    // 登録・整理は API(Admin SDK)だけ。
     match /productions/{productionId} {
-      allow read: if sameOrg(resource.data);
+      allow read: if sameOrg(resource.data) &&
+        (resource.data.secret == false || resource.data.createdBy == request.auth.uid || isAdmin());
       allow write: if false;
     }
 
