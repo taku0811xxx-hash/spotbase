@@ -25,6 +25,8 @@ const ORG_SCOPED_COLLECTIONS = [
   "site_proposals",
   "ai_usage_logs",
 ];
+// contact_inquiries / contact_rate_limits は含めない: 組織のデータではなく運営者あての問い合わせで、
+// 各社の管理者がダウンロードするバックアップに入れてはいけないため。
 // 廃止した field_notes / field_records / activity_logs / spot_reports は含めない(削除予定のダミーデータ)。
 // site_overview_cache は含めない: OpenStreetMap から取り直せる派生データ(期限付きキャッシュ)で、
 // 復元する価値がなく、バックアップを大きくするだけのため。

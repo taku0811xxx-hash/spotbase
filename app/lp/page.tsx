@@ -8,6 +8,7 @@ import {
   isLpVisible, LP_DESCRIPTION, LP_SIGNUP_PATH, LP_SITE_URL, LP_TERMS_URL, LP_TITLE, missingLpFields,
 } from "@/lib/lpContent";
 import Blank from "./Blank";
+import ContactForm from "./ContactForm";
 import RedirectIfSignedIn from "./RedirectIfSignedIn";
 
 export const metadata: Metadata = {
@@ -208,6 +209,7 @@ export default function LandingPage() {
               <p className="mb-6 text-ink-sub">会社での使い方や、データの扱いについてのご質問も、お気軽にどうぞ。<Blank k="replyEstimate" /></p>
               <Link href={LP_SIGNUP_PATH} prefetch={false} className={`${btn} bg-accent text-paper`}>まず無料で試す</Link>
             </div>
+            <ContactForm />
           </div>
         </section>
       </main>

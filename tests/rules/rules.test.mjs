@@ -735,3 +735,22 @@ test("storage 記録の写真: 場所の統合で記録の場所が変わって�
   await setRecord({ siteId: "merged" });
   await assertSucceeds(as("carol").ref(REC_PHOTO).getDownloadURL());
 });
+
+// ---- Firestore: お問い合わせ(サーバー専用) ----
+for (const uid of [null, "alice", "admin", "bob"]) {
+  test(`contact: ${uid ?? "未ログイン"}は読み取り・一覧・作成・更新・削除すべて不可`, async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("contact_inquiries/q1").set({ name: "x", status: "open" });
+      await ctx.firestore().doc("contact_rate_limits/l1").set({ count: 1 });
+    });
+    const db = (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+    for (const col of ["contact_inquiries", "contact_rate_limits"]) {
+      const id = col === "contact_inquiries" ? "q1" : "l1";
+      await assertFails(db.doc(`${col}/${id}`).get());
+      await assertFails(db.collection(col).get());
+      await assertFails(db.doc(`${col}/new`).set({ a: 1 }));
+      await assertFails(db.doc(`${col}/${id}`).update({ a: 2 }));
+      await assertFails(db.doc(`${col}/${id}`).delete());
+    }
+  });
+}
