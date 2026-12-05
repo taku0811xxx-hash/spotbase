@@ -6,7 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { APP_MODE } from "@/lib/config";
 import {
-  isLpVisible, LP_DESCRIPTION, LP_SIGNUP_PATH, LP_SITE_URL, LP_TERMS_URL, LP_TITLE, missingLpFields,
+  isLpVisible, LP_DESCRIPTION, LP_SITE_URL, LP_TERMS_URL, LP_TITLE, missingLpFields,
 } from "@/lib/lpContent";
 import Blank from "./Blank";
 import ContactForm from "./ContactForm";
@@ -49,7 +49,7 @@ const STEPS = [
 ];
 
 const FEATURES = [
-  { title: "地図で探して、記録の有無がすぐ分かる", body: "場所を検索すると、記録のある現場が地図に出ます。縮尺に合わせてピンがまとまり、拡大すると増えていきます。",
+  { title: "地図で現場の場所を探す", body: "地図で場所を探し、記録の有無は一覧と詳細で分かります。縮尺に合わせてピンがまとまり、拡大すると増えていきます。",
     image: { src: "/lp/map.webp", w: 1560, h: 975, split: false, alt: "地図画面。近いピンは件数の丸にまとまり、上部に検索欄がある" } },
   { title: "開いた瞬間に、注意事項まで見える", body: "駐車場・電源・通信・許可・注意事項・ヒヤリハット・周辺ロジの7項目。最終確認から1年たつと「要再確認」の印が付きます。",
     image: { src: "/lp/site-info.webp", w: 1560, h: 1480, split: true, alt: "現場情報の7項目。確定と要再確認の印が付いている" } },
@@ -60,15 +60,16 @@ const FEATURES = [
 ];
 
 const EXTRAS = [
-  ["写真・図面・見取り図", "記録に添付。スマホからその場で入力できます。"],
-  ["入力途中でも安心", "電波が弱い現場で通信が切れても、入力は端末に残ります。"],
+  ["写真・図面", "記録に添付できます。スマホからその場で入力できます。"],
+  ["見取り図", "地図から自動で生成します。行く前の確認に使えます。"],
+  ["入力途中でも安心", "入力した内容(写真・図面を除く)は、端末に残ります。"],
   ["「秘匿」の記録", "本人と管理者だけが見られる記録にできます。"],
 ];
 
 const TRUST = [
   ["共有は、会社の中だけ", "別の会社のデータは、見えません。共有するのは、同じ会社のメンバーです。"],
-  ["「秘匿」の記録", "記録した本人と管理者だけが見られます。他の人には「記録なし」として扱われ、AI要約にも使いません。"],
-  ["AIへ送る内容を絞る", "座標や写真は送りません。本文中の電話番号とメールは、伏せ字にしてから送ります。"],
+  ["「秘匿」の記録", "記録した本人と管理者だけが見られます。他の人には記録がないものとして扱われ、場所には「秘匿データあり」の印だけが付きます。AI要約にも使いません。"],
+  ["AIへ送る内容を絞る", "現場情報のAI要約には、座標や写真を送りません。電話番号とメールは、伏せ字にしてから送ります。"],
   ["AIは「案」を出すだけ", "人が確認して確定するまで、現場情報は書き換わりません。履歴も残ります。"],
 ];
 
@@ -89,7 +90,7 @@ export default function LandingPage() {
   if (APP_MODE !== "pro" || !isLpVisible()) notFound();
 
   const faq: [string, React.ReactNode][] = [
-    ["無料で使える範囲は?", <Blank key="f" k="freePlanFaq" />],
+    ["料金は?", "料金は、導入のご相談の際にご案内します。"],
     ["他の会社に、記録を見られませんか?", "見られません。共有は、同じ会社のメンバー内だけです。さらに「秘匿」にした記録は、本人と管理者以外に見えません。"],
     ["AI要約は、勝手に情報を書き換えますか?", "いいえ。AIは案を出すだけで、人が確認して確定するまで、現場情報は変わりません。"],
     ["スマホでも使えますか?", "はい。ブラウザで動き、PCとスマホの両方に対応しています。"],
@@ -110,7 +111,7 @@ export default function LandingPage() {
         <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium">
           {NAV.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
           <Link href="/login" prefetch={false}>ログイン</Link>
-          <Link href={LP_SIGNUP_PATH} prefetch={false} className="bg-ink px-5 py-2.5 font-bold text-paper">無料で試す</Link>
+          <a href="#contact" className="bg-ink px-5 py-2.5 font-bold text-paper">導入のご相談・お問い合わせ</a>
         </nav>
       </header>
 
@@ -121,10 +122,9 @@ export default function LandingPage() {
             <h1 className="mb-6 font-display text-[40px] font-extrabold leading-[1.3] sm:text-[56px]">ノウハウを、<br />組織の資産にする。</h1>
             <p className="mb-8 text-lg text-ink-sub">ロケ・中継・ドラマ・CM・映画。現場で得た知見を、個人のメモで終わらせず、次に行く人へ。駐車場、電源、通信、注意事項まで、行く前に分かります。</p>
             <div className="flex flex-wrap items-center gap-4">
-              <Link href={LP_SIGNUP_PATH} prefetch={false} className={`${btn} bg-accent text-paper`}>無料で試す</Link>
-              <a href="#contact" className={`${btn} bg-paper`}>お問い合わせ</a>
+              <a href="#contact" className={`${btn} bg-accent text-paper`}>導入のご相談・お問い合わせ</a>
+              <a href="#features" className={`${btn} bg-paper`}>機能を見る</a>
             </div>
-            <p className="mt-5 text-sm text-ink-sub"><Blank k="freePlanShort" /></p>
           </div>
           <div className="relative min-w-0 flex-[1_1_min(480px,100%)] pb-9">
             <Frame>
@@ -201,7 +201,7 @@ export default function LandingPage() {
             ))}
             <div className="mb-14 flex flex-wrap gap-5">
               {EXTRAS.map(([title, body]) => (
-                <div key={title} className="flex-[1_1_min(300px,100%)] border border-ink p-5">
+                <div key={title} className="flex-[1_1_min(240px,100%)] border border-ink p-5">
                   <h3 className="mb-1.5 text-lg font-bold">{title}</h3>
                   <p className="text-[15px] text-ink-sub">{body}</p>
                 </div>
@@ -257,7 +257,7 @@ export default function LandingPage() {
               <p className={eyebrow}>CONTACT</p>
               <h2 className="mt-2 mb-4 font-display text-[28px] font-extrabold leading-snug sm:text-[34px]">導入のご相談・デモのご依頼</h2>
               <p className="mb-6 text-ink-sub">会社での使い方や、データの扱いについてのご質問も、お気軽にどうぞ。<Blank k="replyEstimate" /></p>
-              <Link href={LP_SIGNUP_PATH} prefetch={false} className={`${btn} bg-accent text-paper`}>まず無料で試す</Link>
+              <a href="#contact" className={`${btn} bg-accent text-paper`}>導入のご相談・お問い合わせ</a>
             </div>
             <ContactForm />
           </div>
