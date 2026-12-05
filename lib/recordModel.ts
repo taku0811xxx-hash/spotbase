@@ -7,7 +7,7 @@ export const MAX_CAPTION = 200;
 export const RECORD_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
 
 export const MAX_CONTACTS = 10;
-export const CONTACT_LIMITS = { name: 100, role: 100, phone: 40, email: 200, memo: 300 } as const;
+export const CONTACT_LIMITS = { name: 50, role: 50, phone: 30, email: 100, memo: 200 } as const;
 export type Contact = { name: string; role: string; phone: string; email: string; memo: string };
 const PHONE_CHARS = /^[0-9０-９+＋()（）‐−ー－ -]*$/;
 const EMAIL_FORM = /^[^\s@]+@[^\s@]+$/;

@@ -174,13 +174,15 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   }, [editing, pin?.id, profile, user]);
 
   function copyPrevious(from: VisitRecord) {
-    const typed = [...Object.values(common), ...Object.values(typeFields)].some((v) => v.trim());
+    const typed = [...Object.values(common), ...Object.values(typeFields), ...contacts.flatMap((c) => Object.values(c))]
+      .some((v) => v.trim());
     if (typed && !window.confirm("入力中の項目を、前回の内容で置き換えますか?")) return;
     if (from.visibility === "secret" && from.authorUid !== user?.uid) {
       noPersist.current = true;
       clearDraft();
     }
     setCommon({ ...from.common });
+    setContacts((from.contacts ?? []).map((c) => ({ ...c })));
     if (from.kind === kind) setTypeFields({ ...from.typeFields });
   }
 
@@ -407,7 +409,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
                 前回の記録({previous.visitDate})をコピー
               </button>
               <p className="text-ink-sub">
-                共通項目と、種別が同じ場合は追加項目を写します。写真と秘匿の設定は引き継ぎません。
+                共通項目と連絡先、種別が同じ場合は追加項目を写します。写真と秘匿の設定は引き継ぎません。
                 {previous.visibility === "secret" && "前回は秘匿の記録です。秘匿にするかを確認してください。"}
               </p>
             </section>

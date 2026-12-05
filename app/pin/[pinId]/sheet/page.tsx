@@ -9,18 +9,18 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { getPin, type Pin } from "@/lib/pins";
 import { getSiteInfo, type SiteInfo } from "@/lib/siteInfo";
-import { listSiteRecords, type VisitRecord } from "@/lib/records";
+import { listSiteRecords } from "@/lib/records";
+import { sheetVisits } from "@/lib/sheetModel";
 import { EMPTY_SECTION, isStaleSection } from "@/lib/siteInfoModel";
 import { SITE_INFO_SECTIONS, STALE_AFTER_DAYS } from "@/lib/siteInfoConfig";
 import { kindLabel } from "@/lib/recordKinds";
 
-const MAX_VISITS = 10;
 const date = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleDateString("ja-JP") : "—");
 
 export default function SiteSheetPage() {
   const { pinId } = useParams<{ pinId: string }>();
   const { user, profile } = useAuth();
-  const [data, setData] = useState<{ pin: Pin; info: SiteInfo; visits: VisitRecord[] } | null>(null);
+  const [data, setData] = useState<{ pin: Pin; info: SiteInfo; visits: ReturnType<typeof sheetVisits> } | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -31,9 +31,7 @@ export default function SiteSheetPage() {
       if (!pin) throw new Error("not found");
       const scope = { organizationId: profile.organizationId, uid: user.uid, isAdmin: profile.accessLevel === "admin" };
       const [info, records] = await Promise.all([getSiteInfo(pinId), listSiteRecords(scope, pinId)]);
-      // 管理者や本人が開いても、秘匿の記録は載せない(紙やPDFは社外に渡りうる)
-      const visits = records.filter((r) => r.visibility === "org")
-        .sort((a, b) => b.visitDate.localeCompare(a.visitDate)).slice(0, MAX_VISITS);
+      const visits = sheetVisits(records);
       if (alive) setData({ pin, info, visits });
     })().catch((e) => {
       console.warn("下見シートの取得に失敗しました", e);
