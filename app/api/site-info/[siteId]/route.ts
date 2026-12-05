@@ -44,7 +44,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ siteId: s
       if (suggested) dropProposal();
       return NextResponse.json({ ok: true });
     }
-    if (action === "apply" && !suggested) return fail(409, "提案が更新されています。画面を確認してください");
+    // 利用者が見ていた文面と違う提案は反映しない
+    if (action === "apply" && (!suggested || suggested.text !== body.text)) return fail(409, "提案が更新されています。画面を確認してください");
 
     const change: SectionChange =
       action === "verify" ? { action: "verify" }

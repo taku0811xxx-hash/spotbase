@@ -101,7 +101,7 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, reload }: {
           {proposal.note && <p className="whitespace-pre-wrap break-words text-sm">{proposal.note}</p>}
           <Sources ids={proposal.sourceRecordIds} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="sb-btn" disabled={busy} onClick={() => send("apply", section.version)}>
+            <button type="button" className="sb-btn" disabled={busy} onClick={() => send("apply", section.version, proposal.text)}>
               {section.status === "confirmed" ? "反映" : "確認して確定"}
             </button>
             <button type="button" className="sb-btn-quiet" disabled={busy} onClick={() => send("dismiss", section.version)}>無視</button>
