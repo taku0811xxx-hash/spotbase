@@ -434,3 +434,47 @@ for (const uid of [null, "alice", "admin", "bob"]) {
     await assertFails(ref.delete());
   });
 }
+
+// ================= organizationId の書き換え禁止 =================
+// bob(orgB)ではなく、同じ組織の正当な利用者(alice)が書き換えようとしても拒否されることを確認する。
+const OWNED = { organizationId: "orgA", category: "記者", uid: "alice", authorUid: "alice", createdByUid: "alice", targetId: "t", pinId: "p" };
+const IMMUTABLE_ORG = [
+  ["pins", "x", { title: "n" }],
+  ["dispatch_records", "x", { notes: "n" }],
+  ["field_records", "x", { title: "n" }],
+  ["spot_reports", "x", { title: "n" }],
+  ["activity_logs", "x", { detail: "n" }],
+  ["incidents", "x", { status: "n" }],
+  ["field_notes", "x", { status: "resolved" }],
+  ["user_locations", "alice", { name: "n" }],
+  ["location_histories", "alice_2026-01-01", { path: [] }],
+];
+for (const [c, id, patch] of IMMUTABLE_ORG) {
+  const seed = () => env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${c}/${id}`).set(OWNED));
+  test(`organizationId: ${c} は書き換え・削除できない(本人・管理者とも)`, async () => {
+    await seed();
+    for (const uid of ["alice", "admin"]) {
+      const ref = env.authenticatedContext(uid).firestore().doc(`${c}/${id}`);
+      for (const org of ["orgB", "", null, firebase.firestore.FieldValue.delete()]) {
+        await assertFails(ref.update({ organizationId: org }));
+      }
+    }
+  });
+  test(`organizationId: ${c} の通常の更新は通る`, async () => {
+    await seed();
+    const ref = A().doc(`${c}/${id}`);
+    await assertSucceeds(ref.update(patch));
+    await assertSucceeds(ref.update({ ...patch, organizationId: "orgA" }));
+  });
+}
+test("organizationId: site_annotations は書き換えできず、通常の更新は通る", async () => {
+  await seedAnn();
+  const ref = A().doc("site_annotations/a1");
+  const patch = { label: "n", updatedBy: "alice", updatedByName: "Alice", updatedAt: TS() };
+  await assertFails(ref.update({ ...patch, organizationId: "orgB" }));
+  await assertSucceeds(ref.update(patch));
+});
+test("organizationId: 持たない旧い位置情報には、本人の組織IDを付けて更新できる", async () => {
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc("user_locations/alice").set({ name: "old" }));
+  await assertSucceeds(A().doc("user_locations/alice").set({ organizationId: "orgA" }, { merge: true }));
+});
