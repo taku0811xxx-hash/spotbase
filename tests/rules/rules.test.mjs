@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 // Firestore / Storage ルールの単体テスト。実行: npm run test:rules
 // (firebase emulators:exec が firestore・storage エミュレータを起動してから node --test を実行する)
 import { test, before, after, beforeEach } from "node:test";
@@ -606,6 +607,22 @@ test("記録・作品マスタ・site_stats: 同じ組織は閲覧でき、ク�
     await assertFails(db.doc("productions/new").set({ organizationId: "orgA", name: "x" }));
     await assertFails(db.doc("productions/w1").update({ name: "x" }));
   }
+});
+
+test("連絡先: 秘匿の記録の連絡先は、本人と管理者以外は読めない(直接取得・一覧とも)。誰も直接は書けない", async () => {
+  const contacts = [{ name: "担当", role: "警備", phone: "090-0000-0000", email: "", memo: "" }];
+  await env.withSecurityRulesDisabled((ctx) =>
+    ctx.firestore().doc("visit_records/withContact").set(rec({ visibility: "secret", contacts })));
+  const of = (uid) => env.authenticatedContext(uid).firestore();
+  const ref = (uid) => of(uid).doc("visit_records/withContact");
+  await assertSucceeds(ref("alice").get());
+  await assertSucceeds(ref("admin").get());
+  for (const uid of ["carol", "bob"]) await assertFails(ref(uid).get());
+  const all = () => of("carol").collection("visit_records").where("organizationId", "==", "orgA").where("siteId", "==", "p1");
+  await assertFails(all().get());
+  const open = await assertSucceeds(all().where("visibility", "==", "org").where("deletedAt", "==", null).get());
+  assert.equal(open.docs.some((d) => d.id === "withContact"), false);
+  for (const uid of ["alice", "admin"]) await assertFails(ref(uid).update({ contacts: [] }));
 });
 
 // ================= Storage: 記録の写真と秘匿の連動 =================

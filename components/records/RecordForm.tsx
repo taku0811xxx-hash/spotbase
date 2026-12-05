@@ -11,11 +11,12 @@ import { geocodeQuery, reverseGeocode, type GeocodeResult } from "@/lib/geocode"
 import { uploadRecordFile } from "@/lib/orgStorage";
 import { createProduction, createRecord, listProductions, listSiteRecords, updateRecord, type Production, type VisitRecord } from "@/lib/records";
 import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, type FieldDef, type RecordKind } from "@/lib/recordKinds";
-import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, type RecordContent } from "@/lib/recordModel";
+import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, type Contact, type RecordContent } from "@/lib/recordModel";
 import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
 
 import { draftKey, readDraft, writeDraft } from "@/lib/recordDraft";
+import ContactFields from "./ContactFields";
 import SimilarPlaces from "@/components/places/SimilarPlaces";
 
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false });
@@ -43,7 +44,7 @@ type Props = {
 type Saved = {
   recordId: string; pinId: string; newPlace: boolean; placeName: string; placeAddress: string; position: Pos | null;
   kind: RecordKind; productionId: string; newProduction: string; newProductionSecret: boolean | null;
-  visitDate: string; common: Record<string, string>; typeFields: Record<string, string>; secret: boolean;
+  visitDate: string; common: Record<string, string>; typeFields: Record<string, string>; secret: boolean; contacts: Contact[];
 };
 const ALREADY_SAVED = "この記録はすでに保存されています";
 
@@ -99,6 +100,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const [drawings, setDrawings] = useState(record?.drawings ?? []);
   const [drawingFiles, setDrawingFiles] = useState<File[]>([]);
   const [secret, setSecret] = useState(record?.visibility === "secret");
+  const [contacts, setContacts] = useState<Contact[]>(record?.contacts ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const recordId = useRef(record?.id ?? "");
@@ -114,7 +116,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const initialSnapshot = useRef("");
   const snapshot: Omit<Saved, "recordId" | "pinId"> = {
     newPlace, placeName, placeAddress, position, kind, productionId, newProduction, newProductionSecret,
-    visitDate, common, typeFields, secret,
+    visitDate, common, typeFields, secret, contacts,
   };
   const serialized = JSON.stringify([pin?.id ?? "", snapshot]);
   initialSnapshot.current ||= serialized;
@@ -151,6 +153,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
     setKind(v.kind); setProductionId(v.productionId); setNewProduction(v.newProduction);
     setNewProductionSecret(v.newProductionSecret); setVisitDate(v.visitDate);
     setCommon(v.common ?? {}); setTypeFields(v.typeFields ?? {}); setSecret(v.secret);
+    setContacts(v.contacts ?? []);
     setRestorable(null);
   }
 
@@ -267,7 +270,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
 
       const content: RecordContent = {
         kind, visitDate, visibility: secret ? "secret" : "org", productionId: production || null,
-        common, typeFields, photos: uploadedPhotos, drawings: allDrawings,
+        common, typeFields, photos: uploadedPhotos, drawings: allDrawings, contacts,
       };
       if (editing) await updateRecord(recordId.current, content);
       else {
@@ -427,6 +430,12 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
               <Fields defs={TYPE_FIELDS[kind]} values={typeFields} onChange={(k, v) => setTypeFields((c) => ({ ...c, [k]: v }))} />
             </section>
           )}
+
+          <section className="space-y-3">
+            <h3 className={heading}>連絡先</h3>
+            <p className="text-ink-sub">この記録と同じ公開範囲で保存します。AI要約には送りません。</p>
+            <ContactFields value={contacts} onChange={setContacts} />
+          </section>
 
           <section className="space-y-3">
             <h3 className={heading}>写真・図面</h3>
