@@ -6,6 +6,7 @@ import { getAllPins, searchPins, type Pin } from "@/lib/pins";
 import { useAuth } from "@/components/AuthProvider";
 import PageHeader from "@/components/PageHeader";
 import SiteListStats from "@/components/records/SiteListStats";
+import StaleFilterChip from "@/components/records/StaleFilterChip";
 
 export default function PinsListPage() {
   const { profile } = useAuth();
@@ -15,6 +16,7 @@ export default function PinsListPage() {
 
   // フィルター状態
   const [keyword, setKeyword] = useState("");
+  const [staleIds, setStaleIds] = useState<Set<string> | null>(null);
   const [sortBy, setSortBy] = useState<"newest" | "oldest">("newest");
 
   useEffect(() => {
@@ -51,6 +53,8 @@ export default function PinsListPage() {
       filtered = searchPins(filtered, keyword);
     }
 
+    if (staleIds) filtered = filtered.filter((p) => staleIds.has(p.id));
+
     // ソート
     const sorted = [...filtered].sort((a, b) => {
       const at = a.recordedAt?.toMillis?.() ?? 0;
@@ -59,7 +63,7 @@ export default function PinsListPage() {
     });
 
     setFilteredPins(sorted);
-  }, [keyword, sortBy, pins]);
+  }, [keyword, sortBy, pins, staleIds]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -108,6 +112,8 @@ export default function PinsListPage() {
                   <option value="oldest">古い順</option>
                 </select>
               </div>
+
+              <StaleFilterChip value={staleIds} onChange={setStaleIds} />
 
               <p className="text-sm text-gray-600">
                 {filteredPins.length}件 の現場情報が見つかりました

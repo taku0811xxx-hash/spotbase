@@ -9,35 +9,26 @@ import { useParams, useRouter } from "next/navigation";
 import {
   deleteDispatchRecord,
   getDispatchRecord,
-  getDispatchRecordsNear,
   type DispatchRecord,
 } from "@/lib/dispatchRecords";
-import { useAuth } from "@/components/AuthProvider";
 import PageHeader from "@/components/PageHeader";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Toast, { type ToastState } from "@/components/Toast";
+import type { RecordDraft } from "@/components/records/RecordForm";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const DispatchTrackMap = dynamic(() => import("@/components/DispatchTrackMap"), { ssr: false });
-
-type PinSummary = {
-  parkingInfo: string;
-  shootingSpots: string;
-  ipTransmissionInfo: string;
-  fpuInfo: string;
-  hazards: string;
-};
+const RecordForm = dynamic(() => import("@/components/records/RecordForm"), { ssr: false });
 
 export default function DispatchDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { profile } = useAuth();
   const [record, setRecord] = useState<DispatchRecord | null | undefined>(undefined);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   const [generating, setGenerating] = useState(false);
-  const [sourceCount, setSourceCount] = useState<number | null>(null);
+  const [draft, setDraft] = useState<RecordDraft | null>(null);
 
   useEffect(() => {
     getDispatchRecord(params.id).then(setRecord);
@@ -56,64 +47,47 @@ export default function DispatchDetailPage() {
     }
   }
 
-  // この場所の付近にある出動記録をすべて集めて、AIに現場記録としてまとめさせてから
-  // 現場登録フォームに渡す
-  async function handleGeneratePinSummary() {
-    if (!record || record.lat == null || record.lng == null || !profile) return;
+  // この出動記録の本文からAIが共通項目を下書きし、記録フォームを開く。保存は本人がフォームで行う。
+  // 座標はAIに送らない(フォームの地図の初期位置にだけ使う)。
+  async function handleDraftRecord() {
+    if (!record) return;
     setGenerating(true);
+    const date = (record.createdAt?.toDate?.() ?? new Date()).toLocaleDateString("sv-SE");
     try {
-      const nearby = await getDispatchRecordsNear(
-        record.lat,
-        record.lng,
-        {
-          organizationId: profile.organizationId,
-          category: profile.category,
-          isAdmin: profile.accessLevel === "admin",
-        }
-      );
-      const source = nearby.length > 0 ? nearby : [record];
-      setSourceCount(source.length);
-
-      const res = await authFetch("/api/generate-pin-summary", {
+      const res = await authFetch("/api/dispatch-record-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          date,
           locationName: record.locationName,
           address: record.address,
-          records: source.map((r) => ({
-            date: r.createdAt?.toDate?.()?.toLocaleDateString("ja-JP") ?? "",
-            incidentType: r.incidentType,
-            parkingInfo: r.parkingInfo,
-            shootingSpots: r.shootingSpots,
-            ipTransmissionInfo: r.ipTransmissionInfo,
-            fpuInfo: r.fpuInfo,
-            hazards: r.hazards,
-            notes: r.notes,
-          })),
+          incidentType: record.incidentType,
+          title: record.title,
+          summary: record.summary,
+          siteInfo: record.siteInfo,
+          parkingInfo: record.parkingInfo,
+          shootingSpots: record.shootingSpots,
+          ipTransmissionInfo: record.ipTransmissionInfo,
+          fpuInfo: record.fpuInfo,
+          hazards: record.hazards,
+          notes: record.notes,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setToast({ type: "error", message: data.error || "現場記録の生成に失敗しました" });
+        setToast({ type: "error", message: data.error || "下書きの作成に失敗しました" });
         return;
       }
-      const summary = data.summary as PinSummary;
-
-      const query = new URLSearchParams({
-        lat: String(record.lat),
-        lng: String(record.lng),
-        name: record.locationName,
+      setDraft({
+        visitDate: date,
+        common: data.common,
+        placeName: record.locationName,
         address: record.address ?? "",
-        parkingInfo: summary.parkingInfo ?? "",
-        shootingSpots: summary.shootingSpots ?? "",
-        ipTransmissionInfo: summary.ipTransmissionInfo ?? "",
-        fpuInfo: summary.fpuInfo ?? "",
-        hazards: summary.hazards ?? "",
+        position: record.lat != null && record.lng != null ? { lat: record.lat, lng: record.lng } : null,
       });
-      router.push(`/pin/new?${query.toString()}`);
     } catch (err) {
       console.error(err);
-      setToast({ type: "error", message: "現場記録の生成に失敗しました" });
+      setToast({ type: "error", message: "下書きの作成に失敗しました" });
     } finally {
       setGenerating(false);
     }
@@ -138,11 +112,20 @@ export default function DispatchDetailPage() {
   }
 
   const createdAt = record.createdAt?.toDate?.();
-  const canGeneratePin = record.lat != null && record.lng != null;
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Toast toast={toast} onDismiss={() => setToast(null)} />
+      {draft && (
+        <RecordForm
+          draft={draft}
+          onClose={() => setDraft(null)}
+          onSaved={() => {
+            setDraft(null);
+            setToast({ type: "success", message: "現場記録を保存しました" });
+          }}
+        />
+      )}
       <ConfirmDialog
         open={deleteConfirmOpen}
         title="この出動記録を削除しますか?"
@@ -188,9 +171,8 @@ export default function DispatchDetailPage() {
             >
               編集
             </Link>
-            {canGeneratePin && (
               <button
-                onClick={handleGeneratePinSummary}
+                onClick={handleDraftRecord}
                 disabled={generating}
                 className="flex items-center gap-1.5 text-sm border border-blue-200 text-blue-600 bg-blue-50 rounded-lg px-3 py-1.5 hover:bg-blue-100 hover:border-blue-300 transition-all duration-150 disabled:opacity-50 whitespace-normal sm:whitespace-nowrap"
               >
@@ -200,9 +182,8 @@ export default function DispatchDetailPage() {
                     <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.4 0 0 5.4 0 12h4z" />
                   </svg>
                 )}
-                {generating ? "この場所の出動記録を集めて生成中..." : "現場記録を自動生成"}
+                {generating ? "下書きを作成中..." : "現場記録を下書き"}
               </button>
-            )}
             <button
               onClick={() => setDeleteConfirmOpen(true)}
               className="text-sm border border-red-200 text-red-600 rounded-lg px-3 py-1.5 hover:bg-red-50 hover:border-red-300 transition-all duration-150"
@@ -212,11 +193,6 @@ export default function DispatchDetailPage() {
           </div>
         </div>
 
-        {canGeneratePin && sourceCount != null && (
-          <p className="text-xs text-gray-400 -mt-3">
-            付近の出動記録{sourceCount}件から現場記録を生成しています
-          </p>
-        )}
 
         {(record.title || record.summary || record.dispatcherName || record.siteManagerName || record.newsSummary) && (
           <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-3">

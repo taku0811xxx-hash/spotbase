@@ -70,7 +70,7 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   最初の組織と管理者は `scripts/bootstrap-admin.mjs`。状態管理は `components/AuthProvider.tsx`。
 - 閲覧範囲: 他組織は見えない。`pins` / `site_annotations` は同じ組織の全員(職種は権限に使わない)。
   場所の削除は管理者のみ。基本情報の編集は `PATCH /api/pins/[pinId]` 経由(`pin_revisions` に履歴)。
-  旧コレクション(`dispatch_records` / `field_records` / `spot_reports` / `activity_logs`)は、廃止まで従来の分類一致のまま。
+  `dispatch_records` は従来の分類一致のまま。
   正確な条件は `firestore.rules`。
 - `users.category` は「職種」。会社ごとの一覧は `org_settings`(サーバー専用)で管理者が編集する。
 - 現場記録: `visit_records`(原本)/ `record_revisions` / `site_stats` / `productions`。書き込みは API だけ。
@@ -83,9 +83,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   `ai_usage_logs`。AI要約は手動(`/api/site-summary/[siteId]`)。公開の記録だけを使い、座標は送らない。
 - 場所の統合は管理者の `/api/admin/places/merge`。元の場所は `mergedInto` で論理削除(Storage は動かさない)。
 - 道路検索は `/api/roads`、pro の逆ジオコーディングは `/api/geocode` 経由(ブラウザから直接呼ばない)。
-- 現場(`pins`)、出動記録(`dispatch_records`)、現場記録・報告書・対応履歴
-  (`field_records`, `spot_reports`, `activity_logs`)。
-- 出動記録の保存後、半径300m以内を同じ場所とみなし、AI の要約で現場を自動生成・更新(`lib/pinSync.ts`)。
+- 現場(`pins`)、出動記録(`dispatch_records`)。旧 `field_notes` / `field_records` / `spot_reports` / `activity_logs` は廃止(ルールで全拒否)。
+- 出動記録から現場(`pins`)は自動で作らない。出動記録の詳細の「現場記録を下書き」が `/api/dispatch-record-draft` で共通項目を下書きし、本人が記録フォームで保存する。
 - 事前確認: 地図・航空写真・簡易見取り図と、現場メモ(`site_annotations`)。
 - 見取り図: `app/api/site-overview` が Overpass(本家のみ)から取得し、`site_overview_cache` に
   組織ごとに30日キャッシュ(サーバー専用)。

@@ -8,13 +8,11 @@ import {
   Polyline,
   Pane,
   useMap,
-  useMapEvent,
   useMapEvents, ZoomControl
 } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import MapWheelGuard, { blockWheelZoom } from "./MapWheelGuard";
 import { pinScale } from "@/lib/uiSize";
 import SitePinLayer from "./SitePinLayer";
@@ -24,9 +22,6 @@ import type { Incident } from "@/lib/incidents";
 import type { BreakingAlert } from "@/lib/breaking/parseLocation";
 import type { CrewMember, CrewStatus } from "@/lib/dummyCrew";
 import type { PathPoint } from "@/lib/userPathHistory";
-import type { FieldNote, FieldNoteCategory } from "@/lib/fieldNotes";
-import { FIELD_NOTE_CATEGORY_META, formatFieldNoteRelativeTime } from "@/lib/fieldNotes";
-import FieldNoteForm from "./FieldNoteForm";
 import { getDailyLocationHistory, todayDateKey, yesterdayDateKey } from "@/lib/locationHistory";
 import { buildRoutePieces, type RoutePiece } from "@/lib/routeInterpolation";
 import { isRoadRoutingEnabled } from "@/lib/osrmRoute";
@@ -236,92 +231,6 @@ const stayPointIcon = sizedIcon({
   popupAnchor: [0, -13],
 });
 
-// 現場一次情報(field_notes)用のアイコンをキャッシュしつつカテゴリごとに生成する。
-// カテゴリごとの絵文字・色は lib/fieldNotes.ts の FIELD_NOTE_CATEGORY_META に集約済み。
-//
-// アンカー位置について: このファイルの他のピン(sitePinIcon/searchIcon/incidentIcon等)
-// と同様、画像は「先端が下向きのしずく型(ピン)」として描画し、iconAnchorはその
-// 先端(画像下端中央 = [iconWidth/2, iconHeight])に合わせる。以前は円形バッジを
-// 描画しているにも関わらずiconAnchorだけ下端中央にしていたため、実際に見える円の
-// 中心と指定座標が一致せず、ズーム/パン時に位置がズレて見える不具合があった
-// (円をそのまま使うなら中心アンカー、ピン型にするなら先端アンカー、のどちらかに
-// 揃える必要がある。ここではアプリ全体の見た目に合わせてピン型+先端アンカーを採用)。
-const FIELD_NOTE_PIN_WIDTH = 44;
-const FIELD_NOTE_PIN_HEIGHT = 58;
-const fieldNoteIconCache = new globalThis.Map<FieldNoteCategory, L.DivIcon>();
-function getFieldNoteIcon(category: FieldNoteCategory): L.DivIcon {
-  const cached = fieldNoteIconCache.get(category);
-  if (cached) return cached;
-
-  const meta = FIELD_NOTE_CATEGORY_META[category];
-  const icon = sizedIcon({
-    className: "",
-    html: `
-      <svg width="${FIELD_NOTE_PIN_WIDTH}" height="${FIELD_NOTE_PIN_HEIGHT}" viewBox="0 0 32 42" xmlns="http://www.w3.org/2000/svg">
-        <ellipse cx="16" cy="39" rx="7" ry="2.2" fill="rgba(0,0,0,0.35)"/>
-        <path d="M16 0C7.2 0 0 7.2 0 16c0 11 16 26 16 26s16-15 16-26C32 7.2 24.8 0 16 0z"
-              fill="${meta.color}" stroke="#1c1b19" stroke-width="2.5"/>
-        <circle cx="16" cy="16" r="9" fill="white" opacity="0.95"/>
-        <text x="16" y="21" text-anchor="middle" font-size="14" line-height="1">${meta.emoji}</text>
-      </svg>
-    `,
-    // 先端(針の位置=実際の座標)を画像の下端中央に固定する
-    iconSize: [FIELD_NOTE_PIN_WIDTH, FIELD_NOTE_PIN_HEIGHT],
-    iconAnchor: [FIELD_NOTE_PIN_WIDTH / 2, FIELD_NOTE_PIN_HEIGHT],
-    popupAnchor: [0, -FIELD_NOTE_PIN_HEIGHT + 4],
-  });
-  fieldNoteIconCache.set(category, icon);
-  return icon;
-}
-
-// 仮ピン(ドラフトマーカー)のサイズ。通常のピン(旧デフォルトピン: 25×41)
-// の約1.5倍(25×1.5=37.5→38, 41×1.5=61.5→62)を基準にし、目立たせつつも
-// 極端に大きくならないようにする。仮ピン自身のしずく型パスは32×42の
-// viewBoxで描いているため、アスペクト比が崩れないよう同じ比率(32:42)を保ったまま
-// この基準サイズに近い数値へスケールする。
-const DRAFT_PIN_WIDTH = 38;
-const DRAFT_PIN_HEIGHT = 50;
-
-// 現場情報投稿フォーム/パネルが開いている間、「どこに投稿しようとしているか」を
-// 視覚的に示す仮ピン(まだカテゴリ未確定の入力中状態)。カテゴリ確定後のピン
-// (getFieldNoteIcon)とは色(赤)で見た目を区別する。フォームを閉じる/投稿完了
-// するとpendingFieldNoteLocationがnullになり、このピンも消える。
-// getFieldNoteIconと同じく先端(画像下端中央)をアンカーにする。
-//
-// 単一の赤いピン画像のみを表示する(以前あった薄い青の破線リング/halo装飾は
-// 見た目が煩雑で分かりづらいとの指摘を受けて完全に削除した)。
-//
-// 【重要】点滅アニメーションはopacityのみに留め、transform(scale等)は使わない。
-// Leafletが位置決めに使うtransform: translate3d(...)と"同じ要素"に対して
-// transformをアニメーションさせると、インラインstyleのtransformが上書きされ
-// (合成されず)、Leafletの座標に基づく実際の位置が失われてマーカーが地図の
-// 原点(左上)付近に表示されてしまう不具合が過去にあったため。opacityは
-// transformと競合しないため安全に使える。
-const tempFieldNoteIcon = sizedIcon({
-  className: "",
-  html: `
-    <style>
-      @keyframes fieldNoteTempPulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.55; }
-      }
-      .field-note-temp-pulse {
-        animation: fieldNoteTempPulse 1s ease-in-out infinite;
-      }
-    </style>
-    <div class="field-note-temp-pulse">
-      <svg width="${DRAFT_PIN_WIDTH}" height="${DRAFT_PIN_HEIGHT}" viewBox="0 0 32 42" xmlns="http://www.w3.org/2000/svg">
-        <ellipse cx="16" cy="39" rx="7" ry="2.2" fill="rgba(0,0,0,0.3)"/>
-        <path d="M16 0C7.2 0 0 7.2 0 16c0 11 16 26 16 26s16-15 16-26C32 7.2 24.8 0 16 0z"
-              fill="#dc2626" stroke="white" stroke-width="2"/>
-        <circle cx="16" cy="15" r="5" fill="white"/>
-      </svg>
-    </div>
-  `,
-  iconSize: [DRAFT_PIN_WIDTH, DRAFT_PIN_HEIGHT],
-  iconAnchor: [DRAFT_PIN_WIDTH / 2, DRAFT_PIN_HEIGHT],
-  popupAnchor: [0, -DRAFT_PIN_HEIGHT + 4],
-});
 
 type SearchMarker = { lat: number; lng: number; label: string; address: string };
 
@@ -445,16 +354,6 @@ type Props = {
   myStatus?: CrewStatus; // 自分の現在のステータス(ユーザーステータスパネルと連動)
   selfLocationHistory?: PathPoint[]; // 実機watchPositionから蓄積された自分の移動経路(呼び出し側で距離フィルタリング・永続化済み、当日分のみ)
   selfUid?: string | null; // 自分自身のuid。「経路を見る」機能でlocation_historiesから過去日の履歴を取得する際に使う(isOnline:false等でcrewMembersに自分が含まれない場合の保険)
-  fieldNotes?: FieldNote[]; // 現場一次情報(通行止め・現場コメント等)。activeのもののみ渡される想定
-  onCreateFieldNote?: (input: {
-    lat: number;
-    lng: number;
-    category: FieldNoteCategory;
-    comment: string;
-    tags?: string[];
-    contactInfo?: string;
-  }) => Promise<void>; // 情報投稿フォーム送信時のコールバック(実際のFirestore書き込みは呼び出し側で行う)
-  onResolveFieldNote?: (fieldNoteId: string) => Promise<void>; // 「復旧済み」ボタン押下時のコールバック
 };
 
 // 自分の移動経路を表す特別なID。crewMembersのidと衝突しない専用の値として扱う。
@@ -936,343 +835,6 @@ function RadiusPresetControl() {
   );
 }
 
-// マップとの操作から現場情報の投稿位置を確定させるハンドラ。
-// - contextmenu: Leafletはブラウザのcontextmenuイベントをそのまま
-//   Mapの'contextmenu'として発火するため、これ1つでPCの右クリックと
-//   モバイルの長押しの両方を検知できる。常時有効で、押した瞬間に開く
-//   (地図のダブルクリックズームとは無関係なので、doubleClickZoomは
-//   有効なまま = ズーム操作と干渉しない)。
-// - click: 「＋ 情報投稿」ボタン(FieldNotePostControl)で設置モードに
-//   入っている間だけ有効。PCで「右クリックしにくい」場合の補助導線として、
-//   通常の左クリックで位置指定できるようにする。
-//
-// 【座標について】 e.latlngはLeafletがそのイベント発生時点のポインタ位置から
-// 都度計算する値であり、固定値やstateの初期値を参照することは一切ない
-// (const { lat, lng } = e.latlng; がそのままクリックした地点の座標になる)。
-//
-// 【イベント登録について】 以前はuseMapEvents({contextmenu, click})に
-// 毎レンダー新規生成したオブジェクトを渡していたため、親(Map)が再レンダリング
-// されるたび(GPS位置更新・クルー位置更新・雨雲レーダー更新など、この画面では
-// 非常に高頻度に発生する)にmap.off()→map.on()が再実行され、内部的な
-// 登録・解除が過剰に発生していた。ここではonPick(呼び出し元でuseCallback化
-// 済み)を安定した参照として渡し、contextmenu/clickそれぞれをuseMapEvent
-// (単数形)+useCallbackで個別に安定登録することで、不要な再登録を防ぎ、
-// 「登録されているのが常に最新のonPickであることが保証された」構造にしている
-// (activeRefで設置モードの最新値を読むのも同じ狙い: useCallbackの依存配列に
-// placementModeActiveを含めるとその値が変わるたびに再登録が起きてしまうため、
-// refで最新値を読む形にして登録自体は安定させている)。
-function FieldNoteMapInteractionHandler({
-  isDesktopViewport,
-  placementModeActive,
-  onDesktopPick,
-  onMobileTap,
-}: {
-  isDesktopViewport: boolean;
-  placementModeActive: boolean;
-  onDesktopPick: (lat: number, lng: number) => void;
-  onMobileTap: (lat: number, lng: number) => void;
-}) {
-  const activeRef = useRef(placementModeActive);
-  useEffect(() => {
-    activeRef.current = placementModeActive;
-  }, [placementModeActive]);
-
-  // useMapEventのハンドラをuseCallbackで安定させている(下記コメント参照)ため、
-  // isDesktopViewportの最新値もrefで読む(依存配列に含めると再登録が発生するため)。
-  const isDesktopRef = useRef(isDesktopViewport);
-  useEffect(() => {
-    isDesktopRef.current = isDesktopViewport;
-  }, [isDesktopViewport]);
-
-  const map = useMap();
-  // Leafletの'contextmenu'イベント側でもL.DomEvent.preventDefault()しているが、
-  // ブラウザ・OS・拡張機能の組み合わせによっては純正の右クリックメニューが
-  // 先に表示されてしまうことがあるため、マップのDOMコンテナに直接ネイティブの
-  // contextmenuリスナーを張って必ずpreventDefault()することで二重に確実化する
-  // (PCの右クリックのみが対象。モバイルではそもそも下記の通りcontextmenuを
-  // 使わないため実質何もしない)。
-  useEffect(() => {
-    const container = map.getContainer();
-    function blockNativeContextMenu(ev: Event) {
-      if (!isDesktopRef.current) return;
-      ev.preventDefault();
-    }
-    container.addEventListener("contextmenu", blockNativeContextMenu);
-    return () => container.removeEventListener("contextmenu", blockNativeContextMenu);
-  }, [map]);
-
-  // PCの本物の右クリックのみを対象とする投稿トリガー。
-  // モバイルの長押し(Leaflet Map.TapHoldによるcontextmenuシミュレーション)は
-  // 不安定だったため完全に廃止し、モバイルは下のhandleClick(シングルタップ)に
-  // 一本化した。MapContainer側もtapHold={false}にして、モバイルでこの
-  // イベント自体がそもそも発火しないようにしている。
-  const handleContextMenu = useCallback(
-    (e: L.LeafletMouseEvent) => {
-      if (!isDesktopRef.current) return;
-      L.DomEvent.preventDefault(e.originalEvent);
-      const { lat, lng } = e.latlng;
-      onDesktopPick(lat, lng);
-    },
-    [onDesktopPick]
-  );
-
-  // モバイル: シングルタップが常時、仮ピン設置(→確認ポップアップ表示)のトリガー。
-  // PC: 「＋情報投稿」ボタンで設置モードに入っている間だけ、通常の左クリックで
-  // 即座にフォームを開く(右クリックと並行して使える補助導線)。
-  const handleClick = useCallback(
-    (e: L.LeafletMouseEvent) => {
-      const { lat, lng } = e.latlng;
-      if (!isDesktopRef.current) {
-        onMobileTap(lat, lng);
-        return;
-      }
-      if (!activeRef.current) return;
-      onDesktopPick(lat, lng);
-    },
-    [onDesktopPick, onMobileTap]
-  );
-
-  useMapEvent("contextmenu", handleContextMenu);
-  useMapEvent("click", handleClick);
-  return null;
-}
-
-// モバイルのシングルタップ直後に表示する「ここに情報を投稿」確認バブル。
-// Leaflet標準のPopupは地図のtransform(translate3d、パン用)が作る独立した
-// スタッキングコンテキストに閉じ込められてしまい、Pane側でz-indexをどれだけ
-// 上げても地図の外側にある他の固定UI(気象トグル等、z-[1000])の方が手前に
-// 来てしまいタップを奪われる不具合があった(CSSの仕様上、transformを持つ
-// 要素は新しいスタッキングコンテキストを作るため、その中の要素がどれだけ
-// z-indexを上げても外側の要素を追い越せない)。
-// そのため、このコンポーネント自体はMapContainerの中(useMap()が使える位置)に
-// 配置しつつ、実際に見える吹き出しUIはReact Portalで地図の外側の兄弟要素
-// (portalContainer、z-[3000])へ描画することで、他の固定UIと同じ
-// スタッキングコンテキストで確実に最前面・タップ可能な状態にしている。
-// 位置は地図のパン・ズームに追従させるため、'move'/'zoom'/'resize'イベントの
-// たびにlatLngToContainerPoint()で再計算する。
-function MobileDraftConfirmBubble({
-  lat,
-  lng,
-  portalContainer,
-  onConfirm,
-  onDismiss,
-}: {
-  lat: number;
-  lng: number;
-  portalContainer: HTMLDivElement | null;
-  onConfirm: () => void;
-  onDismiss: () => void;
-}) {
-  const map = useMap();
-  const [point, setPoint] = useState<{ x: number; y: number } | null>(null);
-
-  useEffect(() => {
-    function updatePoint() {
-      if (!isMapReady(map)) return;
-      const p = map.latLngToContainerPoint([lat, lng]);
-      setPoint({ x: p.x, y: p.y });
-    }
-    updatePoint();
-    map.on("move zoom resize", updatePoint);
-    return () => {
-      map.off("move zoom resize", updatePoint);
-    };
-  }, [map, lat, lng]);
-
-  if (!portalContainer || !point) return null;
-
-  return createPortal(
-    <div
-      className="absolute pointer-events-auto"
-      style={{
-        left: point.x,
-        top: point.y,
-        transform: "translate(-50%, -100%)",
-        marginTop: -10,
-      }}
-    >
-      <div className="relative sb-panel !rounded-card p-3 space-y-2 w-56">
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="閉じる"
-          title="閉じる"
-          className="sb-icon-btn !absolute top-1 right-1 !w-[var(--sb-icon-size)]"
-        >
-          ✕
-        </button>
-        <p className="text-sm text-ink-sub pr-12 min-h-[var(--sb-ctl-h)]">
-          📍 {lat.toFixed(5)}, {lng.toFixed(5)}
-        </p>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="sb-btn-primary w-full !px-3 !text-[length:var(--sb-text-ui)]"
-        >
-          ここに情報を投稿
-        </button>
-        {/* 吹き出しの三角形(下向き、仮ピンの先端を指す) */}
-        <div className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-3 h-3 bg-paper border-b border-r border-ink rotate-45" />
-      </div>
-    </div>,
-    portalContainer
-  );
-}
-
-// 一次情報一覧サイドパネル(PC: 右側の常設パネル / モバイル: 下からのボトムシート)。
-// PC(デスクトップ幅)では「投稿フォーム」ビューにも切り替えられ、地図の
-// ダブルクリック/自分のピンの「この場所の情報を入力」等で投稿位置が
-// 確定すると自動的にこのビューへ切り替わる(呼び出し側のpanelView制御)。
-// 一覧項目クリックで該当ピンへ地図をフォーカスし、ポップアップを開く。
-// 「復旧済み」もここから直接操作できる(ポップアップ側と同じコールバックを共用)。
-function FieldNoteSidePanel({
-  notes,
-  open,
-  onToggle,
-  markerRefs,
-  onResolveFieldNote,
-  panelView,
-  pendingLocation,
-  submitting,
-  error,
-  onSubmitForm,
-  onCancelForm,
-}: {
-  notes: FieldNote[];
-  open: boolean;
-  onToggle: () => void;
-  markerRefs: React.RefObject<Record<string, L.Marker | null>>;
-  onResolveFieldNote?: (fieldNoteId: string) => Promise<void>;
-  panelView: "list" | "form";
-  pendingLocation: { lat: number; lng: number } | null;
-  submitting: boolean;
-  error: string;
-  onSubmitForm: (input: {
-    category: FieldNoteCategory;
-    comment: string;
-    tags?: string[];
-    contactInfo?: string;
-  }) => void;
-  onCancelForm: () => void;
-}) {
-  const map = useMap();
-
-  function handleFocus(note: FieldNote) {
-    if (!isMapReady(map)) return;
-    map.flyTo([note.lat, note.lng], Math.max(map.getZoom(), 16), {
-      animate: true,
-      duration: 0.8,
-    });
-    // flyToのアニメーション中にポップアップを開くと表示位置がずれるため、
-    // アニメーション完了目安の時間だけ待ってから開く。
-    window.setTimeout(() => {
-      markerRefs.current[note.id]?.openPopup();
-    }, 850);
-  }
-
-  return (
-    <>
-      {/* 「一次情報」開閉トグルボタンはUI整理方針により削除した。
-          このパネル自体は投稿フォーム(panelView === "form")表示に引き続き
-          使われるため、openFieldNoteComposer等からのプログラム的な開閉
-          (setFieldNotePanelOpen)はそのまま維持している。 */}
-
-      {open && (
-        <>
-          {/* 地図の外(ヘッダーバー・検索バー等)にはみ出させないため、viewport基準の
-              fixedではなく、地図コンテナ(position: relativeな<main>)基準のabsolute
-              で配置する。これによりheader/検索バーの領域自体に描画されなくなるため、
-              z-indexの重なり順に関わらず両者と物理的に被らない。 */}
-          {/* モバイルではボトムシートの背後をタップで閉じられるようにする */}
-          <div
-            ref={blockWheelZoom}
-            className="absolute inset-0 z-[1999] bg-black/20 sm:hidden pointer-events-auto"
-            onClick={onToggle}
-          />
-          <div
-            ref={blockWheelZoom}
-            className={`absolute z-[2000] bg-paper text-ink shadow-float flex flex-col pointer-events-auto
-              inset-x-0 bottom-0 max-h-[65vh] rounded-t-panel border-t border-ink
-              sm:right-0 sm:left-auto sm:bottom-0 sm:top-[var(--sb-map-top,0px)] sm:max-h-none sm:w-80
-              sm:max-h-none sm:rounded-t-none sm:rounded-l-panel sm:border-t-0 sm:border-l`}
-          >
-            <div className="flex items-center justify-between gap-2 p-3 border-b border-gray-200 flex-shrink-0">
-              <h3 className="font-display font-bold text-lg">
-                {panelView === "form"
-                  ? "現場情報を投稿"
-                  : `現場一次情報${notes.length > 0 ? ` (${notes.length}件)` : ""}`}
-              </h3>
-              <button
-                type="button"
-                onClick={onToggle}
-                aria-label="閉じる"
-                className="sb-icon-btn"
-              >
-                ✕
-              </button>
-            </div>
-
-            {panelView === "form" && pendingLocation ? (
-              <FieldNoteForm
-                variant="inline"
-                lat={pendingLocation.lat}
-                lng={pendingLocation.lng}
-                submitting={submitting}
-                error={error}
-                onSubmit={onSubmitForm}
-                onClose={onCancelForm}
-              />
-            ) : (
-              <div className="overflow-y-auto flex-1 divide-y divide-gray-100">
-                <p className="p-3 text-sm text-ink-sub bg-wash border-b border-rule">
-                  💡 地図をダブルクリック(PC)/長押し(モバイル)して新規投稿できます
-                </p>
-                {notes.length === 0 ? (
-                  <p className="p-4 text-sm text-ink-sub text-center">
-                    現在、投稿されている一次情報はありません
-                  </p>
-                ) : (
-                  notes.map((note) => {
-                    const meta = FIELD_NOTE_CATEGORY_META[note.category];
-                    return (
-                      <div key={note.id} className="p-3 space-y-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleFocus(note)}
-                          className="block w-full min-h-[var(--sb-ctl-h)] text-left space-y-1.5"
-                        >
-                          <span className="inline-block text-sm font-medium px-2 py-0.5 rounded-full bg-wash text-ink border border-chip-line">
-                            {meta.label}
-                          </span>
-                          <p className="text-sm text-ink whitespace-pre-wrap break-words">
-                            {note.comment}
-                          </p>
-                          <p className="text-sm text-ink-sub">
-                            {note.authorName || "不明"} ・ {formatFieldNoteRelativeTime(note.createdAt)}
-                          </p>
-                        </button>
-                        {onResolveFieldNote && (
-                          <button
-                            type="button"
-                            onClick={() => onResolveFieldNote(note.id)}
-                            className="sb-btn w-full"
-                          >
-                            ✅ 復旧済み
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
-        </>
-      )}
-    </>
-  );
-}
-
 // Inject Leaflet control styles
 function MapStyleInjector() {
   useEffect(() => {
@@ -1311,130 +873,12 @@ export default function Map({
   myStatus = "待機中",
   selfLocationHistory = [],
   selfUid = null,
-  fieldNotes = [],
-  onCreateFieldNote,
-  onResolveFieldNote,
 }: Props) {
   // ハザードマップ/雨雲レーダー/警報注意報のON/OFFボタンはUI整理方針により削除したため、
   // 常時OFF固定。レイヤー本体のコード(Pane構成・z-index調整含む)はそのまま維持している。
   const showHazardMap = false;
   const showRainRadar = false;
   const showWeatherWarnings = false;
-
-  // 一次情報(field_notes)のカテゴリ別 表示/非表示切替ボタンはUI整理方針により
-  // 完全削除したため、カテゴリによる絞り込みは行わず常に全件表示する。
-
-  // 現場情報投稿フォームの状態。地図のダブルクリック/長押しや自分のピンの
-  // 「この場所の情報を入力」ボタンで座標が確定すると開く。
-  const [pendingFieldNoteLocation, setPendingFieldNoteLocation] = useState<{
-    lat: number;
-    lng: number;
-  } | null>(null);
-  const [submittingFieldNote, setSubmittingFieldNote] = useState(false);
-  const [fieldNoteError, setFieldNoteError] = useState("");
-  // 一次情報一覧サイドパネル(PC)/ボトムシート(モバイル)の開閉状態、および
-  // その中身が「一覧」か「投稿フォーム」かのビュー切替。
-  const [fieldNotePanelOpen, setFieldNotePanelOpen] = useState(false);
-  const [fieldNotePanelView, setFieldNotePanelView] = useState<"list" | "form">("list");
-  // 「＋情報投稿」ボタン(左クリック設置モード切り替え)はUI整理方針により削除したため、
-  // 左クリック設置モードは常時OFF固定。PC右クリック/モバイルタップの導線は影響を受けない。
-  const fieldNotePlacementMode = false;
-  // 一覧クリックでの「該当ピンへフォーカス」用に、各field_noteのMarkerインスタンスを保持
-  const fieldNoteMarkerRefs = useRef<Record<string, L.Marker | null>>({});
-
-  // モバイルの「ここに情報を投稿」確認バブル(MobileDraftConfirmBubble)を
-  // React Portalで描画する先。地図(MapContainer)の外側の兄弟要素として
-  // レンダリングし、Leafletのtransformが作るスタッキングコンテキストの
-  // 影響を受けずに最前面へ確実に表示できるようにする。
-  const [mobileConfirmPortalEl, setMobileConfirmPortalEl] = useState<HTMLDivElement | null>(null);
-
-  // PC(デスクトップ)幅かどうか。Tailwindの sm ブレークポイント(640px)に合わせる。
-  // PCでは投稿フォームをサイドパネルに埋め込み、モバイルでは全画面モーダルとして
-  // 表示するため、どちらの体裁で開くかをこれで判定する。
-  const [isDesktopViewport, setIsDesktopViewport] = useState(false);
-  useEffect(() => {
-    function updateViewport() {
-      setIsDesktopViewport(window.innerWidth >= 640);
-    }
-    updateViewport();
-    window.addEventListener("resize", updateViewport);
-    return () => window.removeEventListener("resize", updateViewport);
-  }, []);
-
-  // 実際の投稿フォーム(PCはサイドパネルのformビュー、モバイルは全画面モーダル)を
-  // 表示するかどうか。モバイルの「シングルタップ」経由では、タップ直後はまだ
-  // フォームを開かず、仮ピン+確認ポップアップ(「ここに情報を投稿」ボタン)だけを
-  // 出す2段階フローにするため、pendingFieldNoteLocationの有無とは別に持つ。
-  const [fieldNoteComposerOpen, setFieldNoteComposerOpen] = useState(false);
-
-  // 投稿位置が確定し、フォームを即座に開く場合の共通処理(PCの右クリック/
-  // 「＋情報投稿」設置モードでの左クリック/自分の現在地ピンの「この場所の情報を
-  // 入力」ボタンから使う。これらはいずれもユーザーの意図が明確なため、
-  // モバイルのシングルタップのような確認ステップを挟まない)。
-  // useCallbackで参照を安定させ、FieldNoteMapInteractionHandler側の
-  // useMapEvent登録が(このMapコンポーネント自体は他の状態変化で高頻度に
-  // 再レンダリングされるにも関わらず)不要に再登録されないようにしている。
-  const openFieldNoteComposer = useCallback(
-    (lat: number, lng: number) => {
-      setFieldNoteError("");
-      setPendingFieldNoteLocation({ lat, lng });
-      setFieldNoteComposerOpen(true);
-      if (isDesktopViewport) {
-        setFieldNotePanelView("form");
-        setFieldNotePanelOpen(true);
-      }
-    },
-    [isDesktopViewport]
-  );
-
-  // モバイルのシングルタップ用: タップした位置に仮ピンを立てて「ここに情報を
-  // 投稿」の確認ポップアップだけを表示する(フォームはまだ開かない)。誤タップで
-  // いきなり投稿フォームが全画面表示されるのを避けるための中間確認ステップ。
-  const placeMobileDraftPin = useCallback((lat: number, lng: number) => {
-    setFieldNoteError("");
-    setPendingFieldNoteLocation({ lat, lng });
-    setFieldNoteComposerOpen(false);
-  }, []);
-
-  // 確認ポップアップの「ここに情報を投稿」ボタン押下時: 位置はそのままに、
-  // 実際の投稿フォーム(モバイル全画面モーダル)を開く。
-  const confirmMobileDraftPin = useCallback(() => {
-    setFieldNoteComposerOpen(true);
-  }, []);
-
-  function closeFieldNoteComposer() {
-    setPendingFieldNoteLocation(null);
-    setFieldNoteError("");
-    setFieldNotePanelView("list");
-    setFieldNoteComposerOpen(false);
-  }
-
-  async function handleSubmitFieldNote(input: {
-    category: FieldNoteCategory;
-    comment: string;
-    tags?: string[];
-    contactInfo?: string;
-  }) {
-    if (!pendingFieldNoteLocation || !onCreateFieldNote) return;
-    setSubmittingFieldNote(true);
-    setFieldNoteError("");
-    try {
-      await onCreateFieldNote({
-        lat: pendingFieldNoteLocation.lat,
-        lng: pendingFieldNoteLocation.lng,
-        category: input.category,
-        comment: input.comment,
-        tags: input.tags,
-        contactInfo: input.contactInfo,
-      });
-      closeFieldNoteComposer();
-    } catch (err) {
-      console.error("[FieldNote] failed to submit:", err);
-      setFieldNoteError("投稿に失敗しました。もう一度お試しください。");
-    } finally {
-      setSubmittingFieldNote(false);
-    }
-  }
 
   // 「経路を見る」で選択中のクルーID。nullの間は経路非表示。SELF_ROUTE_IDの場合は
   // 自分自身の移動経路を表示する。
@@ -1548,96 +992,6 @@ export default function Map({
     <>
       <MapStyleInjector />
 
-      {/* 地図左上のカテゴリ絞り込みボタン(現場一次情報の表示/非表示切替)、および
-          気象・災害系(ハザードマップ/雨雲レーダー/警報注意報)のトグルボタンは
-          いずれもUI整理方針により完全削除した(タイルレイヤー自体もshow系stateが
-          常にfalseのため描画されない)。 */}
-
-      {/* クルー移動経路の表示状態インフォメーションバー。
-          「表示中」の告知と「非表示」操作を1つのコンパクトなバーに集約し、
-          クルーポップアップ側には同じ操作の重複ボタンを置かない(二重表示防止)。
-          配置は地図右上(ズームコントロール/半径プリセットと被らない位置)。 */}
-      {(activeRouteCrew || activeRouteCrewId === SELF_ROUTE_ID) && (
-        <div
-          className="absolute right-1.5 sm:right-16 top-[calc(var(--sb-map-top,0px)+6px)] z-[2000] sb-panel text-ink px-3 py-2 flex flex-col gap-2 pointer-events-auto max-w-[calc(100%-0.75rem)] sm:max-w-xs"
-        >
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <span className="text-sm font-bold whitespace-nowrap truncate min-w-0">
-              📍 {activeRouteCrewId === SELF_ROUTE_ID ? "自分" : activeRouteCrew?.name} の経路を表示中
-            </span>
-            <button
-              onClick={() => setActiveRouteCrewId(null)}
-              title="経路を非表示にする"
-              aria-label="経路を非表示にする"
-              className="sb-icon-btn ml-auto !w-[var(--sb-icon-size)]"
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* 日付・期間選択: 今日/昨日/日付指定。location_historiesから
-              選択した日の分だけを取得するため、複数日の経路が混ざって
-              1本の線になることはない。 */}
-          <div className="flex items-center gap-1 flex-wrap">
-            {(
-              [
-                { mode: "today" as const, label: "今日" },
-                { mode: "yesterday" as const, label: "昨日" },
-                { mode: "custom" as const, label: "日付指定" },
-              ]
-            ).map(({ mode, label }) => (
-              <button
-                key={mode}
-                onClick={() => setRouteDateMode(mode)}
-                aria-pressed={routeDateMode === mode}
-                className="sb-chip"
-              >
-                {label}
-              </button>
-            ))}
-            {routeDateMode === "custom" && (
-              <input
-                type="date"
-                value={routeCustomDate}
-                max={todayDateKey()}
-                onChange={(e) => setRouteCustomDate(e.target.value || todayDateKey())}
-                className="sb-input !w-auto"
-              />
-            )}
-          </div>
-
-          {isRouteLoading ? (
-            <p className="text-sm text-ink-sub">
-              {historicalLoading || !isRoadRoutingEnabled(APP_MODE) ? "読み込み中..." : "道路に沿って経路を補間中..."}
-            </p>
-          ) : effectiveRoutePath.length === 0 ? (
-            <p className="text-sm text-ink-sub">この日の記録はありません</p>
-          ) : (
-            <p className="text-sm text-ink-sub leading-tight">
-              {isRoadRoutingEnabled(APP_MODE) ? "薄い実線=推定経路(道路補間) / " : ""}破線=データ欠損区間(直線で表示)
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* 雨雲レーダーのタイムスライダー・再生コントロール - 地図下部中央に配置 */}
-      {showRainRadar && rainRadarFrames.length > 0 && radarFrameIndex !== null && (
-        <RainRadarTimeControl
-          frames={rainRadarFrames}
-          nowIndex={rainRadarNowIndex}
-          selectedIndex={radarFrameIndex}
-          onSelectIndex={setRadarFrameIndex}
-        />
-      )}
-
-      {/* 駐車・駐停車の凡例ボックス(地図右上)はUI整理方針により削除した。 */}
-
-      {/* MobileDraftConfirmBubbleのポータル先。地図(MapContainer)の兄弟要素として
-          配置することで、地図内部のtransformによるスタッキングコンテキストの
-          影響を受けずに最前面(z-[3000])に表示できる。pointer-events-noneで
-          普段は透過し、ポータルされた子要素側でpointer-events-autoを指定する。 */}
-      <div ref={setMobileConfirmPortalEl} className="absolute inset-0 z-[3000] pointer-events-none" />
-
       <MapContainer
         center={center}
         // 東京中心・半径30km圏内(一都三県メイン)がバランスよく収まるズームレベル
@@ -1647,11 +1001,7 @@ export default function Map({
         touchZoom={true}
         doubleClickZoom={true}
         zoomControl={false}
-        // モバイルの長押し(Map.TapHoldによる'contextmenu'イベントのシミュレーション)は
-        // 端末・ブラウザによって発火が不安定だったため、現場情報投稿の導線として
-        // 採用するのをやめた(モバイルは下のFieldNoteMapInteractionHandlerで
-        // 「シングルタップ」に一本化)。tapHold自体を明示的にfalseにして、
-        // モバイルで意図せず'contextmenu'が発火することも無くしておく。
+        // 長押しの contextmenu シミュレーションは端末によって不安定なため使わない
         tapHold={false}
         className="h-full w-full pointer-events-auto"
         style={{
@@ -1688,38 +1038,6 @@ export default function Map({
       )}
       {/* 半径プリセットボタン(1km/5km/10km/30km) - 直感的なズーム操作用 */}
       <RadiusPresetControl />
-      {/* 現場一次情報の投稿位置指定:
-          - PC: 右クリックで常時即座にフォームを開く。「＋情報投稿」ON時は
-            通常の左クリックでも同様に指定できる。
-          - モバイル: シングルタップで仮ピン+確認ポップアップを表示(長押しは廃止)。 */}
-      {onCreateFieldNote && (
-        <FieldNoteMapInteractionHandler
-          isDesktopViewport={isDesktopViewport}
-          placementModeActive={fieldNotePlacementMode}
-          onDesktopPick={openFieldNoteComposer}
-          onMobileTap={placeMobileDraftPin}
-        />
-      )}
-      {/* 「＋情報投稿」ボタン(PC向けの左クリック設置モード切り替え)はUI整理方針により
-          削除した。PCは右クリック、モバイルはシングルタップで投稿位置を指定する
-          導線(FieldNoteMapInteractionHandler)はそのまま利用できる。 */}
-      {/* 現場一次情報の一覧/投稿フォームパネル(PCサイドパネル/モバイルボトムシート) */}
-      <FieldNoteSidePanel
-        notes={fieldNotes}
-        open={fieldNotePanelOpen}
-        onToggle={() => {
-          setFieldNotePanelOpen((v) => !v);
-          setFieldNotePanelView("list");
-        }}
-        markerRefs={fieldNoteMarkerRefs}
-        onResolveFieldNote={onResolveFieldNote}
-        panelView={fieldNotePanelView}
-        pendingLocation={pendingFieldNoteLocation}
-        submitting={submittingFieldNote}
-        error={fieldNoteError}
-        onSubmitForm={handleSubmitFieldNote}
-        onCancelForm={closeFieldNoteComposer}
-      />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -1846,16 +1164,6 @@ export default function Map({
                     移動経路を記録中です
                   </p>
                 )}
-                {/* 現在地での通行止め・現場コメント投稿(モバイルの主要な投稿導線)。
-                    PCではダブルクリックでも投稿できるが、ここからも同じ位置で開ける。 */}
-                {onCreateFieldNote && (
-                  <button
-                    onClick={() => openFieldNoteComposer(selfPosition.lat, selfPosition.lng)}
-                    className="sb-btn w-full"
-                  >
-                    ⛔ この場所の情報を入力
-                  </button>
-                )}
               </div>
             </Popup>
           </Marker>
@@ -1971,133 +1279,6 @@ export default function Map({
           </Popup>
         </Marker>
       )}
-
-      {/* 投稿位置の仮ピン。PCの右クリック/自分のピンの「この場所の情報を入力」/
-          モバイルのシングルタップで投稿位置が確定すると表示され、投稿フォームが
-          開いている間はその場所に固定表示され続ける。投稿完了・キャンセル
-          (パネル/モーダル/確認バブルを閉じる)のいずれでもpendingFieldNoteLocation
-          がnullになり自動的に消える。常にinteractive={false}にして、下にある
-          地図のクリック/右クリック操作を妨げないようにする(モバイルの確認用
-          「ここに情報を投稿」ボタンは、下のMobileDraftConfirmBubbleとして
-          地図の外側にポータル描画される別要素なので、こちらには影響しない)。 */}
-      {pendingFieldNoteLocation && isValidCoordinate(pendingFieldNoteLocation.lat, pendingFieldNoteLocation.lng) && (
-        <Marker
-          // 座標が変わるたびに必ず新規のMarker DOMとして描画させ、「位置更新のみで
-          // 見た目の再描画が反映されない」ケースを避けるためkeyに座標を含める
-          // (再度タップ/右クリックして違う場所に打ち直した場合も確実に追従させる)。
-          key={`field-note-draft-${pendingFieldNoteLocation.lat}-${pendingFieldNoteLocation.lng}`}
-          position={[pendingFieldNoteLocation.lat, pendingFieldNoteLocation.lng]}
-          icon={tempFieldNoteIcon}
-          interactive={false}
-          keyboard={false}
-        />
-      )}
-
-      {/* モバイルのシングルタップ直後(まだ投稿フォームを開いていない確認段階)に
-          表示する「ここに情報を投稿」確認バブル。Leaflet標準のPopupは地図の
-          transform(translate3d)が作るスタッキングコンテキストに閉じ込められて
-          しまい、z-indexをどれだけ上げても地図の外側にある他の固定UI(気象トグル
-          等、z-[1000])より手前に出せず、タップが奪われてしまう問題があった。
-          そのためLeafletのPopup機構は使わず、地図の外側(MapContainerの兄弟)に
-          用意したポータル先へReact Portalで描画することで、他の固定UIと同じ
-          スタッキングコンテキストで確実に最前面(z-[3000])に出せるようにしている。 */}
-      {pendingFieldNoteLocation && !isDesktopViewport && !fieldNoteComposerOpen && onCreateFieldNote && (
-        <MobileDraftConfirmBubble
-          lat={pendingFieldNoteLocation.lat}
-          lng={pendingFieldNoteLocation.lng}
-          portalContainer={mobileConfirmPortalEl}
-          onConfirm={confirmMobileDraftPin}
-          onDismiss={closeFieldNoteComposer}
-        />
-      )}
-
-      {/* 現場一次情報(field_notes): 通行止め・現場コメント等。
-          activeのもののみ渡される想定(復旧済みは呼び出し側のsubscribeで既に除外)。
-          ポップアップの「復旧済み」ボタン押下で即座にstatusを更新し、
-          リアルタイム購読側の更新でこの一覧からも消える。 */}
-      {fieldNotes
-        .filter((note) => isValidCoordinate(note.lat, note.lng))
-        .map((note) => {
-          const meta = FIELD_NOTE_CATEGORY_META[note.category];
-          return (
-            <Marker
-              key={note.id}
-              position={[note.lat, note.lng]}
-              icon={getFieldNoteIcon(note.category)}
-              ref={(instance) => {
-                fieldNoteMarkerRefs.current[note.id] = instance;
-              }}
-            >
-              <Popup>
-                <div className="space-y-1.5 w-56">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium px-2 py-0.5 rounded-full bg-wash text-ink border border-chip-line">
-                      {meta.label}
-                    </span>
-                  </div>
-                  {note.name && (
-                    <p className="text-sm font-semibold text-ink">{note.name}</p>
-                  )}
-                  <p className="text-sm text-ink whitespace-pre-wrap break-words">
-                    {note.comment}
-                  </p>
-                  {note.tags && note.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {note.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="text-sm font-medium px-1.5 py-0.5 rounded-full bg-wash text-ink-sub border border-chip-line"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {note.contactInfo && (
-                    <p className="text-sm text-ink-sub whitespace-pre-wrap break-words">
-                      📞 {note.contactInfo}
-                    </p>
-                  )}
-                  {/* ユーザーが自由に追加したカスタム項目(電波情報・駐車場情報等)を
-                      「項目名: 内容」のリストとして表示する。 */}
-                  {note.customFields && note.customFields.length > 0 && (
-                    <dl className="text-sm text-ink-sub space-y-1 border-t border-gray-100 pt-1.5">
-                      {note.customFields.map((field, i) => (
-                        <div key={`${field.key}-${i}`} className="flex gap-1">
-                          <dt className="font-medium text-ink-sub flex-shrink-0">{field.key}:</dt>
-                          <dd className="whitespace-pre-wrap break-words">{field.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  <div className="text-sm text-ink-sub space-y-0.5">
-                    <p>投稿者: {note.authorName || "不明"}</p>
-                    <p>
-                      {note.createdAt?.toDate?.()
-                        ? note.createdAt.toDate().toLocaleString("ja-JP", {
-                            year: "numeric",
-                            month: "2-digit",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "日時不明"}
-                      {" "}({formatFieldNoteRelativeTime(note.createdAt)})
-                    </p>
-                  </div>
-                  {onResolveFieldNote && (
-                    <button
-                      onClick={() => onResolveFieldNote(note.id)}
-                      className="sb-btn w-full"
-                    >
-                      ✅ 復旧済み
-                    </button>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
-          );
-        })}
 
       {incidents
         .filter((incident) => isValidCoordinate(incident.latitude, incident.longitude))
@@ -2242,22 +1423,6 @@ export default function Map({
       })}
       </MapContainer>
 
-      {/* モバイル(狭幅)では全画面モーダルとして投稿フォームを表示する。
-          PC(デスクトップ幅)では代わりにFieldNoteSidePanel内に埋め込み表示される
-          (openFieldNoteComposerがisDesktopViewportに応じて出し分けている)。
-          fieldNoteComposerOpenも条件に含めることで、モバイルのシングルタップ
-          直後(まだ「ここに情報を投稿」ボタンを押していない確認段階)では
-          このモーダルをいきなり開かず、上の確認ポップアップだけを表示する。 */}
-      {pendingFieldNoteLocation && onCreateFieldNote && !isDesktopViewport && fieldNoteComposerOpen && (
-        <FieldNoteForm
-          lat={pendingFieldNoteLocation.lat}
-          lng={pendingFieldNoteLocation.lng}
-          submitting={submittingFieldNote}
-          error={fieldNoteError}
-          onSubmit={handleSubmitFieldNote}
-          onClose={closeFieldNoteComposer}
-        />
-      )}
     </>
   );
 }

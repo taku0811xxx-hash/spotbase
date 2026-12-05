@@ -10,11 +10,7 @@ const ORG_SCOPED_COLLECTIONS = [
   "users",
   "pins",
   "dispatch_records",
-  "field_records",
-  "spot_reports",
-  "activity_logs",
   "incidents",
-  "field_notes",
   "user_locations",
   "location_histories",
   "site_annotations",
@@ -29,6 +25,7 @@ const ORG_SCOPED_COLLECTIONS = [
   "site_proposals",
   "ai_usage_logs",
 ];
+// 廃止した field_notes / field_records / activity_logs / spot_reports は含めない(削除予定のダミーデータ)。
 // site_overview_cache は含めない: OpenStreetMap から取り直せる派生データ(期限付きキャッシュ)で、
 // 復元する価値がなく、バックアップを大きくするだけのため。
 

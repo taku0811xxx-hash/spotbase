@@ -7,12 +7,15 @@ import {
   sendEmailVerification,
 } from "firebase/auth";
 import { auth } from "./firebase";
+import { clearAllDrafts } from "./recordDraft";
 
 export async function login(email: string, password: string) {
   await signInWithEmailAndPassword(auth, email, password);
 }
 
 export async function logout() {
+  // 端末内の記録の下書きを消す(共用の端末で次の人に残さない)
+  if (typeof window !== "undefined") clearAllDrafts(window.localStorage);
   await signOut(auth);
 }
 

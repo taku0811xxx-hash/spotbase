@@ -11,6 +11,7 @@ import { COMMON_FIELDS, kindLabel, TYPE_FIELDS, type RecordKind } from "@/lib/re
 import { canModifyRecord, groupVisits } from "@/lib/recordModel";
 import { StorageFileLink, StorageImage } from "@/components/StorageFile";
 import RecordForm from "./RecordForm";
+import ContactHistory from "./ContactHistory";
 
 const ALERT_KEYS = ["cautions", "nearMiss"];
 
@@ -124,6 +125,7 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
       <button type="button" className="sb-btn w-full" onClick={() => setForm({})}>＋ この場所に記録を追加</button>
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {records === null && <p className="text-ink-sub">読み込み中...</p>}
+      <ContactHistory records={records ?? []} />
       {records !== null && !error && visits.length === 0 && <p className="text-ink-sub">訪問記録はまだありません</p>}
       {visits.map((visit) => (
         <section key={visit.key} className="space-y-2">

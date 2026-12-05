@@ -13,19 +13,16 @@ test("手動の登録・位置を変えた編集は実行する", () => {
 test("位置が変わらない編集は実行しない", () => {
   assert.equal(shouldPrefetch("manual-edit", false), false);
 });
-for (const route of ["dispatch-prefill", "dispatch-sync", "quick", undefined]) {
+for (const route of ["dispatch-prefill", "quick", undefined]) {
   test(`${route ?? "経路の指定なし"} は実行しない`, () => {
     assert.equal(shouldPrefetch(route, true), false);
   });
 }
 // pins.ts は Firebase を読み込むため直接実行できないので、呼び出し側の指定をソースで確認する
-test("呼び出し側: 入力画面は経路を指定し、自動生成と簡易登録は取得しない", () => {
+test("呼び出し側: 入力画面は経路を指定し、簡易登録は取得しない", () => {
   const form = read("components/PinForm.tsx");
   assert.match(form, /"manual-edit"\)/);
   assert.match(form, /initialPosition \? "dispatch-prefill" : "manual-register"/);
-  const sync = read("lib/pinSync.ts");
-  assert.equal(sync.match(/"dispatch-sync"\)/g)?.length, 1);
-  assert.doesNotMatch(sync, /"manual-/);
   const pins = read("lib/pins.ts");
   const quick = pins.slice(pins.indexOf("function createQuickPin"), pins.indexOf("export type UpdatePinInput"));
   assert.doesNotMatch(quick, /prefetchSiteOverview/);

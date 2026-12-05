@@ -6,6 +6,31 @@ export const MAX_RECORD_DRAWINGS = 10;
 export const MAX_CAPTION = 200;
 export const RECORD_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
 
+export const MAX_CONTACTS = 10;
+export const CONTACT_LIMITS = { name: 100, role: 100, phone: 40, email: 200, memo: 300 } as const;
+export type Contact = { name: string; role: string; phone: string; email: string; memo: string };
+const PHONE_CHARS = /^[0-9０-９+＋()（）‐−ー－ -]*$/;
+const EMAIL_FORM = /^[^\s@]+@[^\s@]+$/;
+
+// 空の行は捨てる。形や長さが合わなければ null。
+function parseContacts(v: unknown): Contact[] | null {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > MAX_CONTACTS) return null;
+  const out: Contact[] = [];
+  for (const item of v) {
+    if (!item || typeof item !== "object") return null;
+    const c = {} as Contact;
+    for (const key of Object.keys(CONTACT_LIMITS) as (keyof Contact)[]) {
+      const value = (item as Record<string, unknown>)[key] ?? "";
+      if (typeof value !== "string" || value.length > CONTACT_LIMITS[key]) return null;
+      c[key] = value.trim();
+    }
+    if (!PHONE_CHARS.test(c.phone) || (c.email && !EMAIL_FORM.test(c.email))) return null;
+    if (Object.values(c).some(Boolean)) out.push(c);
+  }
+  return out;
+}
+
 export type RecordSchema = {
   kinds: readonly string[];
   commonKeys: readonly string[];
@@ -21,6 +46,7 @@ export type RecordContent = {
   typeFields: Record<string, string>;
   photos: { path: string; caption: string }[];
   drawings: { path: string; fileName: string }[];
+  contacts: Contact[]; // 記録と同じ公開範囲。AIの入力・site_stats・下見シートには入れない
 };
 
 export function isVisitDate(v: unknown): v is string {
@@ -58,7 +84,8 @@ export function parseRecordContent(
   }
   const common = textMap(b.common, schema.commonKeys);
   const typeFields = textMap(b.typeFields, schema.typeKeys(b.kind));
-  if (!common || !typeFields) return null;
+  const contacts = parseContacts(b.contacts);
+  if (!common || !typeFields || !contacts) return null;
 
   const inPrefix = (p: unknown): p is string =>
     typeof p === "string" && p.length <= 700 && p.startsWith(pathPrefix) &&
@@ -79,7 +106,7 @@ export function parseRecordContent(
   if (!photos || !drawings) return null;
   return {
     kind: b.kind, visitDate: b.visitDate, visibility: b.visibility, productionId,
-    common, typeFields, photos, drawings,
+    common, typeFields, photos, drawings, contacts,
   };
 }
 

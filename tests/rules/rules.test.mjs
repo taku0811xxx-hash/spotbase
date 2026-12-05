@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 // Firestore / Storage ルールの単体テスト。実行: npm run test:rules
 // (firebase emulators:exec が firestore・storage エミュレータを起動してから node --test を実行する)
 import { test, before, after, beforeEach } from "node:test";
@@ -209,15 +210,58 @@ test("組織あり: user_locations / location_histories に他組織のIDや他�
   await assertFails(db.doc("location_histories/alice_2026-01-01").set({ organizationId: "orgB" }, { merge: true }));
   await assertFails(db.doc("user_locations/alice").delete());
 });
-test("組織あり: pins/field_notes の同組織の正常操作は従来どおり", async () => {
+test("組織あり: pins の同組織の正常操作は従来どおり", async () => {
   const a = env.authenticatedContext("alice").firestore();
   await assertSucceeds(a.doc("pins/np").set({ organizationId: "orgA", category: "記者", title: "t" }));
   await assertSucceeds(a.doc("pins/np").get());
-  await assertSucceeds(a.doc("field_notes/n1").set({ organizationId: "orgA", text: "x" }));
   await assertSucceeds(env.authenticatedContext("admin").firestore().doc("pins/np").get());
   await assertFails(env.authenticatedContext("bob").firestore().doc("pins/np").get());
 });
 
+
+// ================= 廃止した旧コレクション =================
+for (const c of ["field_notes", "field_records", "activity_logs", "spot_reports"]) {
+  test(`廃止: ${c} は作成者・管理者とも読み書きできない`, async () => {
+    const doc = { organizationId: "orgA", category: "記者", authorUid: "alice", createdByUid: "alice" };
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${c}/old`).set(doc));
+    for (const uid of ["alice", "admin"]) {
+      const db = env.authenticatedContext(uid).firestore();
+      await assertFails(db.doc(`${c}/old`).get());
+      await assertFails(db.collection(c).where("organizationId", "==", "orgA").get());
+      await assertFails(db.doc(`${c}/new-${uid}`).set(doc));
+      await assertFails(db.doc(`${c}/old`).update({ text: "x" }));
+      await assertFails(db.doc(`${c}/old`).delete());
+    }
+  });
+}
+
+// ================= 作成者・作成日時などの書き換え禁止 =================
+const FIXED = [
+  ["dispatch_records", ["createdBy", "createdAt", "category", "recordedBy", "publishedAt"]],
+  ["pins", ["category", "recordedBy", "recordedAt"]],
+  ["incidents", ["createdBy", "createdAt"]],
+];
+for (const [c, keys] of FIXED) {
+  test(`書き換え禁止: ${c} の ${keys.join("・")} は本人・管理者とも変えられない`, async () => {
+    const doc = { organizationId: "orgA", category: "記者", ...Object.fromEntries(keys.filter((k) => k !== "category").map((k) => [k, "v1"])) };
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${c}/fixed`).set(doc));
+    for (const uid of ["alice", "admin"]) {
+      const ref = env.authenticatedContext(uid).firestore().doc(`${c}/fixed`);
+      for (const k of keys) {
+        await assertFails(ref.update({ [k]: "v2" }));
+        await assertFails(ref.update({ [k]: firebase.firestore.FieldValue.delete() }));
+      }
+      await assertSucceeds(ref.update({ memo: uid }));
+    }
+  });
+}
+test("公開日時: 未設定の出動記録には一度だけ設定できる", async () => {
+  await env.withSecurityRulesDisabled((ctx) =>
+    ctx.firestore().doc("dispatch_records/draft").set({ organizationId: "orgA", category: "記者", status: "draft" }));
+  const ref = env.authenticatedContext("alice").firestore().doc("dispatch_records/draft");
+  await assertSucceeds(ref.update({ status: "published", publishedAt: firebase.firestore.FieldValue.serverTimestamp() }));
+  await assertFails(ref.update({ publishedAt: firebase.firestore.FieldValue.serverTimestamp() }));
+});
 
 // ================= site_annotations(事前確認の現場メモ) =================
 const TS = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -390,11 +434,7 @@ const OWNED = { organizationId: "orgA", category: "記者", uid: "alice", author
 const IMMUTABLE_ORG = [
   ["pins", "x", { title: "n" }],
   ["dispatch_records", "x", { notes: "n" }],
-  ["field_records", "x", { title: "n" }],
-  ["spot_reports", "x", { title: "n" }],
-  ["activity_logs", "x", { detail: "n" }],
   ["incidents", "x", { status: "n" }],
-  ["field_notes", "x", { status: "resolved" }],
   ["user_locations", "alice", { name: "n" }],
   ["location_histories", "alice_2026-01-01", { path: [] }],
 ];
@@ -595,6 +635,22 @@ test("記録・作品マスタ・site_stats: 同じ組織は閲覧でき、ク�
     await assertFails(db.doc("productions/new").set({ organizationId: "orgA", name: "x" }));
     await assertFails(db.doc("productions/w1").update({ name: "x" }));
   }
+});
+
+test("連絡先: 秘匿の記録の連絡先は、本人と管理者以外は読めない(直接取得・一覧とも)。誰も直接は書けない", async () => {
+  const contacts = [{ name: "担当", role: "警備", phone: "090-0000-0000", email: "", memo: "" }];
+  await env.withSecurityRulesDisabled((ctx) =>
+    ctx.firestore().doc("visit_records/withContact").set(rec({ visibility: "secret", contacts })));
+  const of = (uid) => env.authenticatedContext(uid).firestore();
+  const ref = (uid) => of(uid).doc("visit_records/withContact");
+  await assertSucceeds(ref("alice").get());
+  await assertSucceeds(ref("admin").get());
+  for (const uid of ["carol", "bob"]) await assertFails(ref(uid).get());
+  const all = () => of("carol").collection("visit_records").where("organizationId", "==", "orgA").where("siteId", "==", "p1");
+  await assertFails(all().get());
+  const open = await assertSucceeds(all().where("visibility", "==", "org").where("deletedAt", "==", null).get());
+  assert.equal(open.docs.some((d) => d.id === "withContact"), false);
+  for (const uid of ["alice", "admin"]) await assertFails(ref(uid).update({ contacts: [] }));
 });
 
 // ================= Storage: 記録の写真と秘匿の連動 =================
