@@ -95,6 +95,10 @@ const SiteListStats =
   process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
     ? dynamic(() => import("@/components/records/SiteListStats"), { ssr: false })
     : null;
+const StaleFilterChip =
+  process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
+    ? dynamic(() => import("@/components/records/StaleFilterChip"), { ssr: false })
+    : null;
 const renderPinMeta = SiteListStats ? (pin: Pin) => <SiteListStats siteId={pin.id} /> : undefined;
 
 export default function Home() {
@@ -159,6 +163,7 @@ export default function Home() {
   const [selectedLocationFilter, setSelectedLocationFilter] = useState<string | null>(null);
 
   // 属性絞り込み(タグ/図面有無/最終更新日)。フリーワード検索(query)とは別枠。
+  const [staleIds, setStaleIds] = useState<Set<string> | null>(null);
   const [attributeFilters, setAttributeFilters] = useState<PinAttributeFilters>(
     DEFAULT_PIN_ATTRIBUTE_FILTERS
   );
@@ -877,8 +882,8 @@ export default function Home() {
 
   // 属性絞り込み(タグ/図面有無/最終更新日)適用 - フリーワード検索の結果にさらに絞り込む
   const filteredByAttributes = useMemo(
-    () => filterPinsByAttributes(filtered, attributeFilters),
-    [filtered, attributeFilters]
+    () => filterPinsByAttributes(filtered, attributeFilters).filter((p) => !staleIds || staleIds.has(p.id)),
+    [filtered, attributeFilters, staleIds]
   );
 
   // ロケーションフィルター適用 - parentLocation が選択されている場合のみフィルタリング
@@ -1173,11 +1178,14 @@ export default function Home() {
               onNewSiteRecord={() => setShowSiteRecordForm(true)}
               search={searchBar}
               filter={
-                <PinAttributeFilter
-                  filters={attributeFilters}
-                  onChange={setAttributeFilters}
-                  matchCount={filteredByAttributes.length}
-                />
+                <>
+                  <PinAttributeFilter
+                    filters={attributeFilters}
+                    onChange={setAttributeFilters}
+                    matchCount={filteredByAttributes.length}
+                  />
+                  {StaleFilterChip && <StaleFilterChip value={staleIds} onChange={setStaleIds} />}
+                </>
               }
               alert={SHOW_BREAKING_ALERT_BAR && <BreakingAlertBar variant="chip" {...alertProps} />}
             />
@@ -1266,6 +1274,7 @@ export default function Home() {
               onChange={setAttributeFilters}
               matchCount={filteredByAttributes.length}
             />
+            {StaleFilterChip && <StaleFilterChip value={staleIds} onChange={setStaleIds} />}
           </div>
           {geocodeErrorNote}
         </header>

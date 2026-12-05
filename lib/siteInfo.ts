@@ -1,8 +1,9 @@
 // pro: 現場情報のクライアント側。読み取りは Firestore、書き込みは API(authFetch)だけ。
-import { doc, getDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { authFetch } from "./authFetch";
-import type { Section } from "./siteInfoModel";
+import { isStaleSection, type Section } from "./siteInfoModel";
+import { STALE_AFTER_DAYS } from "./siteInfoConfig";
 import type { Proposal } from "./siteSummaryModel";
 
 export type SiteInfo = {
@@ -22,6 +23,15 @@ async function read(collectionName: string, siteId: string) {
 export async function getSiteInfo(siteId: string): Promise<SiteInfo> {
   const [info, proposal] = await Promise.all([read("site_info", siteId), read("site_proposals", siteId)]);
   return { sections: info?.sections ?? {}, proposals: proposal?.sections ?? {} };
+}
+
+// 確定項目のどれかが「要再確認」の場所
+export async function listStaleSiteIds(organizationId: string): Promise<Set<string>> {
+  const snap = await getDocs(query(collection(db, "site_info"), where("organizationId", "==", organizationId)));
+  return new Set(snap.docs
+    .filter((d) => Object.values((d.data().sections ?? {}) as Record<string, Section>)
+      .some((s) => isStaleSection(s, STALE_AFTER_DAYS)))
+    .map((d) => d.id));
 }
 
 export type SectionAction = "save" | "verify" | "apply" | "dismiss";

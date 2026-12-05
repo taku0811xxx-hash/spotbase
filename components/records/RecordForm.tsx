@@ -9,12 +9,13 @@ import { useAuth } from "@/components/AuthProvider";
 import { createQuickPin, getAllPins, searchPins, type Pin } from "@/lib/pins";
 import { geocodeQuery, reverseGeocode, type GeocodeResult } from "@/lib/geocode";
 import { uploadRecordFile } from "@/lib/orgStorage";
-import { createProduction, createRecord, listProductions, updateRecord, type Production, type VisitRecord } from "@/lib/records";
+import { createProduction, createRecord, listProductions, listSiteRecords, updateRecord, type Production, type VisitRecord } from "@/lib/records";
 import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, type FieldDef, type RecordKind } from "@/lib/recordKinds";
 import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, type RecordContent } from "@/lib/recordModel";
 import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
 
+import { draftKey, readDraft, writeDraft } from "@/lib/recordDraft";
 import SimilarPlaces from "@/components/places/SimilarPlaces";
 
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false });
@@ -37,6 +38,14 @@ type Props = {
   onClose: () => void;
   onSaved: (pin: Pin | null, createdPin: boolean) => void;
 };
+
+// 端末内に自動保存する内容(本人の入力だけ。写真・図面のファイルは含めない)
+type Saved = {
+  recordId: string; pinId: string; newPlace: boolean; placeName: string; placeAddress: string; position: Pos | null;
+  kind: RecordKind; productionId: string; newProduction: string; newProductionSecret: boolean | null;
+  visitDate: string; common: Record<string, string>; typeFields: Record<string, string>; secret: boolean;
+};
+const ALREADY_SAVED = "この記録はすでに保存されています";
 
 const today = () => new Date().toLocaleDateString("sv-SE"); // 端末の日付の YYYY-MM-DD
 const newId = () => crypto.randomUUID();
@@ -93,6 +102,84 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const recordId = useRef(record?.id ?? "");
+
+  // 下書きの自動保存。他人の記録の編集では保存しない。
+  const storageKey = profile && user && isAuthor
+    ? draftKey(profile.organizationId, user.uid,
+        record ? `edit:${record.id}` : `new:${initialPin?.id ?? (draft ? `dispatch:${draft.placeName}` : "")}`)
+    : null;
+  const [restorable, setRestorable] = useState<Saved | null>(null);
+  const [checked, setChecked] = useState(false);
+  const noPersist = useRef(false); // 他人の秘匿の記録からコピーした内容は端末に残さない
+  const initialSnapshot = useRef("");
+  const snapshot: Omit<Saved, "recordId" | "pinId"> = {
+    newPlace, placeName, placeAddress, position, kind, productionId, newProduction, newProductionSecret,
+    visitDate, common, typeFields, secret,
+  };
+  const serialized = JSON.stringify([pin?.id ?? "", snapshot]);
+  initialSnapshot.current ||= serialized;
+
+  useEffect(() => {
+    if (!storageKey || checked) return;
+    setRestorable(readDraft<Saved>(window.localStorage, storageKey));
+    setChecked(true);
+  }, [storageKey, checked]);
+
+  useEffect(() => {
+    // 復元するか答えるまでは上書きしない
+    if (!storageKey || !checked || restorable || noPersist.current || serialized === initialSnapshot.current) return;
+    const timer = setTimeout(() => {
+      writeDraft(window.localStorage, storageKey, { ...snapshot, recordId: recordId.current, pinId: pin?.id ?? "" });
+    }, 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 入力内容の変化は serialized で追う
+  }, [storageKey, checked, restorable, serialized]);
+
+  const clearDraft = () => storageKey && window.localStorage.removeItem(storageKey);
+
+  function restore(v: Saved) {
+    const found = v.pinId ? pins.find((p) => p.id === v.pinId) : null;
+    if (v.pinId && !found && !pin) {
+      setError("下書きの場所を読み込み中です。少し待ってから、もう一度お試しください");
+      return;
+    }
+    setError("");
+    if (found) setPin(found);
+    recordId.current ||= v.recordId ?? "";
+    setNewPlace(v.newPlace); setPlaceName(v.placeName); setPlaceAddress(v.placeAddress); setPosition(v.position);
+    if (v.position) setFocus(v.position);
+    setKind(v.kind); setProductionId(v.productionId); setNewProduction(v.newProduction);
+    setNewProductionSecret(v.newProductionSecret); setVisitDate(v.visitDate);
+    setCommon(v.common ?? {}); setTypeFields(v.typeFields ?? {}); setSecret(v.secret);
+    setRestorable(null);
+  }
+
+  // 同じ場所の最新の記録(自分が読めるもの)。写真と秘匿の設定は引き継がない。
+  const [previous, setPrevious] = useState<VisitRecord | null>(null);
+  useEffect(() => {
+    setPrevious(null);
+    if (editing || !pin?.id || !profile || !user) return;
+    let alive = true;
+    listSiteRecords({ organizationId: profile.organizationId, uid: user.uid, isAdmin: profile.accessLevel === "admin" }, pin.id)
+      .then((list) => {
+        const latest = [...list].sort((a, b) =>
+          b.visitDate.localeCompare(a.visitDate) || b.createdAt.toMillis() - a.createdAt.toMillis())[0];
+        if (alive) setPrevious(latest ?? null);
+      })
+      .catch((e) => console.warn("前回の記録の取得に失敗しました", e));
+    return () => { alive = false; };
+  }, [editing, pin?.id, profile, user]);
+
+  function copyPrevious(from: VisitRecord) {
+    const typed = [...Object.values(common), ...Object.values(typeFields)].some((v) => v.trim());
+    if (typed && !window.confirm("入力中の項目を、前回の内容で置き換えますか?")) return;
+    if (from.visibility === "secret" && from.authorUid !== user?.uid) {
+      noPersist.current = true;
+      clearDraft();
+    }
+    setCommon({ ...from.common });
+    if (from.kind === kind) setTypeFields({ ...from.typeFields });
+  }
 
   useEffect(() => {
     if (!profile) return;
@@ -183,11 +270,20 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
         common, typeFields, photos: uploadedPhotos, drawings: allDrawings,
       };
       if (editing) await updateRecord(recordId.current, content);
-      else await createRecord(recordId.current, siteId, content);
+      else {
+        try {
+          await createRecord(recordId.current, siteId, content);
+        } catch (e) {
+          // 前回の送信がサーバーに届いていた場合は、今の内容で上書きする
+          if (!(e instanceof Error && e.message === ALREADY_SAVED)) throw e;
+          await updateRecord(recordId.current, content);
+        }
+      }
+      clearDraft();
       onSaved(target, createdPin);
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : "保存に失敗しました");
+      setError(`${err instanceof Error ? err.message : "保存に失敗しました"}(入力内容は残っています。通信を確認して、もう一度「保存する」を押してください)`);
       setBusy(false);
     }
   }
@@ -202,6 +298,18 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+          {restorable && (
+            <div role="alert" className="sb-card-alert space-y-2 p-3">
+              <p className="font-bold">前回の入力を復元しますか?(写真・図面は選び直してください)</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="sb-btn" onClick={() => restore(restorable)}>復元する</button>
+                <button type="button" className="sb-btn-quiet" onClick={() => { clearDraft(); setRestorable(null); }}>
+                  破棄する
+                </button>
+              </div>
+            </div>
+          )}
+
           <section className="space-y-2">
             <h3 className="font-bold">場所</h3>
             {pin && (
@@ -289,6 +397,18 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
               </p>
             )}
           </section>
+
+          {previous && (
+            <section className="sb-card space-y-1 p-3">
+              <button type="button" className="sb-btn w-full" onClick={() => copyPrevious(previous)}>
+                前回の記録({previous.visitDate})をコピー
+              </button>
+              <p className="text-ink-sub">
+                共通項目と、種別が同じ場合は追加項目を写します。写真と秘匿の設定は引き継ぎません。
+                {previous.visibility === "secret" && "前回は秘匿の記録です。秘匿にするかを確認してください。"}
+              </p>
+            </section>
+          )}
 
           <label className="block">
             <span className="mb-1 block font-bold">訪問日</span>
