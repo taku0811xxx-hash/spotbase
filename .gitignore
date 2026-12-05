@@ -67,3 +67,8 @@ service-account*.json
 /*.pptx
 /*.pdf
 /SPOTBASE_IMPLEMENTATION.md
+
+# build:photo の退避先とロック
+/.build-photo-tmp/
+/.build-photo.lock
+/next.config.ts.spotbase-bak

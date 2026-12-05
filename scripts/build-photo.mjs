@@ -9,16 +9,11 @@
 //   - app/pin/[pinId]       (generateStaticParams 未実装の動的ルート)
 //   - app/dispatch/[id]     (同上)
 // これらはSpotBase本体専用の画面/APIであり、「ここトレ！」では使用しない。
-import { existsSync } from "node:fs";
-import { rename, cp, rm, mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
-import path from "node:path";
+import { withStaging } from "./photo-staging.mjs";
 
-const swaps = [
-  { from: "next.config.ts", to: "next.config.ts.spotbase-bak" },
-  { from: "next.config.photo.ts", to: "next.config.ts", copy: true },
-];
-
+// ビルド中だけ退避するもの。pro専用の画面・API・素材を足すときは、この一覧に1行追加する。
 const excluded = [
   "app/api",
   "app/pin",
@@ -35,66 +30,62 @@ const excluded = [
 // package.json自体はpro側で必要なため、sync中だけ書き換えて必ず元に戻す。
 const PHOTO_IOS_EXCLUDED_PLUGINS = ["@capacitor-community/background-geolocation"];
 
-// app/ 配下にリネームして残すと(例: app/api.excluded)Next.jsがそれも
-// 1つのルートセグメントとして扱ってしまう(アンダースコア始まりのprivate folder以外は
-// 全てルーティング対象になる仕様のため)。そのため app/ の外の一時ディレクトリへ完全に退避する。
-const STAGING_DIR = ".build-photo-tmp";
-const moved = [];
+// app/ 配下にリネームして残すと(例: app/api.excluded)Next.jsがそれも1つのルートセグメントとして
+// 扱ってしまうため、app/ の外の一時ディレクトリ(photo-staging.mjs の STAGING_DIR)へ完全に退避する。
 let packageJsonBackup = null;
-
-async function moveAside(targetPath) {
-  if (!existsSync(targetPath)) return;
-  const dest = path.join(STAGING_DIR, targetPath.replace(/[\\/[\]]/g, "_"));
-  await mkdir(STAGING_DIR, { recursive: true });
-  await rename(targetPath, dest);
-  moved.push({ path: targetPath, dest });
-}
-
-async function restoreAll() {
-  if (packageJsonBackup !== null) {
-    await writeFile("package.json", packageJsonBackup);
-    packageJsonBackup = null;
-  }
-  // next.config.ts を退避元(SpotBase用)に戻す
-  if (existsSync("next.config.ts.spotbase-bak")) {
-    await rm("next.config.ts", { force: true });
-    await rename("next.config.ts.spotbase-bak", "next.config.ts");
-  }
-  // 退避したディレクトリを元の場所へ戻す
-  for (const { path: originalPath, dest } of moved.reverse()) {
-    if (existsSync(dest)) {
-      await rm(originalPath, { recursive: true, force: true });
-      await rename(dest, originalPath);
-    }
-  }
-  await rm(STAGING_DIR, { recursive: true, force: true });
-}
+let child = null;
+let interrupted = null;
 
 function run(cmd, args) {
+  if (interrupted) return Promise.reject(new Error(`${interrupted} で中断しました`));
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: "inherit", env: process.env });
-    child.on("exit", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${cmd} ${args.join(" ")} が終了コード ${code} で失敗しました`));
+    // 中断時に孫プロセスまで止められるよう、別のプロセスグループにする
+    child = spawn(cmd, args, { stdio: ["ignore", "inherit", "inherit"], env: process.env, detached: true });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      child = null;
+      if (code === 0 && !interrupted) resolve();
+      else reject(new Error(interrupted ? `${interrupted} で中断しました` : `${cmd} ${args.join(" ")} が終了コード ${code} で失敗しました`));
     });
   });
 }
 
-async function main() {
+// 中断はビルドを止めるだけにして、復元は通常の終了の流れで1回行う(ビルド中に戻さない)
+function interrupt(reason) {
+  interrupted ??= reason;
+  if (!child) return;
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch {
+    // すでに終了している
+  }
+}
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => interrupt(signal));
+process.on("uncaughtException", (err) => {
+  console.error(err);
+  interrupt("例外");
+  process.exitCode = 1;
+});
+
+async function build(staging) {
   process.env.NEXT_PUBLIC_APP_MODE = "photo";
 
   // next.config.ts を退避し、next.config.photo.ts の内容を next.config.ts として使う
-  await rename("next.config.ts", "next.config.ts.spotbase-bak");
-  await cp("next.config.photo.ts", "next.config.ts");
-
-  for (const path of excluded) {
-    await moveAside(path);
+  await staging.swapConfig("next.config.photo.ts");
+  for (const target of excluded) {
+    await staging.moveAside(target);
   }
 
-  await run("npx", ["next", "build", "--webpack"]);
-
-  if (process.argv.includes("--sync")) {
-    await syncIosWithoutExcludedPlugins();
+  try {
+    await run("npx", ["next", "build", "--webpack"]);
+    if (process.argv.includes("--sync")) {
+      await syncIosWithoutExcludedPlugins();
+    }
+  } finally {
+    if (packageJsonBackup !== null) {
+      await writeFile("package.json", packageJsonBackup);
+      packageJsonBackup = null;
+    }
   }
 }
 
@@ -113,21 +104,10 @@ async function syncIosWithoutExcludedPlugins() {
   await run("npx", ["cap", "sync", "ios"]);
 }
 
-// Ctrl+C等で中断された場合もSpotBase本体の設定/ファイル構成を壊れたまま残さない
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, async () => {
-    await restoreAll();
-    process.exit(1);
-  });
-}
-
-let exitCode = 0;
 try {
-  await main();
+  await withStaging(".", excluded, build);
+  if (interrupted) process.exitCode = 1;
 } catch (err) {
-  exitCode = 1;
+  process.exitCode = 1;
   console.error(`[build-photo] ビルド失敗: ${err.message}`);
-} finally {
-  await restoreAll();
 }
-process.exit(exitCode);
