@@ -1,6 +1,7 @@
 // pro: 公開のランディングページ。photo のビルドでは app/lp と public/lp を退避する(scripts/build-photo.mjs)。
 // アプリのデータは読まない。外部のスクリプト・解析タグ・外部画像は入れない。
 import type { Metadata, Viewport } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { APP_MODE } from "@/lib/config";
@@ -17,7 +18,11 @@ export const metadata: Metadata = {
   description: LP_DESCRIPTION,
   alternates: { canonical: "/lp" },
   robots: { index: true, follow: true },
-  openGraph: { title: LP_TITLE, description: LP_DESCRIPTION, url: "/lp", type: "website", locale: "ja_JP" },
+  openGraph: {
+    title: LP_TITLE, description: LP_DESCRIPTION, url: "/lp", type: "website", locale: "ja_JP",
+    images: [{ url: "/lp/og.jpg", width: 1200, height: 630, alt: "spotbase の地図と現場情報パネル" }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // LPは拡大できるようにする(アプリ画面の設定は変えない)
@@ -44,10 +49,14 @@ const STEPS = [
 ];
 
 const FEATURES = [
-  { title: "地図で探して、記録の有無がすぐ分かる", body: "場所を検索すると、記録のある現場が地図に出ます。縮尺に合わせてピンがまとまり、拡大すると増えていきます。" },
-  { title: "開いた瞬間に、注意事項まで見える", body: "駐車場・電源・通信・許可・注意事項・ヒヤリハット・周辺ロジの7項目。最終確認から1年たつと「要再確認」の印が付きます。" },
-  { title: "訪問ごとに記録。前回をコピーして、変わった点だけ直す", body: "番組・作品と種別を選ぶと、入力項目が切り替わります。連絡先は時系列で残り、窓口が変わっても追えます。" },
-  { title: "AIが案を出し、人が確認して確定する", body: "複数の記録から、AIが重要点を案として要約。確定するまで現場情報は変わらず、変更の履歴も残ります。" },
+  { title: "地図で探して、記録の有無がすぐ分かる", body: "場所を検索すると、記録のある現場が地図に出ます。縮尺に合わせてピンがまとまり、拡大すると増えていきます。",
+    image: { src: "/lp/map.webp", w: 1560, h: 975, split: false, alt: "地図画面。近いピンは件数の丸にまとまり、上部に検索欄がある" } },
+  { title: "開いた瞬間に、注意事項まで見える", body: "駐車場・電源・通信・許可・注意事項・ヒヤリハット・周辺ロジの7項目。最終確認から1年たつと「要再確認」の印が付きます。",
+    image: { src: "/lp/site-info.webp", w: 1560, h: 1480, split: true, alt: "現場情報の7項目。確定と要再確認の印が付いている" } },
+  { title: "訪問ごとに記録。前回をコピーして、変わった点だけ直す", body: "番組・作品と種別を選ぶと、入力項目が切り替わります。連絡先は時系列で残り、窓口が変わっても追えます。",
+    image: { src: "/lp/record.webp", w: 1560, h: 1200, split: true, alt: "中継の入力項目を表示した記録フォームと、訪問の時系列" } },
+  { title: "AIが案を出し、人が確認して確定する", body: "複数の記録から、AIが重要点を案として要約。確定するまで現場情報は変わらず、変更の履歴も残ります。",
+    image: { src: "/lp/ai-proposal.webp", w: 1560, h: 1200, split: true, alt: "AI案(未確認)と「確認して確定」ボタン" } },
 ];
 
 const EXTRAS = [
@@ -62,6 +71,19 @@ const TRUST = [
   ["AIへ送る内容を絞る", "座標や写真は送りません。本文中の電話番号とメールは、伏せ字にしてから送ります。"],
   ["AIは「案」を出すだけ", "人が確認して確定するまで、現場情報は書き換わりません。履歴も残ります。"],
 ];
+
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="border-2 border-ink bg-paper">
+      <div aria-hidden="true" className="flex h-[26px] items-center gap-1.5 border-b border-ink bg-wash px-2.5">
+        <span className="h-[9px] w-[9px] rounded-full bg-chip-line" />
+        <span className="h-[9px] w-[9px] rounded-full bg-rule" />
+        <span className="h-[9px] w-[9px] rounded-full bg-rule" />
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default function LandingPage() {
   if (APP_MODE !== "pro" || !isLpVisible()) notFound();
@@ -104,6 +126,19 @@ export default function LandingPage() {
             </div>
             <p className="mt-5 text-sm text-ink-sub"><Blank k="freePlanShort" /></p>
           </div>
+          <div className="relative min-w-0 flex-[1_1_min(480px,100%)] pb-9">
+            <Frame>
+              {/* 狭い画面では、左側(現場情報パネル)を大きく見せる */}
+              <div className="relative aspect-[4/5] sm:aspect-[16/10]">
+                <Image src="/lp/hero-pc.webp" alt="地図と、注意事項が開いた現場情報パネル" fill loading="eager" fetchPriority="high"
+                  sizes="(max-width: 640px) 200vw, (max-width: 1100px) 100vw, 620px" className="object-cover object-left-top" />
+              </div>
+            </Frame>
+            <div className="absolute right-4 bottom-0 w-[24%] min-w-[110px] overflow-hidden rounded-2xl border-2 border-ink bg-paper">
+              <Image src="/lp/hero-sp.webp" alt="スマホで開いた記録フォーム" width={600} height={1298} loading="eager"
+                sizes="160px" className="h-auto w-full" />
+            </div>
+          </div>
         </section>
 
         <section className={band}>
@@ -142,6 +177,21 @@ export default function LandingPage() {
             <h2 className={`${h2} mt-2 mb-14`}>アプリの画面で、できることを見る。</h2>
             {FEATURES.map((f, i) => (
               <div key={f.title} className={`mb-[72px] flex flex-wrap items-center gap-10 ${i % 2 ? "flex-row-reverse" : ""}`}>
+                <div className="min-w-0 flex-[1_1_min(520px,100%)]">
+                  <Frame>
+                    {f.image.split ? (
+                      // 2列の画面は、狭い画面では左の列だけを大きく見せる(文字を読めるように)
+                      <div className="relative aspect-[2/3] sm:aspect-auto">
+                        <Image src={f.image.src} alt={f.image.alt} width={f.image.w} height={f.image.h}
+                          sizes="(max-width: 640px) 200vw, (max-width: 1000px) 100vw, 690px"
+                          className="h-full w-full object-cover object-left-top sm:h-auto" />
+                      </div>
+                    ) : (
+                      <Image src={f.image.src} alt={f.image.alt} width={f.image.w} height={f.image.h}
+                        sizes="(max-width: 1000px) 100vw, 690px" className="h-auto w-full" />
+                    )}
+                  </Frame>
+                </div>
                 <div className="min-w-0 flex-[1_1_min(360px,100%)]">
                   <p className={eyebrow}>FEATURE 0{i + 1}</p>
                   <h3 className="mt-1.5 mb-3 font-display text-2xl font-extrabold leading-snug sm:text-[30px]">{f.title}</h3>

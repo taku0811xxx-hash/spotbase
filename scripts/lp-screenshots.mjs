@@ -1,0 +1,287 @@
+// LP用の画面を、Firebase エミュレータとダミーデータで撮り直す(本番には接続しない)。
+//
+// 実行: npm run lp:shots   (Java と Google Chrome が必要。npm run test:rules と同時に走らせない)
+// 出力: public/lp/*.webp と og.jpg。元のPNGはメモリ上だけで、リポジトリに残さない。
+//
+// 登場する会社・人物・作品・記録はすべて架空。ピンは公開の公園に置く。
+// 撮り直したら、必ず全画像を目で確認すること。
+import { spawn } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import { mkdirSync, statSync } from "node:fs";
+import { chromium } from "playwright-core";
+import sharp from "sharp";
+import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+import { computeSiteStats } from "../lib/recordModel.ts";
+import { TYPE_FIELDS_VERSION } from "../lib/recordKinds.ts";
+
+const PROJECT = process.env.GCLOUD_PROJECT ?? "";
+if (!PROJECT.startsWith("demo-") || !process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+  console.error("エミュレータ外では実行しません。npm run lp:shots を使ってください。");
+  process.exit(1);
+}
+
+const PORT = 3123;
+const BASE = `http://localhost:${PORT}`;
+const OUT = "public/lp";
+const ORG = "demo-org";
+const PASSWORD = "demo-shots-password";
+const DAY = 86_400_000;
+const now = Date.now();
+const ymd = (daysAgo) => new Date(now - daysAgo * DAY).toISOString().slice(0, 10);
+
+// ---- ダミーデータ ----
+initializeApp({ projectId: PROJECT });
+const db = getFirestore();
+const USERS = [
+  ["admin", "管理者A", "プロデューサー", "admin", ORG],
+  ["director", "ディレクターB", "ディレクター", "member", ORG],
+  ["camera", "カメラマンC", "カメラマン", "member", ORG],
+  ["other", "別会社の管理者", "制作", "admin", "demo-other"],
+];
+for (const [uid, name, category, accessLevel, organizationId] of USERS) {
+  const email = `${uid}@demo.example.com`;
+  await getAuth().createUser({ uid, email, password: PASSWORD, emailVerified: true });
+  await db.doc(`users/${uid}`).set({ name, email, organizationId, organizationName: "デモ制作会社", category, accessLevel, createdAt: new Date() });
+}
+
+// [id, 名前, 緯度, 経度](公開の公園とその周辺。名前は架空)
+const SITES = [
+  ["s1", "デモ公園A 中央ひろば", 35.6412, 139.8606],
+  ["s2", "デモ公園B 噴水まえ", 35.6736, 139.7559],
+  ["s3", "デモ公園A 西口ひろば", 35.6405, 139.8578],
+  ["s4", "デモ公園A 芝生エリア", 35.6424, 139.8634],
+  ["s5", "デモ公園B 花だん横", 35.6749, 139.7572],
+  ["s6", "デモ公園C 池のほとり", 35.7148, 139.7737],
+  ["s7", "デモ公園C 正面ひろば", 35.7160, 139.7720],
+  ["s8", "デモ公園D 展望ひろば", 35.6717, 139.6949],
+  ["s9", "デモ公園E 運動ひろば", 35.6266, 139.6616],
+  ["s10", "デモ公園F 並木道", 35.7640, 139.6290],
+];
+for (const [id, name, lat, lng] of SITES) {
+  await db.doc(`pins/${id}`).set({
+    name, address: "確認用の架空の住所", lat, lng, parkingInfo: "", shootingSpots: "", ipTransmissionInfo: "",
+    fpuInfo: "", hazards: "", photoPaths: [], parkingPhotoPaths: [], shootingPhotoPaths: [], hazardPhotoPaths: [],
+    organizationId: ORG, category: "ディレクター", recordedBy: "ディレクターB", recordedAt: new Date(),
+  });
+}
+
+const PRODUCTIONS = [["p1", "あさの情報便(架空)", "relay"], ["p2", "ドラマ「灯りの坂道」(架空)", "drama"], ["p3", "夕暮れロケ便(架空)", "location"]];
+for (const [id, name, kind] of PRODUCTIONS) {
+  await db.doc(`productions/${id}`).set({ organizationId: ORG, name, kind, secret: false, defaultSecret: false,
+    disabled: false, mergedInto: null, createdBy: "admin", createdAt: new Date() });
+}
+
+const records = [
+  ["r1", "s1", "director", "ディレクターB", "ディレクター", "p1", "relay", 20,
+    { cautions: "午前中は散歩の人が多い。ケーブルは必ず養生する。", parking: "西側の有料駐車場。高さ2.1mまで。", power: "屋外電源なし。小型発電機を持参。" },
+    { lineType: "LiveU", relayPoint: "ひろばの北側", radio: "良好。昼は少し混む。" }],
+  ["r2", "s1", "camera", "カメラマンC", "カメラマン", "p1", "relay", 20,
+    { nearMiss: "雨のあと、石段で足をすべらせかけた。", comms: "携帯回線は良好。" }, { generator: "小型1台で足りた" }],
+  ["r3", "s1", "director", "ディレクターB", "ディレクター", "p3", "location", 96,
+    { permit: "撮影は事前の届け出が必要。", logistics: "コンビニは徒歩5分。トイレは南口そば。" }, { meetingPoint: "南口の案内板まえ" }],
+];
+const docs = [];
+for (const [id, siteId, uid, name, job, productionId, kind, daysAgo, common, typeFields] of records) {
+  const data = { organizationId: ORG, siteId, authorUid: uid, authorName: name, authorJobType: job, productionId,
+    productionName: PRODUCTIONS.find((p) => p[0] === productionId)[1], kind, visitDate: ymd(daysAgo), visibility: "org",
+    common, typeFields, typeFieldsVersion: TYPE_FIELDS_VERSION, photos: [], drawings: [],
+    contacts: id === "r1" ? [{ name: "管理事務所の担当(架空)", role: "撮影の窓口", phone: "", email: "", memo: "" }] : [],
+    createdAt: new Date(now - daysAgo * DAY), updatedAt: new Date(now - daysAgo * DAY), deletedAt: null };
+  docs.push(data);
+  await db.doc(`visit_records/${id}`).set(data);
+}
+await db.doc("site_stats/s1").set({ organizationId: ORG, ...computeSiteStats(docs) });
+
+const section = (text, daysAgo) => ({
+  text, status: "confirmed", version: 1, confirmedBy: "director", confirmedByName: "ディレクターB",
+  confirmedAt: now - daysAgo * DAY, verifiedBy: "director", verifiedByName: "ディレクターB",
+  lastVerifiedAt: now - daysAgo * DAY, sourceRecordIds: [], sourceWithdrawn: false,
+});
+await db.doc("site_info/s1").set({ organizationId: ORG, siteId: "s1", createdBy: "director", createdAt: now, sections: {
+  cautions: section("午前中は散歩の人が多い。ケーブルは必ず養生する。", 15),
+  nearMiss: section("雨のあと、石段がすべりやすい。", 15),
+  parking: section("西側の有料駐車場(高さ2.1mまで)。", 400),
+  power: section("屋外電源なし。小型発電機を持参。", 15),
+  comms: section("携帯回線は良好。昼は少し混む。", 15),
+  permit: section("撮影は事前の届け出が必要。", 430),
+  logistics: section("コンビニは徒歩5分。トイレは南口そば。", 90),
+} });
+// AIの案は、AIを呼ばずに直接入れる
+const proposal = (text, note = "") => ({ text, sourceRecordIds: ["r1"], latestVisitDate: ymd(20), note });
+await db.doc("site_proposals/s2").set({ organizationId: ORG, siteId: "s2", materialHash: "demo", generatedAt: now,
+  generatedByName: "ディレクターB", sections: {
+    cautions: proposal("昼休みの時間帯は人通りが増える。三脚は通路をさけて置く。"),
+    parking: proposal("地下の有料駐車場を利用。大型車は事前に相談する。", "以前は「路上で待機できた」"),
+    power: proposal("屋外電源は使えない。バッテリーを多めに用意する。"),
+  } });
+
+// ---- アプリを起動(エミュレータだけに向ける) ----
+const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+const server = spawn("node_modules/.bin/next", ["dev", "--webpack", "-p", String(PORT)], {
+  stdio: ["ignore", "ignore", "inherit"], detached: true, // 自分のプロセスグループだけを止める
+  env: {
+    ...process.env,
+    NEXT_PUBLIC_APP_MODE: "pro", NEXT_PUBLIC_FIREBASE_EMULATORS: "1",
+    NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: `${PROJECT}.firebaseapp.com`,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: PROJECT, NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: `${PROJECT}.appspot.com`,
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
+    FIREBASE_PROJECT_ID: PROJECT, FIREBASE_CLIENT_EMAIL: `demo@${PROJECT}.iam.gserviceaccount.com`,
+    FIREBASE_PRIVATE_KEY: privateKey, ANTHROPIC_API_KEY: "", CONTACT_ADMIN_ORG_ID: ORG,
+  },
+});
+
+// 自分のアプリ・エミュレータ・地図の配信元以外への通信は止める
+const ALLOWED = /^(localhost|127\.0\.0\.1|([a-c]\.)?tile\.openstreetmap\.org|cyberjapandata\.gsi\.go\.jp|unpkg\.com)$/;
+let browser;
+
+async function open(viewport, { scale = 2, mobile = false, login = "director" } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: scale, hasTouch: mobile, isMobile: mobile, locale: "ja-JP" });
+  await context.route("**/*", (route) => (ALLOWED.test(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  if (login) {
+    await page.goto(`${BASE}/login`);
+    await page.waitForLoadState("networkidle");
+    await page.fill('input[type="email"]', `${login}@demo.example.com`);
+    await page.fill('input[type="password"]', PASSWORD);
+    await page.click('button[type="submit"]');
+    await page.waitForURL(`${BASE}/`);
+  }
+  // 開発サーバーの表示は写さない
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  return page;
+}
+
+const settle = (page, ms = 2500) => page.waitForTimeout(ms);
+const visible = (page, selector) => page.locator(selector).filter({ visible: true }).first();
+
+// 一覧から場所を選んで詳細を開く
+async function openSite(page, shortName) {
+  await visible(page, 'button:has-text("現場一覧")').click();
+  await visible(page, `button:has-text("${shortName}")`).click();
+  await visible(page, `button[aria-label="${shortName}の詳細を開く"]`).click();
+  await page.getByText("訪問の時系列").filter({ visible: true }).first().waitFor();
+  await settle(page);
+}
+
+async function save(buffer, name, width, limitKb) {
+  for (const quality of [82, 72, 62, 52]) {
+    await sharp(buffer).resize({ width, withoutEnlargement: true }).webp({ quality }).toFile(`${OUT}/${name}.webp`);
+    if (statSync(`${OUT}/${name}.webp`).size <= limitKb * 1024) break;
+  }
+  const kb = Math.round(statSync(`${OUT}/${name}.webp`).size / 1024);
+  console.log(`${name}.webp ${kb}KB`);
+  if (kb > limitKb) throw new Error(`${name} が ${limitKb}KB を超えています`);
+}
+
+// 2枚の画面の切り抜きを横に並べる(780x600 の2倍)
+async function pair(left, right, name, height = 1160) {
+  const fit = (b) => sharp(b).resize({ width: 740, height, fit: "cover", position: "top" }).toBuffer();
+  const canvas = await sharp({ create: { width: 1560, height: height + 40, channels: 3, background: "#EAE4D8" } })
+    .composite([{ input: await fit(left), left: 27, top: 20 }, { input: await fit(right), left: 793, top: 20 }])
+    .png().toBuffer();
+  await save(canvas, name, 1560, 200);
+}
+
+try {
+  for (let i = 0; ; i++) {
+    try { await fetch(`${BASE}/login`); break; } catch (err) { if (i > 120) throw err; await new Promise((r) => setTimeout(r, 1000)); }
+  }
+  mkdirSync(OUT, { recursive: true });
+  browser = await chromium.launch({ channel: "chrome" });
+
+  // (1) 地図とピンのまとまり
+  let page = await open({ width: 1200, height: 750 });
+  await settle(page, 6000);
+  await save(await page.screenshot(), "map", 1560, 200);
+
+  // ヒーロー(PC): 地図と、注意事項が開いた現場情報パネル
+  page = await open({ width: 1440, height: 900 });
+  await openSite(page, "中央ひろば");
+  await settle(page, 4000);
+  const hero = await page.screenshot();
+  await save(hero, "hero-pc", 1920, 300);
+  await sharp(hero).resize({ width: 1200, height: 630, fit: "cover", position: "left top" }).jpeg({ quality: 82 }).toFile(`${OUT}/og.jpg`);
+
+  // (2) 7項目と状態バッジ
+  page = await open({ width: 1100, height: 1900 });
+  await openSite(page, "中央ひろば");
+  const card = (label) => page.locator("section").filter({ has: page.locator(`h3:text-is("${label}")`), visible: true }).last();
+  // 指定した項目を先頭にして、縦長に切り抜く(固定のタブに隠れないよう余白を空けて送る)
+  const column = async (target, height = 1160) => {
+    await target.evaluate((el) => { el.style.scrollMarginTop = "64px"; el.scrollIntoView({ block: "start" }); });
+    await settle(page, 800);
+    const box = await target.boundingBox();
+    const width = box.width + 16;
+    return page.screenshot({ clip: { x: box.x - 8, y: box.y - 8, width, height: width * (height / 740) } });
+  };
+  await pair(await column(card("注意事項"), 1440), await column(card("電源"), 1440), "site-info", 1440);
+
+  // (3) 記録フォーム(種別で項目が切り替わった状態)と、訪問の時系列
+  const timelineShot = await column(page.getByRole("heading", { name: "訪問の時系列" }).filter({ visible: true }).first());
+  await visible(page, 'button:has-text("この場所に記録を追加")').click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "中継", exact: true }).click();
+  await dialog.getByLabel("番組・作品").selectOption("p1");
+  await page.addStyleTag({ content: '[role="dialog"]{max-width:420px!important}' });
+  await page.setViewportSize({ width: 1100, height: 690 });
+  await dialog.getByLabel("回線の種類(FPU・LiveU・衛星・有線)").fill("LiveU");
+  await dialog.getByLabel("中継ポイント").fill("ひろばの北側");
+  await dialog.getByLabel("電波状況").fill("良好。昼は少し混む。");
+  await dialog.getByRole("heading", { name: "中継の項目" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await settle(page, 1000);
+  await pair(await dialog.screenshot(), timelineShot, "record");
+
+  // (4) AI要約の案と確定
+  page = await open({ width: 1100, height: 1500 });
+  await openSite(page, "噴水まえ");
+  const ai = await column(card("注意事項"));
+  await pair(ai, await column(card("駐車場")), "ai-proposal");
+
+  // (5) スマホの記録フォーム(ヒーロー)
+  page = await open({ width: 390, height: 844 }, { mobile: true });
+  await settle(page, 3000);
+  await visible(page, 'button[aria-label="現場記録を追加"]').click();
+  const m = page.getByRole("dialog");
+  await m.getByLabel("場所を検索").fill("中央ひろば");
+  await m.getByRole("button", { name: /中央ひろば/ }).first().click();
+  await m.getByRole("button", { name: "中継", exact: true }).click();
+  await m.getByLabel("番組・作品").selectOption("p1");
+  await settle(page);
+  await save(await page.screenshot(), "hero-sp", 600, 300);
+
+  // お問い合わせの通し確認(送信 → 保存 → 運営者だけが一覧を読める)
+  page = await open({ width: 1200, height: 900 }, { scale: 1, login: null });
+  await page.goto(`${BASE}/lp`);
+  await page.waitForLoadState("networkidle");
+  await page.fill('input[name="name"]', "テスト送信者");
+  await page.fill('input[name="company"]', "テスト会社");
+  await page.fill('input[name="email"]', "sender@example.com");
+  await page.fill('textarea[name="message"]', "<b>テキストとして保存される</b>");
+  await page.check('input[name="agreed"]');
+  await page.waitForTimeout(3500);
+  await page.click('button:has-text("送信する")');
+  await page.getByText("送信しました。").waitFor();
+  const saved = (await db.collection("contact_inquiries").get()).docs.map((d) => d.data());
+  if (saved.length !== 1 || Object.keys(saved[0]).sort().join() !== "company,createdAt,email,message,name,status,subject") {
+    throw new Error("お問い合わせの保存内容が想定と違います");
+  }
+  const again = await page.request.post(`${BASE}/api/contact`, { data: { name: "a", company: "b", email: "sender@example.com", subject: "その他", message: "c", agreed: true, elapsedMs: 5000 } });
+  const trap = await page.request.post(`${BASE}/api/contact`, { data: { website: "x" } });
+  if (again.status() !== 429 || trap.status() !== 200 || (await db.collection("contact_inquiries").get()).size !== 1) {
+    throw new Error(`濫用対策の確認に失敗しました: ${again.status()} ${trap.status()}`);
+  }
+  for (const [login, expected] of [["admin", "テスト会社"], ["other", "運営者の管理者のみ"], ["director", "管理者のみ実行できます"]]) {
+    const admin = await open({ width: 1200, height: 900 }, { scale: 1, login });
+    await admin.goto(`${BASE}/admin/inquiries`);
+    await admin.getByText(expected).first().waitFor();
+    console.log(`一覧の権限(${login}): OK`);
+  }
+  console.log("お問い合わせの通し確認: OK");
+} finally {
+  await browser?.close();
+  process.kill(-server.pid, "SIGTERM");
+}
+process.exit(0);
