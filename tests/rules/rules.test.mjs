@@ -235,6 +235,34 @@ for (const c of ["field_notes", "field_records", "activity_logs", "spot_reports"
   });
 }
 
+// ================= 作成者・作成日時などの書き換え禁止 =================
+const FIXED = [
+  ["dispatch_records", ["createdBy", "createdAt", "category", "recordedBy", "publishedAt"]],
+  ["pins", ["category", "recordedBy", "recordedAt"]],
+  ["incidents", ["createdBy", "createdAt"]],
+];
+for (const [c, keys] of FIXED) {
+  test(`書き換え禁止: ${c} の ${keys.join("・")} は本人・管理者とも変えられない`, async () => {
+    const doc = { organizationId: "orgA", category: "記者", ...Object.fromEntries(keys.filter((k) => k !== "category").map((k) => [k, "v1"])) };
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${c}/fixed`).set(doc));
+    for (const uid of ["alice", "admin"]) {
+      const ref = env.authenticatedContext(uid).firestore().doc(`${c}/fixed`);
+      for (const k of keys) {
+        await assertFails(ref.update({ [k]: "v2" }));
+        await assertFails(ref.update({ [k]: firebase.firestore.FieldValue.delete() }));
+      }
+      await assertSucceeds(ref.update({ memo: uid }));
+    }
+  });
+}
+test("公開日時: 未設定の出動記録には一度だけ設定できる", async () => {
+  await env.withSecurityRulesDisabled((ctx) =>
+    ctx.firestore().doc("dispatch_records/draft").set({ organizationId: "orgA", category: "記者", status: "draft" }));
+  const ref = env.authenticatedContext("alice").firestore().doc("dispatch_records/draft");
+  await assertSucceeds(ref.update({ status: "published", publishedAt: firebase.firestore.FieldValue.serverTimestamp() }));
+  await assertFails(ref.update({ publishedAt: firebase.firestore.FieldValue.serverTimestamp() }));
+});
+
 // ================= site_annotations(事前確認の現場メモ) =================
 const TS = () => firebase.firestore.FieldValue.serverTimestamp();
 const annDoc = (uid, name, over = {}) => ({

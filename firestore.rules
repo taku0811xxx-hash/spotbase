@@ -135,7 +135,12 @@ service cloud.firestore {
     match /dispatch_records/{recordId} {
       allow read: if canView(resource.data);
       allow create: if isSignedIn() && isOwnOrgData(request.resource.data);
-      allow update: if canView(resource.data) && keepsOrg();
+      // 作成者・作成日時・記録者・分類は書き換えない。公開日時は一度だけ設定できる。
+      allow update: if canView(resource.data) && keepsOrg() &&
+        !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['createdBy', 'createdAt', 'category', 'recordedBy']) &&
+        (resource.data.get('publishedAt', null) == null ||
+         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['publishedAt']));
       allow delete: if canView(resource.data);
     }
 
@@ -239,7 +244,8 @@ service cloud.firestore {
       // 分類を問わず読み書きできるようにする。
       allow read: if sameOrg(resource.data);
       allow create: if isSignedIn() && sameOrg(request.resource.data);
-      allow update: if sameOrg(resource.data) && keepsOrg();
+      allow update: if sameOrg(resource.data) && keepsOrg() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt']);
       allow delete: if sameOrg(resource.data);
     }
 

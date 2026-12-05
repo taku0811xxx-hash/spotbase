@@ -22,6 +22,25 @@ export interface CompressionResult {
 }
 
 /**
+ * maxBytes 以下になるまで、品質を下げ、次に寸法を縮めて作り直す。
+ * どうしても収まらない場合は、最後に作ったもの(最も小さい設定)を返す。
+ */
+export async function encodeUnder<T extends { size: number }>(
+  encode: (quality: number, scale: number) => Promise<T>, quality: number, maxBytes: number
+): Promise<{ blob: T; scale: number }> {
+  const floor = Math.min(0.5, quality);
+  let q = quality;
+  let scale = 1;
+  let blob = await encode(q, scale);
+  for (let i = 0; i < 12 && blob.size > maxBytes; i++) {
+    if (q > floor) q = Math.max(floor, Math.round((q - 0.1) * 100) / 100);
+    else scale *= 0.8;
+    blob = await encode(q, scale);
+  }
+  return { blob, scale };
+}
+
+/**
  * 画像ファイルをCanvas経由でリサイズ・圧縮
  */
 export async function compressImage(
@@ -52,58 +71,35 @@ export async function compressImage(
 
   // Canvas に描画してリサイズ
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw new Error("Canvas context を取得できません");
   }
 
-  // 画像を描画（スムージング有効）
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, 0, 0, width, height);
-
   // 圧縮フォーマットを決定（WebP非対応環境ではJPEGにフォールバック）
   const actualFormat = await selectSupportedFormat(format);
 
-  // Blob を取得
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          reject(new Error("Blob の作成に失敗しました"));
-        } else {
-          resolve(blob);
-        }
-      },
-      `image/${actualFormat}`,
-      quality
-    );
-  });
-
-  // 圧縮後のサイズ
-  let compressedSize = blob.size;
-
-  // maxSizeKB に収まらない場合は品質を下げて再圧縮
-  if (compressedSize > maxSizeKB * 1024) {
-    const lowerQuality = Math.max(0.5, quality - 0.1);
-    const resultBlob = await new Promise<Blob>((resolve, reject) => {
+  const encode = (q: number, scale: number) => {
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+    if (canvas.width !== w || canvas.height !== h || scale === 1) {
+      canvas.width = w;
+      canvas.height = h;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, w, h);
+    }
+    return new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
-        (blob) => {
-          if (!blob) {
-            reject(new Error("Blob の作成に失敗しました"));
-          } else {
-            resolve(blob);
-          }
-        },
+        (blob) => (blob ? resolve(blob) : reject(new Error("Blob の作成に失敗しました"))),
         `image/${actualFormat}`,
-        lowerQuality
+        q
       );
     });
-    compressedSize = resultBlob.size;
-  }
+  };
+
+  const { blob } = await encodeUnder(encode, quality, maxSizeKB * 1024);
+  const compressedSize = blob.size;
 
   // File に変換
   const compressedFile = new File([blob], file.name, {
@@ -117,8 +113,8 @@ export async function compressImage(
     compressedSize,
     ratio: compressedSize / originalSize,
     format: actualFormat,
-    width,
-    height,
+    width: canvas.width,
+    height: canvas.height,
   };
 }
 
