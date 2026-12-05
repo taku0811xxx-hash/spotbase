@@ -202,7 +202,35 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
         pin.photoUrls.length === 0 && (
           <p className="text-[length:var(--sb-text-ui)] text-ink-sub">まだ基本情報が登録されていません</p>
         )}
+
+      {APP_MODE === "pro" && <AiSummarySection pin={pin} />}
     </div>
+  );
+}
+
+// 出動記録からAIがまとめた内容。手入力の欄とは別に保存されているため、AIによる要約と分かる形で表示する。
+function AiSummarySection({ pin }: { pin: Pin }) {
+  const summary = pin.aiProposal?.content?.pinSummary;
+  if (!summary) return null;
+  const items = [
+    ["駐車場所", summary.parkingInfo],
+    ["撮影ポイント", summary.shootingSpots],
+    ["携帯回線(IP伝送)の状況", summary.ipTransmissionInfo],
+    ["FPU伝送の状況", summary.fpuInfo],
+    ["危険箇所・注意事項", summary.hazards],
+  ].filter(([, value]) => value);
+  if (items.length === 0) return null;
+  return (
+    <section className="rounded-lg border border-dashed border-chip-line p-[var(--sb-card-pad)]">
+      <h2 className="font-display text-lg font-bold">AIによる要約</h2>
+      <p className="text-sm text-ink-sub">出動記録から自動作成した内容です。未確認のため、原本もご確認ください。</p>
+      {items.map(([label, value]) => (
+        <div key={label} className="mt-2">
+          <p className="text-sm font-bold text-ink-sub">{label}</p>
+          <p className="whitespace-pre-wrap break-words">{value}</p>
+        </div>
+      ))}
+    </section>
   );
 }
 

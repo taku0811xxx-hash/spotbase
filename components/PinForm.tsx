@@ -649,6 +649,12 @@ export default function PinForm({
         </form>
       ) : (
       <form onSubmit={handleOpenConfirm} className="max-w-2xl mx-auto p-5 sm:p-10 space-y-8 pb-32">
+          {!isEdit &&
+            (initialParkingInfo || initialShootingSpots || initialIpTransmissionInfo || initialFpuInfo || initialHazards) && (
+              <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                AIによる要約が入力されています(出動記録から自動作成)。内容を確認・修正してから登録してください。
+              </p>
+            )}
         <Section title="基本情報">
           <Field label="現場名" required>
             <input

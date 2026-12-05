@@ -60,7 +60,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "comm", label: "通信・電波状況" },
   { id: "environment", label: "周辺環境" },
   { id: "drawings", label: "図面管理" },
-  { id: "contact", label: "連絡先 & 非公開メモ" },
+  { id: "contact", label: "連絡先 & 共有メモ" },
 ];
 
 // ユーザーが自由なタイトルで追加した項目(動的タブ)の選択状態を表す接頭辞。
@@ -935,8 +935,11 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-slate-600">
-                      非公開メモ(社内共有のみを想定)
+                      組織内で共有するメモ
                     </label>
+                    <p className="text-xs text-slate-500">
+                      非公開ではありません。組織内の全員が読めるデータとして保存されます。
+                    </p>
                     <textarea
                       value={privateNote}
                       onChange={(e) => setPrivateNote(e.target.value)}

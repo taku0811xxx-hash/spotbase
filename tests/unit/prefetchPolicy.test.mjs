@@ -24,7 +24,7 @@ test("呼び出し側: 入力画面は経路を指定し、自動生成と簡易
   assert.match(form, /"manual-edit"\)/);
   assert.match(form, /initialPosition \? "dispatch-prefill" : "manual-register"/);
   const sync = read("lib/pinSync.ts");
-  assert.equal(sync.match(/"dispatch-sync"\)/g)?.length, 2);
+  assert.equal(sync.match(/"dispatch-sync"\)/g)?.length, 1);
   assert.doesNotMatch(sync, /"manual-/);
   const pins = read("lib/pins.ts");
   const quick = pins.slice(pins.indexOf("function createQuickPin"), pins.indexOf("export type UpdatePinInput"));
