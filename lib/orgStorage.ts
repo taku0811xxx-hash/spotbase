@@ -5,7 +5,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { getBlob, ref, uploadBytes } from "firebase/storage";
 import { auth, db, storage } from "./firebase";
 import { compressImage } from "./imageCompression";
-import { ALLOWED_CONTENT_TYPE, MAX_UPLOAD_BYTES, siteFilePath } from "./storagePath";
+import { ALLOWED_CONTENT_TYPE, MAX_UPLOAD_BYTES, recordFilePath, siteFilePath } from "./storagePath";
 
 export type FileKind = "photo" | "drawing";
 
@@ -31,12 +31,28 @@ export async function uploadSiteFile(
   namePrefix: string
 ): Promise<string> {
   const { uid, orgId } = await ownScope();
+  return upload(file, kind, (name) => siteFilePath(orgId, siteId, uid, `${namePrefix}-${name}`));
+}
+
+// 現場記録の写真・図面。公開範囲は記録(visit_records)の visibility に従う。
+export async function uploadRecordFile(
+  siteId: string,
+  recordId: string,
+  file: File,
+  kind: FileKind,
+  namePrefix: string
+): Promise<string> {
+  const { uid, orgId } = await ownScope();
+  return upload(file, kind, (name) => recordFilePath(orgId, siteId, uid, recordId, `${namePrefix}-${name}`));
+}
+
+async function upload(file: File, kind: FileKind, pathFor: (name: string) => string): Promise<string> {
   const body = file.type.startsWith("image/")
     ? (await compressImage(file, IMAGE_OPTIONS[kind])).file
     : file;
   if (!ALLOWED_CONTENT_TYPE.test(body.type)) throw new Error("画像かPDFのファイルを選んでください");
   if (body.size >= MAX_UPLOAD_BYTES) throw new Error("ファイルは20MB未満にしてください");
-  const path = siteFilePath(orgId, siteId, uid, `${namePrefix}-${body.name}`);
+  const path = pathFor(body.name);
   await uploadBytes(ref(storage, path), body, { contentType: body.type });
   return path;
 }

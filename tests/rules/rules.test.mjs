@@ -34,6 +34,7 @@ beforeEach(async () => {
     await db.doc("users/noorg-null").set({ organizationId: null, category: "記者", accessLevel: "member" });
     await db.doc("users/bob").set({ organizationId: "orgB", category: "記者", accessLevel: "member", name: "Bob" });
     await db.doc("invites/i1").set({ tokenHash: "x", organizationId: "orgA", status: "pending" });
+    await db.doc("visit_records/r1").set({ organizationId: "orgA", siteId: "s1", authorUid: "alice", visibility: "org", deletedAt: null });
     await db.doc("dispatches/d1").set({ pinId: "p1", date: "2026-01-01", recordedBy: "x", notes: "" });
   });
 });
@@ -592,5 +593,31 @@ test("記録・作品マスタ・site_stats: 同じ組織は閲覧でき、ク�
     await assertFails(db.doc("site_stats/p2").set({ organizationId: "orgA" }));
     await assertFails(db.doc("productions/new").set({ organizationId: "orgA", name: "x" }));
     await assertFails(db.doc("productions/w1").update({ name: "x" }));
+  }
+});
+
+// ================= Storage: 記録の写真と秘匿の連動 =================
+const REC_PHOTO = "orgs/orgA/sites/s1/records/alice/r1/a.webp";
+const setRecord = (patch) => env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc("visit_records/r1").update(patch));
+for (const [label, patch] of [["秘匿に変更", { visibility: "secret" }], ["論理削除", { deletedAt: new Date() }]]) {
+  test(`storage 記録の写真: ${label}した記録の写真は本人と管理者だけが読める`, async () => {
+    await putAsAdmin(REC_PHOTO);
+    await assertSucceeds(as("carol").ref(REC_PHOTO).getDownloadURL()); // 変更前は読める
+    await setRecord(patch);
+    await assertFails(as("carol").ref(REC_PHOTO).getDownloadURL());
+    await assertFails(as("carol").ref(REC_PHOTO).getMetadata());
+    await assertFails(as("bob").ref(REC_PHOTO).getDownloadURL());
+    await assertSucceeds(as("alice").ref(REC_PHOTO).getDownloadURL());
+    await assertSucceeds(as("admin").ref(REC_PHOTO).getDownloadURL());
+  });
+}
+test("storage 記録の写真: 記録が無い・パスと一致しない写真は、他のメンバーは読めない", async () => {
+  for (const path of [
+    "orgs/orgA/sites/s1/records/alice/none/a.webp", // 記録が無い
+    "orgs/orgA/sites/other/records/alice/r1/a.webp", // 場所が違う
+    "orgs/orgA/sites/s1/records/admin/r1/a.webp", // 作成者が違う
+  ]) {
+    await putAsAdmin(path);
+    await assertFails(as("carol").ref(path).getDownloadURL());
   }
 });
