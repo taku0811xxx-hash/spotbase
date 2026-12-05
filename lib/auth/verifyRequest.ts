@@ -50,6 +50,11 @@ function checkRateLimit(uid: string, opt: RateLimitOption): boolean {
   return true;
 }
 
+// uid 以外の単位(組織など)で数える固定ウィンドウ制限。同じくインスタンスごとのベストエフォート。
+export function withinRateLimit(id: string, limit: number, windowMs: number): boolean {
+  return checkRateLimit(id, { key: "shared", limit, windowMs });
+}
+
 function fail(status: number, error: string): VerifyResult {
   return { ok: false, response: NextResponse.json({ error }, { status }) };
 }

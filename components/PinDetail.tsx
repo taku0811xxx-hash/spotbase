@@ -202,35 +202,7 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
         !pin.photoPaths?.length && (
           <p className="text-[length:var(--sb-text-ui)] text-ink-sub">まだ基本情報が登録されていません</p>
         )}
-
-      {APP_MODE === "pro" && <AiSummarySection pin={pin} />}
     </div>
-  );
-}
-
-// 出動記録からAIがまとめた内容。手入力の欄とは別に保存されているため、AIによる要約と分かる形で表示する。
-function AiSummarySection({ pin }: { pin: Pin }) {
-  const summary = pin.aiProposal?.content?.pinSummary;
-  if (!summary) return null;
-  const items = [
-    ["駐車場所", summary.parkingInfo],
-    ["撮影ポイント", summary.shootingSpots],
-    ["携帯回線(IP伝送)の状況", summary.ipTransmissionInfo],
-    ["FPU伝送の状況", summary.fpuInfo],
-    ["危険箇所・注意事項", summary.hazards],
-  ].filter(([, value]) => value);
-  if (items.length === 0) return null;
-  return (
-    <section className="rounded-lg border border-dashed border-chip-line p-[var(--sb-card-pad)]">
-      <h2 className="font-display text-lg font-bold">AIによる要約</h2>
-      <p className="text-sm text-ink-sub">出動記録から自動作成した内容です。未確認のため、原本もご確認ください。</p>
-      {items.map(([label, value]) => (
-        <div key={label} className="mt-2">
-          <p className="text-sm font-bold text-ink-sub">{label}</p>
-          <p className="whitespace-pre-wrap break-words">{value}</p>
-        </div>
-      ))}
-    </section>
   );
 }
 
@@ -302,21 +274,21 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
 
 // 固定タブ(基本情報・図面管理)のid。customFieldsから動的に増えるタブは
 // `field:${項目名}` という文字列で表す(SiteRecordForm.tsxの動的タブと同じ方式)。
-const SiteRecords =
+const SiteInfoPanel =
   process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
-    ? dynamic(() => import("@/components/records/SiteRecords"), { ssr: false })
+    ? dynamic(() => import("@/components/siteInfo/SiteInfoPanel"), { ssr: false })
     : null;
 const SiteStatsBadges =
   process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
     ? dynamic(() => import("@/components/records/SiteStatsBadges"), { ssr: false })
     : null;
 
-type FixedTab = "basic" | "visits" | "drawings" | "records";
+type FixedTab = "info" | "basic" | "drawings" | "records";
 const DYNAMIC_FIELD_PREFIX = "field:";
 
 // pro のタブに出す短い名前。正式名称は title と aria-label に残す。
 const SHORT_TAB_LABELS: Record<string, string> = {
-  "基本情報・注意事項": "基本・注意",
+  "基本情報・注意事項": "基本情報",
   "図面管理": "図面",
   "報告書・対応履歴": "報告書",
   "搬入・駐車場": "搬入・駐車",
@@ -325,8 +297,8 @@ const SHORT_TAB_LABELS: Record<string, string> = {
 };
 
 const FIXED_TABS: { id: FixedTab; label: string }[] = [
+  { id: "info", label: "現場情報" },
   { id: "basic", label: "基本情報・注意事項" },
-  { id: "visits", label: "訪問記録" },
   { id: "drawings", label: "図面管理" },
   { id: "records", label: "報告書・対応履歴" },
 ];
@@ -345,14 +317,14 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
-  const [tab, setTab] = useState<string>("basic");
+  const [tab, setTab] = useState<string>(APP_MODE === "pro" ? "info" : "basic");
   const [previewOpen, setPreviewOpen] = useState(false);
   const { user, profile } = useAuth();
 
   const isPhotoMode = APP_MODE === "photo";
   const customFields = pin.customFields ?? [];
   // photoモードでは「図面管理」タブを出さない(フォトスポット共有アプリに図面管理は不要なため)
-  const fixedTabs = isPhotoMode ? FIXED_TABS.filter((t) => t.id === "basic") : FIXED_TABS;
+  const fixedTabs = APP_MODE === "pro" ? FIXED_TABS : FIXED_TABS.filter((t) => t.id === "basic");
 
   async function handleDelete() {
     setDeleting(true);
@@ -476,7 +448,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
 
       <div className="min-w-0">
           {tab === "basic" && <BasicInfoTab pin={pin} isPhotoMode={isPhotoMode} />}
-          {tab === "visits" && SiteRecords && !isPhotoMode && <SiteRecords key={pin.id} pin={pin} />}
+          {tab === "info" && SiteInfoPanel && !isPhotoMode && <SiteInfoPanel key={pin.id} pin={pin} />}
           {tab === "drawings" && <DrawingsTab drawings={pin.drawings} />}
           {tab === "records" && !isPhotoMode && <SpotRecordsTab pin={pin} />}
           {tab.startsWith(DYNAMIC_FIELD_PREFIX) &&

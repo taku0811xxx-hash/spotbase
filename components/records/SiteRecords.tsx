@@ -34,7 +34,7 @@ function RecordCard({ record, canModify, onEdit, onDelete }: {
   const photos = record.photos ?? [];
   const drawings = record.drawings ?? [];
   return (
-    <article className="sb-card space-y-2 p-3">
+    <article id={`record-${record.id}`} className="sb-card space-y-2 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-bold break-words">{record.authorName}</span>
         {record.authorJobType && <span className="rounded-full border border-chip-line bg-wash px-2 text-sm">{record.authorJobType}</span>}

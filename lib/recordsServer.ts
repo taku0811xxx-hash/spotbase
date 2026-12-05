@@ -42,7 +42,7 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
     const siteId: string = change.type === "create" ? change.siteId : current!.siteId;
     if (change.type === "create") {
       const pin = (await tx.get(db.collection("pins").doc(siteId))).data();
-      if (!pin || pin.organizationId !== organizationId) return "notfound";
+      if (!pin || pin.organizationId !== organizationId || pin.mergedInto) return "notfound";
     }
 
     // 作品名は作品マスタから取る(統合済みなら統合先)
@@ -64,6 +64,13 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
       db.collection("visit_records").where("organizationId", "==", organizationId).where("siteId", "==", siteId)
     );
     const others = siteSnap.docs.filter((d) => d.id !== recordId).map((d) => d.data());
+
+    // 公開だった記録が変わると、AIの提案に古い内容が残りうるので提案を捨てる。
+    // 秘匿・削除になった場合は、その記録を根拠にした確定項目に見直しの印を付ける。
+    const wasOpen = !!current && current.visibility === "org";
+    const withdrawn = wasOpen && (change.type === "delete" || change.content.visibility !== "org");
+    const infoRef = db.collection("site_info").doc(siteId);
+    const info = withdrawn ? (await tx.get(infoRef)).data() : undefined;
 
     const now = Timestamp.now();
     let next: FirebaseFirestore.DocumentData;
@@ -87,6 +94,12 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
       // 作成者・作成日時・組織・場所は、上の current から引き継ぐだけで書き換えない
     }
     tx.set(ref, next);
+    if (wasOpen) tx.delete(db.collection("site_proposals").doc(siteId));
+    if (info?.sections) {
+      for (const [key, section] of Object.entries(info.sections as Record<string, { sourceRecordIds?: string[] }>)) {
+        if (section.sourceRecordIds?.includes(recordId)) tx.update(infoRef, { [`sections.${key}.sourceWithdrawn`]: true });
+      }
+    }
     if (current) {
       tx.set(db.collection("record_revisions").doc(), {
         organizationId, siteId, recordId, authorUid: current.authorUid,

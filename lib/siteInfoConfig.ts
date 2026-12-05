@@ -10,3 +10,12 @@ export const SITE_INFO_SECTIONS = [
 ] as const;
 // 最終確認日からこの日数が経つと「要再確認」
 export const STALE_AFTER_DAYS = 365;
+
+// AI要約: 材料にする記録の上限(新しい順)と、送る文字数の上限
+export const SUMMARY_MAX_RECORDS = 30;
+export const SUMMARY_MAX_FIELD_CHARS = 400;
+export const SUMMARY_MAX_MATERIAL_CHARS = 24000;
+export const SUMMARY_MAX_OUTPUT_TOKENS = 3000;
+// レート制限(サーバーインスタンスごとのベストエフォート)
+export const SUMMARY_USER_LIMIT_PER_MINUTE = 3;
+export const SUMMARY_ORG_LIMIT_PER_HOUR = 30;
