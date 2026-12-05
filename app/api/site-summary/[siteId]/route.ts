@@ -3,13 +3,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { verifyRequest, withinRateLimit } from "@/lib/auth/verifyRequest";
 import { callAnthropicWithHaikuFallback } from "@/lib/anthropicModel";
-import { COMMON_FIELDS, TYPE_FIELDS } from "@/lib/recordKinds";
+import { COMMON_FIELDS } from "@/lib/recordKinds";
 import * as config from "@/lib/siteInfoConfig";
 import { buildSummaryPrompt, materialKey, parseSummary, selectMaterials, type SummaryRecord } from "@/lib/siteSummaryModel";
 
 const ENDPOINT = "/api/site-summary";
+// AIに送る項目は共通項目だけ(ここに無いキーは送らない)
+const SUMMARY_FIELD_KEYS = ["cautions", "nearMiss", "parking", "power", "comms", "permit", "logistics", "memo"];
 const FIELD_LABELS = Object.fromEntries(
-  [...Object.values(TYPE_FIELDS).flat(), ...COMMON_FIELDS].map((f) => [f.key, f.label])
+  COMMON_FIELDS.filter((f) => SUMMARY_FIELD_KEYS.includes(f.key)).map((f) => [f.key, f.label])
 );
 
 // 「要約を更新」: 公開の記録から項目ごとの提案を作り、site_proposals に保存する(確定項目は変えない)。

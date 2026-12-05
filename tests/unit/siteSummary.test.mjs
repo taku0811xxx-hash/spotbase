@@ -1,11 +1,11 @@
 // AI要約の材料・送る内容・出力の検証の単体テスト。実行: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSummaryPrompt, materialKey, parseSummary, selectMaterials } from "../../lib/siteSummaryModel.ts";
+import { buildSummaryPrompt, materialKey, parseSummary, redactContacts, selectMaterials } from "../../lib/siteSummaryModel.ts";
 
 const rec = (id, over = {}) => ({
   id, organizationId: "o", siteId: "s", visibility: "org", deletedAt: null, visitDate: "2026-01-01", updatedAtMs: 1,
-  common: { parking: `駐車-${id}` }, typeFields: {}, ...over,
+  common: { parking: `駐車-${id}` }, ...over,
 });
 const build = (materials, over = {}) => buildSummaryPrompt({
   siteName: "公園", address: "東京都", materials, confirmed: {}, sections: [{ key: "parking", label: "駐車場" }],
@@ -49,4 +49,28 @@ test("変更の判定: 件数と更新日時が同じなら同じ", () => {
   assert.equal(materialKey(site, [rec("a"), rec("b")]), materialKey(site, [rec("b"), rec("a")]));
   assert.notEqual(materialKey(site, [rec("a")]), materialKey(site, [rec("a", { updatedAtMs: 2 })]));
   assert.notEqual(materialKey(site, [rec("a")]), materialKey(site, [rec("a"), rec("b")]));
+});
+test("送る内容: 種別ごとの追加項目・連絡先は含めない", () => {
+  const r = rec("a", {
+    typeFields: { parking: "追加項目の本文", pressContact: "広報の窓口" },
+    contacts: [{ name: "連絡先の氏名", phone: "09011112222" }],
+  });
+  const { prompt } = build([r]);
+  for (const s of ["追加項目の本文", "広報の窓口", "連絡先の氏名", "09011112222"]) assert.equal(prompt.includes(s), false, s);
+});
+test("置換: 電話番号とメールの形のものを伏せる", () => {
+  for (const s of ["090-1234-5678", "09012345678", "03(1234)5678", "(03) 1234-5678", "０３－１２３４－５６７８",
+    "0120-123-456", "+81 90 1234 5678"]) {
+    assert.equal(redactContacts(`窓口は${s}です`), "窓口は[電話番号]です", s);
+  }
+  assert.equal(redactContacts("連絡は taro.y+a@example.co.jp まで"), "連絡は [メール] まで");
+  for (const s of ["2026-01-05 10:00から", "〒100-0001", "高さ0.5m、幅10m", "平日10時〜18時", "車両は3台、料金は1000円"]) {
+    assert.equal(redactContacts(s), s, s);
+  }
+});
+test("置換: プロンプトの本文と確定済みの内容に適用し、元のデータは変えない", () => {
+  const r = rec("a", { common: { parking: "管理 03-1234-5678 / a@example.com" } });
+  const { prompt } = build([r], { confirmed: { parking: "警備 090-0000-1111" } });
+  for (const s of ["1234-5678", "a@example.com", "0000-1111"]) assert.equal(prompt.includes(s), false, s);
+  assert.equal(r.common.parking, "管理 03-1234-5678 / a@example.com");
 });
