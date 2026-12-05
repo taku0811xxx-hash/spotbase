@@ -280,6 +280,16 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
 type FixedTab = "basic" | "drawings" | "records";
 const DYNAMIC_FIELD_PREFIX = "field:";
 
+// pro のタブに出す短い名前。正式名称は title と aria-label に残す。
+const SHORT_TAB_LABELS: Record<string, string> = {
+  "基本情報・注意事項": "基本・注意",
+  "図面管理": "図面",
+  "報告書・対応履歴": "報告書",
+  "搬入・駐車場": "搬入・駐車",
+  "電源・設備": "電源",
+  "周辺環境": "周辺",
+};
+
 const FIXED_TABS: { id: FixedTab; label: string }[] = [
   { id: "basic", label: "基本情報・注意事項" },
   { id: "drawings", label: "図面管理" },
@@ -335,7 +345,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto p-4 sm:p-5 space-y-[var(--sb-panel-gap)] text-ink">
+    <div className={`max-w-4xl mx-auto p-4 sm:p-5 space-y-[var(--sb-panel-gap)] text-ink ${isPhotoMode ? "" : "sb-detail"}`}>
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       <ConfirmDialog
         open={deleteConfirmOpen}
@@ -353,17 +363,28 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
       )}
 
       <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          {/* photoモードでは管理IDを出さず、タイトルと住所を前面に出す */}
-          {!isPhotoMode && pin.referenceId && (
-            <p className="text-sm font-bold text-ink-sub break-all">ID: {pin.referenceId}</p>
-          )}
-          <h1 className="font-display text-[length:var(--sb-text-heading)] font-extrabold leading-tight break-words">{pin.name}</h1>
-          <p className="mt-1 text-base break-words">{pin.address}</p>
-          {recordedAt && (
-            <p className="mt-1 text-sm text-ink-sub">最終更新: {recordedAt.toLocaleDateString("ja-JP")}</p>
-          )}
-        </div>
+        {isPhotoMode ? (
+          // photoモードでは管理IDを出さず、タイトルと住所を前面に出す
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-[length:var(--sb-text-heading)] font-extrabold leading-tight break-words">{pin.name}</h1>
+            <p className="mt-1 text-base break-words">{pin.address}</p>
+            {recordedAt && (
+              <p className="mt-1 text-sm text-ink-sub">最終更新: {recordedAt.toLocaleDateString("ja-JP")}</p>
+            )}
+          </div>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <h1 title={pin.name} className="sb-detail-name font-display font-extrabold leading-tight break-words">{pin.name}</h1>
+            <p className="sb-detail-meta mt-1 break-words">{pin.address}</p>
+            {(pin.referenceId || recordedAt) && (
+              <p className="sb-detail-meta text-ink-sub break-all">
+                {[pin.referenceId && `ID: ${pin.referenceId}`, recordedAt && `最終更新: ${recordedAt.toLocaleDateString("ja-JP")}`]
+                  .filter(Boolean)
+                  .join(" ・ ")}
+              </p>
+            )}
+          </div>
+        )}
         {onClose && (
           <button onClick={onClose} className="sb-icon-btn" aria-label="閉じる" title="閉じる">
             ✕
@@ -371,7 +392,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="sb-detail-actions flex flex-wrap items-center gap-2">
         {APP_MODE === "pro" && (
           <button onClick={() => setPreviewOpen(true)} className="sb-btn-primary flex-1">
             事前確認
@@ -387,8 +408,8 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
 
       {/* タブ。pro は折り返して全部表示する。photo は従来どおり横スクロール(右端のフェードで続きを示す)。
           基本情報・図面管理は固定タブ、customFieldsの各項目は動的タブ。 */}
-      <div className="relative">
-        <div role="tablist" className={isPhotoMode ? "flex gap-2 overflow-x-auto py-1 pl-0.5 pr-12" : "flex flex-wrap gap-2"}>
+      <div className={isPhotoMode ? "relative" : "sb-detail-tabs"}>
+        <div role="tablist" className={isPhotoMode ? "flex gap-2 overflow-x-auto py-1 pl-0.5 pr-12" : "flex flex-wrap gap-1.5"}>
           {[
             ...fixedTabs,
             ...customFields.map((f) => ({ id: `${DYNAMIC_FIELD_PREFIX}${f.key}`, label: f.key })),
@@ -400,10 +421,11 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
                 title={t.label}
+                aria-label={isPhotoMode ? undefined : t.label}
                 // 長い独自項目名でもはみ出さないよう、pro は幅の上限と文字の折り返しを許す
-                className={isPhotoMode ? "sb-tab" : "sb-tab !min-h-[var(--sb-panel-tab-h)] !px-3.5 max-w-full !whitespace-normal break-all"}
+                className={isPhotoMode ? "sb-tab" : "sb-tab max-w-full !whitespace-normal break-all"}
               >
-                {t.label}
+                {isPhotoMode ? t.label : SHORT_TAB_LABELS[t.label] ?? t.label}
               </button>
           ))}
         </div>
