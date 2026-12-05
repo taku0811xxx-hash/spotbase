@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { StorageImage } from "./StorageFile";
 
 export type PhotoPosition = {
-  url: string;
+  path: string;
   caption: string;
   xPct: number; // 配置エリアに対する左位置(%)
   yPct: number; // 配置エリアに対する上位置(%)
@@ -14,15 +15,15 @@ const DEFAULT_WIDTH_PCT = 28;
 
 // 写真をグリッド状の初期位置に並べる
 export function createInitialPositions(
-  photos: { url: string; caption: string }[]
+  photos: { path: string; caption: string }[]
 ): PhotoPosition[] {
   const cols = 3;
   const gap = 3;
-  return photos.map(({ url, caption }, i) => {
+  return photos.map(({ path, caption }, i) => {
     const col = i % cols;
     const row = Math.floor(i / cols);
     return {
-      url,
+      path,
       caption,
       xPct: 2 + col * (DEFAULT_WIDTH_PCT + gap),
       yPct: 2 + row * (DEFAULT_WIDTH_PCT * 0.75 + gap + 4),
@@ -102,16 +103,16 @@ export default function PhotoLayoutEditor({ positions, onChange, editable = true
     >
       {positions.map((p, i) => (
         <div
-          key={p.url + i}
+          key={p.path + i}
           className={`absolute group ${editable ? "cursor-move" : ""} ${
             draggingIndex === i ? "z-10 ring-2 ring-blue-500" : ""
           }`}
           style={{ left: `${p.xPct}%`, top: `${p.yPct}%`, width: `${p.widthPct}%` }}
           onPointerDown={(e) => handlePointerDown(e, i)}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={p.url}
+          <StorageImage
+            path={p.path}
+            eager
             alt={p.caption || ""}
             draggable={false}
             className="w-full h-auto rounded shadow-sm pointer-events-none"

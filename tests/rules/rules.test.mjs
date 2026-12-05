@@ -77,32 +77,6 @@ test("回帰: users は本人/同組織のみ読める・書込不可", async ()
 });
 
 // ---- Storage ----
-test("storage pins/: 未ログインは読み書き不可", async () => {
-  const st = env.unauthenticatedContext().storage();
-  await assertFails(st.ref("pins/p1/photos/a.webp").put(bytes(10), img));
-  await assertFails(st.ref("pins/p1/photos/a.webp").getDownloadURL());
-});
-test("storage pins/: ログイン済みは画像・PDFをアップロード/読取できる", async () => {
-  const st = env.authenticatedContext("alice").storage();
-  await assertSucceeds(st.ref("pins/p1/photos/a.webp").put(bytes(10), img));
-  await assertSucceeds(st.ref("pins/p1/drawings/a.pdf").put(bytes(10), { contentType: "application/pdf" }));
-  await assertSucceeds(st.ref("pins/site_records/t1/a.webp").put(bytes(10), img));
-  await assertSucceeds(st.ref("pins/p1/photos/a.webp").getDownloadURL());
-});
-test("storage pins/: 画像・PDF以外/20MB以上は不可", async () => {
-  const st = env.authenticatedContext("alice").storage();
-  await assertFails(st.ref("pins/p1/x.html").put(bytes(10), { contentType: "text/html" }));
-  await assertFails(st.ref("pins/p1/x.exe").put(bytes(10), { contentType: "application/octet-stream" }));
-  await assertFails(st.ref("pins/p1/big.webp").put(bytes(20 * 1024 * 1024 + 1), img));
-});
-test("storage dispatch_records/: 同様の制限", async () => {
-  const anon = env.unauthenticatedContext().storage();
-  await assertFails(anon.ref("dispatch_records/r1/general/a.webp").put(bytes(10), img));
-  const st = env.authenticatedContext("alice").storage();
-  await assertSucceeds(st.ref("dispatch_records/r1/general/a.webp").put(bytes(10), img));
-  await assertSucceeds(st.ref("dispatch_records/r1/general/a.webp").getDownloadURL());
-  await assertFails(st.ref("dispatch_records/r1/general/a.svg").put(bytes(10), { contentType: "text/plain" }));
-});
 test("回帰: photo_spots は誰でも読める・書込はログイン必須", async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.storage().ref("photo_spots/s1/a.webp").put(bytes(10), img);
@@ -168,23 +142,19 @@ for (const uid of NO_ORG_USERS) {
     }
     await assertFails(db.doc(`user_locations/${uid}`).set({ name: "x", isOnline: true }));
   });
-  test(`組織なし(${uid}): Storage の pins/dispatch_records/spot_reports は読み書き削除不可`, async () => {
+  test(`組織なし(${uid}): Storage の組織パスと旧パスは読み書き削除不可`, async () => {
+    const paths = ["orgs/orgA/sites/s/files/alice/a.webp", "pins/p9/a.webp", "dispatch_records/r9/a.webp", "spot_reports/orgA/p/a.webp"];
     await env.withSecurityRulesDisabled(async (ctx) => {
-      const st = ctx.storage();
-      await st.ref("pins/p9/a.webp").put(bytes(10), img);
-      await st.ref("dispatch_records/r9/a.webp").put(bytes(10), img);
-      await st.ref("spot_reports/orgA/p/a.webp").put(bytes(10), img);
-      await st.ref("spot_reports//p/a.webp").put(bytes(10), img).catch(() => {});
+      for (const path of paths) await ctx.storage().ref(path).put(bytes(10), img);
     });
     const st = env.authenticatedContext(uid).storage();
-    for (const path of ["pins/p9/a.webp", "dispatch_records/r9/a.webp", "spot_reports/orgA/p/a.webp"]) {
+    for (const path of paths) {
       await assertFails(st.ref(path).getDownloadURL());
       await assertFails(st.ref(path).delete());
     }
-    await assertFails(st.ref("pins/p1/new.webp").put(bytes(10), img));
-    await assertFails(st.ref("dispatch_records/r1/new.webp").put(bytes(10), img));
-    await assertFails(st.ref("spot_reports/orgA/p/new.webp").put(bytes(10), img));
-    await assertFails(st.ref("spot_reports/p/new.webp").put(bytes(10), img));
+    for (const org of ["orgA", "orgB"]) {
+      await assertFails(st.ref(`orgs/${org}/sites/s/files/${uid}/new.webp`).put(bytes(10), img));
+    }
   });
   test(`組織なし(${uid}): ここトレ！(photo_*)の領域は従来どおり使える`, async () => {
     const db = env.authenticatedContext(uid).firestore();
@@ -243,24 +213,6 @@ test("組織あり: pins/field_notes の同組織の正常操作は従来どお�
   await assertSucceeds(a.doc("field_notes/n1").set({ organizationId: "orgA", text: "x" }));
   await assertSucceeds(env.authenticatedContext("admin").firestore().doc("pins/np").get());
   await assertFails(env.authenticatedContext("bob").firestore().doc("pins/np").get());
-});
-test("組織あり: Storage ― ピン作成前の写真アップロード(Firestoreにpinが無い)・読取・削除が通る", async () => {
-  const st = env.authenticatedContext("alice").storage();
-  await assertSucceeds(st.ref("pins/brandNewPin/photos/1-a.webp").put(bytes(10), img));
-  await assertSucceeds(st.ref("pins/brandNewPin/drawings/1-a.pdf").put(bytes(10), { contentType: "application/pdf" }));
-  await assertSucceeds(st.ref("pins/site_records/tmp1/1-a.webp").put(bytes(10), img)); // 現場一次情報(fieldNotes)
-  await assertSucceeds(st.ref("dispatch_records/newRec/general/1-a.webp").put(bytes(10), img));
-  await assertSucceeds(st.ref("pins/brandNewPin/photos/1-a.webp").getDownloadURL());
-  await assertSucceeds(st.ref("pins/brandNewPin/photos/1-a.webp").delete());
-});
-test("組織あり: Storage spot_reports/{orgId} は自組織のパスのみ", async () => {
-  const a = env.authenticatedContext("alice").storage();
-  await assertSucceeds(a.ref("spot_reports/orgA/pin1/1-a.webp").put(bytes(10), img));
-  await assertSucceeds(a.ref("spot_reports/orgA/pin1/1-a.webp").getDownloadURL());
-  await assertFails(a.ref("spot_reports/orgB/pin1/1-a.webp").put(bytes(10), img));
-  const b = env.authenticatedContext("bob").storage();
-  await assertFails(b.ref("spot_reports/orgA/pin1/1-a.webp").getDownloadURL());
-  await assertFails(env.unauthenticatedContext().storage().ref("spot_reports/orgA/pin1/1-a.webp").getDownloadURL());
 });
 
 
@@ -477,4 +429,56 @@ test("organizationId: site_annotations は書き換えできず、通常の更�
 test("organizationId: 持たない旧い位置情報には、本人の組織IDを付けて更新できる", async () => {
   await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc("user_locations/alice").set({ name: "old" }));
   await assertSucceeds(A().doc("user_locations/alice").set({ organizationId: "orgA" }, { merge: true }));
+});
+
+// ================= Storage: 組織ごとの分離(orgs/) =================
+const FILE_PATHS = [
+  "orgs/orgA/sites/s1/files/alice/a.webp",
+  "orgs/orgA/sites/s1/records/alice/r1/a.webp",
+];
+const putAsAdmin = (path) => env.withSecurityRulesDisabled(async (ctx) => { await ctx.storage().ref(path).put(bytes(10), img); });
+const as = (uid) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).storage();
+for (const path of FILE_PATHS) {
+  const kind = path.split("/")[4];
+  test(`storage orgs/ ${kind}: 自組織は読める・本人は書ける`, async () => {
+    await assertSucceeds(as("alice").ref(path).put(bytes(10), img));
+    await assertSucceeds(as("alice").ref(path.replace("a.webp", "a.pdf")).put(bytes(10), { contentType: "application/pdf" }));
+    for (const uid of ["alice", "carol", "admin"]) await assertSucceeds(as(uid).ref(path).getDownloadURL());
+  });
+  test(`storage orgs/ ${kind}: 他組織・未ログインは読み書き削除できない`, async () => {
+    await putAsAdmin(path);
+    for (const uid of ["bob", null]) {
+      await assertFails(as(uid).ref(path).getDownloadURL());
+      await assertFails(as(uid).ref(path).put(bytes(10), img));
+      await assertFails(as(uid).ref(path).delete());
+    }
+    await assertFails(as("bob").ref("orgs/orgA/sites/s1/files/bob/x.webp").put(bytes(10), img));
+  });
+  test(`storage orgs/ ${kind}: 削除と上書きの権限`, async () => {
+    await putAsAdmin(path);
+    await assertFails(as("carol").ref(path).delete());
+    await assertFails(as("carol").ref(path).put(bytes(10), img));
+    await assertSucceeds(as("alice").ref(path).delete());
+    await putAsAdmin(path);
+    await assertSucceeds(as("admin").ref(path).delete());
+  });
+}
+test("storage orgs/: 一覧取得、許可外の形式、20MB以上、想定外のパスは不可", async () => {
+  const a = as("alice");
+  await assertFails(a.ref("orgs/orgA/sites/s1/files/alice").listAll());
+  for (const contentType of ["image/svg+xml", "text/html", "application/octet-stream"]) {
+    await assertFails(a.ref("orgs/orgA/sites/s1/files/alice/x").put(bytes(10), { contentType }));
+  }
+  await assertFails(a.ref("orgs/orgA/sites/s1/files/alice/big.webp").put(bytes(20 * 1024 * 1024), img));
+  await assertFails(a.ref("orgs/orgA/other.webp").put(bytes(10), img));
+});
+test("storage 旧パス: 組織の利用者・管理者でも読み書き削除できない", async () => {
+  for (const path of ["pins/p1/general/a.webp", "dispatch_records/r1/general/a.webp", "spot_reports/orgA/p/a.webp"]) {
+    await putAsAdmin(path);
+    for (const uid of ["alice", "admin"]) {
+      await assertFails(as(uid).ref(path).getDownloadURL());
+      await assertFails(as(uid).ref(path).put(bytes(10), img));
+      await assertFails(as(uid).ref(path).delete());
+    }
+  }
 });

@@ -11,9 +11,8 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "./firebase";
-import { compressImage } from "./imageCompression";
+import { db } from "./firebase";
+import { uploadSiteFile } from "./orgStorage";
 
 export type Checkpoint = {
   time: string; // ISO文字列
@@ -29,12 +28,12 @@ export type TrackPoint = {
 };
 
 export type DispatchPhoto = {
-  url: string;
+  path: string; // Storage のパス
   caption: string;
 };
 
 export type SectionPhotos = {
-  url: string;
+  path: string;
   caption?: string;
 }[];
 
@@ -169,22 +168,8 @@ async function uploadSectionPhotos(
 ): Promise<SectionPhotos> {
   const result: SectionPhotos = [];
   for (const [i, { file, caption }] of files.entries()) {
-    // クライアントサイドで画像を圧縮
-    const compressedResult = await compressImage(file, {
-      maxWidth: 1920,
-      maxHeight: 1920,
-      quality: 0.8,
-      format: "webp",
-      maxSizeKB: 500,
-    });
-
-    const storageRef = ref(
-      storage,
-      `dispatch_records/${recordId}/${category}/${Date.now()}-${i}-${compressedResult.file.name}`
-    );
-    await uploadBytes(storageRef, compressedResult.file);
-    const url = await getDownloadURL(storageRef);
-    result.push({ url, caption: caption || "" });
+    const path = await uploadSiteFile(`dispatch_${recordId}`, file, "photo", `${Date.now()}-${i}-${category}`);
+    result.push({ path, caption: caption || "" });
   }
   return result;
 }
@@ -197,22 +182,8 @@ export async function createDispatchRecord(
   // 汎用の現場写真をアップロード
   const photos: DispatchPhoto[] = [];
   for (const [i, { file, caption }] of input.photos.entries()) {
-    // クライアントサイドで画像を圧縮
-    const compressedResult = await compressImage(file, {
-      maxWidth: 1920,
-      maxHeight: 1920,
-      quality: 0.8,
-      format: "webp",
-      maxSizeKB: 500,
-    });
-
-    const storageRef = ref(
-      storage,
-      `dispatch_records/${docRef.id}/general/${Date.now()}-${i}-${compressedResult.file.name}`
-    );
-    await uploadBytes(storageRef, compressedResult.file);
-    const url = await getDownloadURL(storageRef);
-    photos.push({ url, caption });
+    const path = await uploadSiteFile(`dispatch_${docRef.id}`, file, "photo", `${Date.now()}-${i}-general`);
+    photos.push({ path, caption });
   }
 
   // 各セクション別の写真をアップロード

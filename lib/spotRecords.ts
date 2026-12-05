@@ -10,8 +10,8 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { db, storage } from "./firebase";
+import { uploadSiteFile } from "./orgStorage";
+import { db } from "./firebase";
 
 // SpotBase本体(pro)専用: 場所(pin)ごとの「過去報告書」と「対応履歴」。
 // どちらもトップレベルのコレクションに置き、organizationId/categoryを持たせることで
@@ -47,7 +47,7 @@ export type SpotReport = {
   title: string;
   body: string; // 本文 / 文字起こしテキスト
   interviewNotes: string; // 取材メモ
-  attachmentUrls: string[];
+  attachmentPaths: string[]; // Storage のパス
   authorUid: string;
   authorName: string;
   createdAt: Timestamp;
@@ -127,29 +127,22 @@ export async function listReports(scope: Scope): Promise<SpotReport[]> {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as SpotReport);
 }
 
-async function uploadReportFiles(
-  organizationId: string,
-  pinId: string,
-  files: File[]
-): Promise<string[]> {
-  const urls: string[] = [];
-  const folder = `spot_reports/${organizationId}/${pinId}`;
+async function uploadReportFiles(pinId: string, files: File[]): Promise<string[]> {
+  const paths: string[] = [];
   for (let i = 0; i < files.length; i++) {
-    const r = ref(storage, `${folder}/${Date.now()}-${i}-${files[i].name}`);
-    await uploadBytes(r, files[i]);
-    urls.push(await getDownloadURL(r));
+    paths.push(await uploadSiteFile(pinId, files[i], "drawing", `${Date.now()}-${i}-report`));
   }
-  return urls;
+  return paths;
 }
 
 export async function addReport(
-  input: Omit<SpotReport, "id" | "createdAt" | "updatedAt" | "attachmentUrls">,
+  input: Omit<SpotReport, "id" | "createdAt" | "updatedAt" | "attachmentPaths">,
   files: File[]
 ): Promise<void> {
-  const urls = await uploadReportFiles(input.organizationId, input.targetId, files);
+  const paths = await uploadReportFiles(input.targetId, files);
   await addDoc(collection(db, REPORTS), {
     ...input,
-    attachmentUrls: urls,
+    attachmentPaths: paths,
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
   });
@@ -238,8 +231,8 @@ export async function createFieldRecord(input: NewFieldRecordInput): Promise<str
   };
   const now = Timestamp.now();
   const recordRef = doc(collection(db, FIELD_RECORDS));
-  const urls = input.report
-    ? await uploadReportFiles(pin.organizationId, pin.id, input.report.files)
+  const paths = input.report
+    ? await uploadReportFiles(pin.id, input.report.files)
     : [];
 
   const batch = writeBatch(db);
@@ -278,7 +271,7 @@ export async function createFieldRecord(input: NewFieldRecordInput): Promise<str
       title: input.report.title,
       body: input.report.body,
       interviewNotes: "",
-      attachmentUrls: urls,
+      attachmentPaths: paths,
       authorUid: user.uid,
       authorName: user.name,
       createdAt: now,

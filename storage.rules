@@ -1,52 +1,61 @@
 rules_version = '2';
 
-// pins/ と dispatch_records/ は SpotBase(pro)の現場写真・図面・出動記録写真の保存先。
-// 以前は全開放(read, write: if true)だったが、組織所属必須+種別/サイズ制限に厳格化した。
-//   - 読み取り: 組織に所属するユーザーのみ(users.organizationId が空・欠落のアカウントは不可)(画面は getDownloadURL のトークン付きURLで表示するため影響しない)
-//   - 書き込み: 組織所属 + 画像(image/*)またはPDFのみ + 20MB未満
-//   - 削除: 組織所属
-// 制約: pins/ と dispatch_records/ はパスに組織IDが含まれないため、組織単位・所有者単位の制限は
-// Storageルール単体ではできない(「組織に属していること」までを要求する)(Firestoreのpinsドキュメントが未作成の段階でアップロード
-// するフローもある)。組織分離はFirestore側(pins / dispatch_records)で担保している。
+// SpotBase(pro)の写真・図面は orgs/{orgId}/ の下に置き、組織ごとに完全に分離する(lib/storagePath.ts)。
+//   - 読み取り: パスの orgId が本人の users.organizationId と一致する場合のみ(一覧取得は不可)
+//   - 作成・上書き: 同じ組織、かつパスの uid が本人。画像(jpeg/png/webp/gif)かPDF、20MB未満
+//     (SVG などは不可。取得したファイルはアプリと同じオリジンで開かれるため)
+//   - 削除: 同じ組織の、パスの uid の本人か管理者
+// 旧パス(pins/ dispatch_records/ spot_reports/)は組織で分離できないため全拒否。
+// 注意: 発行済みのダウンロードトークン付きURLは、ルールでは無効にならない(ファイルの削除が必要)。
 service firebase.storage {
   match /b/{bucket}/o {
-    function isSignedIn() {
-      return request.auth != null;
-    }
-    // 呼び出しユーザーが組織に所属しているか(Firestoreの users/{uid}.organizationId が
-    // 空でない文字列)。users が無い・組織が欠落/空なら偽。
     // firestore.get() はStorageのサービスエージェントにFirestore参照権限が必要(DEPLOY_CHECKLIST参照)。
-    // 1リクエストあたりのクロスサービス呼び出し回数を抑えるため、get は関数ごとに1回だけ。
-    function hasOrg() {
-      let org = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('organizationId', '');
-      return isSignedIn() && org is string && org != '';
+    // users が無い・組織が欠落/空なら偽。
+    function profile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }
-    // パスの組織IDが、本人の所属組織と一致するか(空の組織IDは一致扱いにしない)
+    function memberOf(p, orgId) {
+      return p.get('organizationId', '') is string && p.get('organizationId', '') != '' &&
+        p.get('organizationId', '') == orgId;
+    }
     function inOrg(orgId) {
-      let org = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('organizationId', '');
-      return isSignedIn() && org is string && org != '' && org == orgId;
+      return request.auth != null && memberOf(profile(), orgId);
     }
-    function isAllowedUpload() {
-      return hasOrg()
-        && request.resource.size < 20 * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*')
-            || request.resource.contentType == 'application/pdf');
+    function ownerOrAdmin(p, orgId, uid) {
+      return memberOf(p, orgId) && (request.auth.uid == uid || p.get('accessLevel', '') == 'admin');
+    }
+    function isAllowedFile() {
+      return request.resource.size < 20 * 1024 * 1024 &&
+        (request.resource.contentType.matches('image/(jpeg|png|webp|gif)') ||
+         request.resource.contentType == 'application/pdf');
     }
 
-    match /pins/{pinId}/{allPaths=**} {
-      allow read: if hasOrg();
-      allow create, update: if isAllowedUpload();
-      allow delete: if hasOrg();
+    // 場所の写真・図面
+    match /orgs/{orgId}/sites/{siteId}/files/{uid}/{fileName} {
+      allow get: if inOrg(orgId);
+      allow create, update: if request.auth != null && request.auth.uid == uid &&
+        isAllowedFile() && inOrg(orgId);
+      allow delete: if request.auth != null && ownerOrAdmin(profile(), orgId, uid);
     }
-    match /dispatch_records/{recordId}/{allPaths=**} {
-      allow read: if hasOrg();
-      allow create, update: if isAllowedUpload();
-      allow delete: if hasOrg();
+    // 記録の写真(次の段階で使う土台。秘匿の判定はまだ入れていない)
+    match /orgs/{orgId}/sites/{siteId}/records/{authorUid}/{recordId}/{fileName} {
+      allow get: if inOrg(orgId);
+      allow create, update: if request.auth != null && request.auth.uid == authorUid &&
+        isAllowedFile() && inOrg(orgId);
+      allow delete: if request.auth != null && ownerOrAdmin(profile(), orgId, authorUid);
     }
-    match /spot_reports/{orgId}/{allPaths=**} {
-      // 過去報告書の添付ファイル: パスの組織IDが、本人の所属組織と一致すること
-      allow read, write: if inOrg(orgId);
+
+    // 旧パス(使用終了)
+    match /pins/{allPaths=**} {
+      allow read, write: if false;
     }
+    match /dispatch_records/{allPaths=**} {
+      allow read, write: if false;
+    }
+    match /spot_reports/{allPaths=**} {
+      allow read, write: if false;
+    }
+
     match /photo_spots/{spotId}/{allPaths=**} {
       // 「ここトレ！」専用: 撮影スポット写真。誰でも閲覧可、投稿はサインイン必須。
       allow read: if true;

@@ -1,5 +1,6 @@
 "use client";
 
+import { StorageImage } from "@/components/StorageFile";
 import { authFetch } from "@/lib/authFetch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -296,11 +297,10 @@ export default function DispatchDetailPage() {
                 <p className="text-sm text-gray-800 whitespace-pre-wrap">{record.siteInfo}</p>
                 {record.sitePhotos && record.sitePhotos.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                    {record.sitePhotos.map((photo, i) => (
+                    {record.sitePhotos.filter((p) => p.path).map((photo, i) => (
                       <div key={i}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.url}
+                        <StorageImage
+                          path={photo.path}
                           alt={photo.caption || ""}
                           className="w-full h-20 object-cover rounded border border-gray-200"
                         />
@@ -320,11 +320,10 @@ export default function DispatchDetailPage() {
                 <p className="text-sm text-gray-800 whitespace-pre-wrap">{record.parkingInfo}</p>
                 {record.parkingPhotos && record.parkingPhotos.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                    {record.parkingPhotos.map((photo, i) => (
+                    {record.parkingPhotos.filter((p) => p.path).map((photo, i) => (
                       <div key={i}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.url}
+                        <StorageImage
+                          path={photo.path}
                           alt={photo.caption || ""}
                           className="w-full h-20 object-cover rounded border border-gray-200"
                         />
@@ -344,11 +343,10 @@ export default function DispatchDetailPage() {
                 <p className="text-sm text-gray-800 whitespace-pre-wrap">{record.shootingSpots}</p>
                 {record.shootingPhotos && record.shootingPhotos.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                    {record.shootingPhotos.map((photo, i) => (
+                    {record.shootingPhotos.filter((p) => p.path).map((photo, i) => (
                       <div key={i}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.url}
+                        <StorageImage
+                          path={photo.path}
                           alt={photo.caption || ""}
                           className="w-full h-20 object-cover rounded border border-gray-200"
                         />
@@ -368,11 +366,10 @@ export default function DispatchDetailPage() {
                 <p className="text-sm text-gray-800 whitespace-pre-wrap">{record.ipTransmissionInfo}</p>
                 {record.ipTransmissionPhotos && record.ipTransmissionPhotos.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                    {record.ipTransmissionPhotos.map((photo, i) => (
+                    {record.ipTransmissionPhotos.filter((p) => p.path).map((photo, i) => (
                       <div key={i}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.url}
+                        <StorageImage
+                          path={photo.path}
                           alt={photo.caption || ""}
                           className="w-full h-20 object-cover rounded border border-gray-200"
                         />
@@ -392,11 +389,10 @@ export default function DispatchDetailPage() {
                 <p className="text-sm text-gray-800 whitespace-pre-wrap">{record.fpuInfo}</p>
                 {record.fpuPhotos && record.fpuPhotos.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                    {record.fpuPhotos.map((photo, i) => (
+                    {record.fpuPhotos.filter((p) => p.path).map((photo, i) => (
                       <div key={i}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.url}
+                        <StorageImage
+                          path={photo.path}
                           alt={photo.caption || ""}
                           className="w-full h-20 object-cover rounded border border-gray-200"
                         />
@@ -416,11 +412,10 @@ export default function DispatchDetailPage() {
                 <p className="text-sm text-gray-800 whitespace-pre-wrap">{record.hazards}</p>
                 {record.hazardPhotos && record.hazardPhotos.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                    {record.hazardPhotos.map((photo, i) => (
+                    {record.hazardPhotos.filter((p) => p.path).map((photo, i) => (
                       <div key={i}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.url}
+                        <StorageImage
+                          path={photo.path}
                           alt={photo.caption || ""}
                           className="w-full h-20 object-cover rounded border border-gray-200"
                         />
@@ -501,11 +496,10 @@ export default function DispatchDetailPage() {
           <div className="bg-white rounded-xl border border-gray-200 p-6">
             <h2 className="font-semibold text-gray-900 mb-3">現場写真</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {record.photos.map((photo, i) => (
+              {record.photos.filter((p) => p.path).map((photo, i) => (
                 <div key={i}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={photo.url}
+                  <StorageImage
+                    path={photo.path}
                     alt={photo.caption || ""}
                     className="w-full h-28 object-cover rounded border border-gray-200"
                   />

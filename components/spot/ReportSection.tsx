@@ -1,5 +1,6 @@
 "use client";
 
+import { StorageFileLink } from "@/components/StorageFile";
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { addReport, updateReport, type SpotReport } from "@/lib/spotRecords";
@@ -102,7 +103,7 @@ export default function ReportSection({
           <textarea className={inputCls} rows={5} placeholder="本文 / 文字起こしテキスト" value={body} onChange={(e) => setBody(e.target.value)} />
           <textarea className={inputCls} rows={3} placeholder="取材メモ(注意事項・補足など)" value={interviewNotes} onChange={(e) => setInterviewNotes(e.target.value)} />
           {!editingId && (
-            <input type="file" multiple className="text-sm" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+            <input type="file" multiple accept="application/pdf,image/*" className="text-sm" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
           )}
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={reset} className="text-sm px-3 py-1.5 rounded-lg hover:bg-gray-100">
@@ -141,13 +142,13 @@ export default function ReportSection({
                       <p className="whitespace-pre-wrap break-words">{r.interviewNotes}</p>
                     </div>
                   )}
-                  {r.attachmentUrls.length > 0 && (
+                  {(r.attachmentPaths?.length ?? 0) > 0 && (
                     <ul className="text-xs space-y-0.5">
-                      {r.attachmentUrls.map((u, i) => (
-                        <li key={u}>
-                          <a href={u} target="_blank" rel="noreferrer" className="text-blue-600 underline">
+                      {r.attachmentPaths.map((path, i) => (
+                        <li key={path}>
+                          <StorageFileLink path={path} className="text-blue-600 underline">
                             添付ファイル {i + 1}
-                          </a>
+                          </StorageFileLink>
                         </li>
                       ))}
                     </ul>
