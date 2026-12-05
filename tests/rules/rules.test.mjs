@@ -92,6 +92,7 @@ const NO_ORG_USERS = ["noorg-empty", "noorg-missing", "noorg-null", "noorg-nodoc
 const ORG_COLLECTIONS = [
   "pins", "dispatch_records", "field_records", "spot_reports", "activity_logs", "incidents", "field_notes",
   "location_histories", "user_locations", "site_annotations", "pin_revisions", "org_settings",
+  "productions", "visit_records", "record_revisions", "site_stats",
 ];
 async function seedOrgDocs() {
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -520,5 +521,76 @@ test("pin_revisions / org_settings: クライアントは書けない。履歴�
     await assertFails(db.doc("pin_revisions/r1").delete());
     await assertFails(db.doc("org_settings/orgA").get());
     await assertFails(db.doc("org_settings/orgA").set({ jobTypes: ["y"] }));
+  }
+});
+
+// ================= 現場記録(visit_records)と秘匿 =================
+const rec = (over = {}) => ({
+  organizationId: "orgA", siteId: "p1", authorUid: "alice", visibility: "org", deletedAt: null,
+  visitDate: "2026-01-01", createdAt: new Date(2026, 0, 1), ...over,
+});
+const seedRecords = () => env.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await db.doc("visit_records/open").set(rec());
+  await db.doc("visit_records/secret").set(rec({ visibility: "secret" }));
+  await db.doc("visit_records/gone").set(rec({ deletedAt: new Date() }));
+  await db.doc("record_revisions/v1").set({ organizationId: "orgA", recordId: "secret", authorUid: "alice" });
+  await db.doc("site_stats/p1").set({ organizationId: "orgA", publicRecordCount: 1, hasSecretRecords: true });
+  await db.doc("productions/w1").set({ organizationId: "orgA", name: "w" });
+});
+const dbAs = (uid) => env.authenticatedContext(uid).firestore();
+const siteQuery = (uid) => dbAs(uid).collection("visit_records")
+  .where("organizationId", "==", "orgA").where("siteId", "==", "p1");
+
+test("記録: 同じ組織の他のメンバーは、秘匿でない記録を読める", async () => {
+  await seedRecords();
+  await assertSucceeds(dbAs("carol").doc("visit_records/open").get());
+  await assertSucceeds(siteQuery("carol").where("visibility", "==", "org").where("deletedAt", "==", null).get());
+});
+test("記録: 秘匿・削除済みは、本人と管理者だけが読める", async () => {
+  await seedRecords();
+  for (const id of ["secret", "gone"]) {
+    await assertFails(dbAs("carol").doc(`visit_records/${id}`).get());
+    await assertSucceeds(dbAs("alice").doc(`visit_records/${id}`).get());
+    await assertSucceeds(dbAs("admin").doc(`visit_records/${id}`).get());
+  }
+  await assertFails(siteQuery("carol").get());
+  await assertFails(siteQuery("carol").where("visibility", "==", "secret").get());
+  await assertFails(siteQuery("carol").where("authorUid", "==", "alice").get());
+  await assertSucceeds(siteQuery("alice").where("authorUid", "==", "alice").get());
+  await assertSucceeds(siteQuery("admin").get());
+  await assertFails(dbAs("carol").doc("record_revisions/v1").get());
+  await assertSucceeds(dbAs("alice").doc("record_revisions/v1").get());
+  await assertSucceeds(dbAs("admin").doc("record_revisions/v1").get());
+});
+test("記録: 他組織は何も読めない", async () => {
+  await seedRecords();
+  const bob = dbAs("bob");
+  for (const path of ["visit_records/open", "visit_records/secret", "record_revisions/v1", "site_stats/p1", "productions/w1"]) {
+    await assertFails(bob.doc(path).get());
+  }
+  for (const c of ["visit_records", "site_stats", "productions"]) {
+    await assertFails(bob.collection(c).where("organizationId", "==", "orgA").get());
+  }
+});
+test("記録・作品マスタ・site_stats: 同じ組織は閲覧でき、クライアントからは本人・管理者も書けない", async () => {
+  await seedRecords();
+  await assertSucceeds(dbAs("carol").doc("site_stats/p1").get());
+  await assertSucceeds(dbAs("carol").collection("site_stats").where("organizationId", "==", "orgA").get());
+  await assertSucceeds(dbAs("carol").doc("productions/w1").get());
+  for (const uid of ["alice", "admin"]) {
+    const db = dbAs(uid);
+    await assertFails(db.doc("visit_records/new").set(rec({ authorUid: uid })));
+    await assertFails(db.doc("visit_records/open").update({ visibility: "secret" }));
+    for (const patch of [{ authorUid: "x" }, { createdAt: new Date() }, { organizationId: "orgB" }, { siteId: "x" }]) {
+      await assertFails(db.doc("visit_records/open").update(patch));
+    }
+    await assertFails(db.doc("visit_records/open").delete());
+    await assertFails(db.doc("record_revisions/new").set({ organizationId: "orgA", authorUid: uid }));
+    await assertFails(db.doc("site_stats/p1").update({ publicRecordCount: 99 }));
+    await assertFails(db.doc("site_stats/p1").delete());
+    await assertFails(db.doc("site_stats/p2").set({ organizationId: "orgA" }));
+    await assertFails(db.doc("productions/new").set({ organizationId: "orgA", name: "x" }));
+    await assertFails(db.doc("productions/w1").update({ name: "x" }));
   }
 });

@@ -74,6 +74,35 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 作品マスタ。閲覧は同じ組織の全員。登録・整理は API(Admin SDK)だけ。
+    match /productions/{productionId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+
+    // 現場記録(原本)。秘匿(visibility が 'org' 以外)と論理削除済みは、本人と管理者だけが読める。
+    // 一般ユーザーの一覧は「visibility == 'org' かつ deletedAt == null」か「authorUid == 自分」で引く。
+    // 書き込みは API(Admin SDK)だけ(作成者・作成日時・組織・場所は API でも書き換えない)。
+    match /visit_records/{recordId} {
+      allow read: if sameOrg(resource.data) &&
+        (resource.data.authorUid == request.auth.uid || isAdmin() ||
+         (resource.data.visibility == 'org' && resource.data.deletedAt == null));
+      allow write: if false;
+    }
+
+    // 記録の変更履歴。秘匿にする前の内容も含むため、本人と管理者だけが読める。
+    match /record_revisions/{revisionId} {
+      allow read: if sameOrg(resource.data) &&
+        (resource.data.authorUid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // 場所ごとの統計。秘匿の記録は有無だけを持つ。
+    match /site_stats/{siteId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+
     // 会社の設定(職種の一覧)。サーバー(Admin SDK)だけが読み書きする。
     match /org_settings/{orgId} {
       allow read, write: if false;

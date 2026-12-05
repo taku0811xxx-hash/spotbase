@@ -1,0 +1,108 @@
+// サーバー専用: 記録の作成・更新・論理削除。記録・リビジョン・site_stats を1つのトランザクションで書く。
+// 組織・権限・職種は認証済みプロフィールから決める(クライアント入力は使わない)。
+import { Timestamp } from "firebase-admin/firestore";
+import { getAdminDb } from "@/lib/firebaseAdmin";
+import type { VerifiedProfile } from "@/lib/auth/verifyRequest";
+import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, TYPE_FIELDS_VERSION, type RecordKind } from "@/lib/recordKinds";
+import { canModifyRecord, computeSiteStats, type RecordContent, type RecordSchema } from "@/lib/recordModel";
+
+export const RECORD_SCHEMA: RecordSchema = {
+  kinds: RECORD_KINDS.map((k) => k.id),
+  commonKeys: COMMON_FIELDS.map((f) => f.key),
+  typeKeys: (kind) => TYPE_FIELDS[kind as RecordKind].map((f) => f.key),
+};
+
+export const recordPathPrefix = (orgId: string, siteId: string, authorUid: string, recordId: string) =>
+  `orgs/${orgId}/sites/${siteId}/records/${authorUid}/${recordId}/`;
+
+export type RecordResult = "ok" | "notfound" | "forbidden" | "exists" | "badproduction";
+
+type Actor = { uid: string; profile: VerifiedProfile };
+type Change =
+  | { type: "create"; siteId: string; content: RecordContent }
+  | { type: "update"; content: RecordContent }
+  | { type: "delete" };
+
+export async function writeRecord(actor: Actor, recordId: string, change: Change): Promise<RecordResult> {
+  const db = getAdminDb();
+  const { organizationId } = actor.profile;
+  const ref = db.collection("visit_records").doc(recordId);
+  const who = { uid: actor.uid, organizationId, isAdmin: actor.profile.accessLevel === "admin" };
+
+  return db.runTransaction<RecordResult>(async (tx) => {
+    const current = (await tx.get(ref)).data();
+    if (change.type === "create") {
+      if (current) return "exists";
+    } else {
+      if (!current || current.organizationId !== organizationId || current.deletedAt) return "notfound";
+      // 他人の秘匿の記録は、存在も知らせない
+      if (!canModifyRecord(current as never, who)) return current.visibility === "org" ? "forbidden" : "notfound";
+    }
+    const siteId: string = change.type === "create" ? change.siteId : current!.siteId;
+    if (change.type === "create") {
+      const pin = (await tx.get(db.collection("pins").doc(siteId))).data();
+      if (!pin || pin.organizationId !== organizationId) return "notfound";
+    }
+
+    // 作品名は作品マスタから取る(統合済みなら統合先)
+    let production: { id: string | null; name: string } = { id: null, name: "" };
+    if (change.type !== "delete" && change.content.productionId) {
+      let id = change.content.productionId;
+      let data = (await tx.get(db.collection("productions").doc(id))).data();
+      if (data?.organizationId === organizationId && data.mergedInto) {
+        id = data.mergedInto;
+        data = (await tx.get(db.collection("productions").doc(id))).data();
+      }
+      if (!data || data.organizationId !== organizationId) return "badproduction";
+      production = { id, name: data.name };
+    }
+
+    const siteSnap = await tx.get(
+      db.collection("visit_records").where("organizationId", "==", organizationId).where("siteId", "==", siteId)
+    );
+    const others = siteSnap.docs.filter((d) => d.id !== recordId).map((d) => d.data());
+
+    const now = Timestamp.now();
+    let next: FirebaseFirestore.DocumentData;
+    if (change.type === "delete") {
+      next = { ...current!, deletedAt: now, updatedAt: now };
+    } else {
+      const c = change.content;
+      const body = {
+        productionId: production.id, productionName: production.name,
+        kind: c.kind, visitDate: c.visitDate, visibility: c.visibility,
+        common: c.common, typeFields: c.typeFields, typeFieldsVersion: TYPE_FIELDS_VERSION,
+        photos: c.photos, drawings: c.drawings, updatedAt: now,
+      };
+      next = change.type === "create"
+        ? {
+            ...body, organizationId, siteId, authorUid: actor.uid,
+            authorName: actor.profile.name ?? "", authorJobType: actor.profile.category ?? "",
+            createdAt: now, deletedAt: null,
+          }
+        : { ...current!, ...body };
+      // 作成者・作成日時・組織・場所は、上の current から引き継ぐだけで書き換えない
+    }
+    tx.set(ref, next);
+    if (current) {
+      tx.set(db.collection("record_revisions").doc(), {
+        organizationId, siteId, recordId, authorUid: current.authorUid,
+        action: change.type, editedBy: actor.uid, editedByName: actor.profile.name ?? "",
+        editedAt: now, before: current,
+      });
+    }
+    // 秘匿の記録の書き込み時刻が推測できないよう、site_stats に更新時刻は持たせない
+    tx.set(db.collection("site_stats").doc(siteId), {
+      organizationId,
+      ...computeSiteStats([...others, next] as unknown as Parameters<typeof computeSiteStats>[0]),
+    });
+    return "ok";
+  });
+}
+
+export const RECORD_ERRORS: Record<Exclude<RecordResult, "ok">, [number, string]> = {
+  notfound: [404, "対象が見つかりません"],
+  forbidden: [403, "この記録を編集できるのは、記録した本人と管理者だけです"],
+  exists: [409, "この記録はすでに保存されています"],
+  badproduction: [400, "作品が見つかりません"],
+};
