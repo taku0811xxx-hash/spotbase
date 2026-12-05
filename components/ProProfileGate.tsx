@@ -12,7 +12,7 @@ import { logout, refreshEmailVerified, resendVerificationEmail } from "@/lib/aut
 import { APP_MODE } from "@/lib/config";
 import { extractInviteToken } from "@/lib/invites";
 
-const PUBLIC_PATHS = ["/terms", "/support", "/register", "/join"];
+const PUBLIC_PATHS = ["/terms", "/support", "/register", "/join", "/lp", "/privacy"];
 
 export default function ProProfileGate() {
   const { user, profile, loading } = useAuth();

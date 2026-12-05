@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // 地図が壊れて "this.getPane().appendChild" エラーが出ることがあるため無効化している。
   reactStrictMode: false,
 
+  // LP の公開切り替え(サーバー側の LP_ENABLED)を、画面の分岐にも使う。値はビルド時に固定される。
+  env: { NEXT_PUBLIC_LP_ENABLED: process.env.LP_ENABLED === "true" ? "true" : "" },
+
   // dev:photo(Turbopack)でも photo 用フォントを読み込ませる。
   // build:photo 側の差し替えは next.config.photo.ts にある。
   ...(process.env.NEXT_PUBLIC_APP_MODE === "photo" && {

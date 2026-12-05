@@ -29,8 +29,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 新しい API ルートは、必ず `lib/auth/verifyRequest.ts` で保護する。組織なしを許可する
   `allowNoOrg: true` は、参加用の API だけ。
   - 既存の例外: `join/verify`(参加前。IP レート制限)、`cron/fetch-alerts`(`CRON_SECRET`)、
-    `breaking-alerts`(公開情報)。例外を増やさない。
-- クライアントからの API 呼び出しは `lib/authFetch.ts` の `authFetch` を使う(参加前の `join/verify` と公開の `breaking-alerts` を除く)。
+    `breaking-alerts`(公開情報)、`contact`(LPのお問い合わせ。罠欄・最短時間・Firestore の回数制限)。例外を増やさない。
+- クライアントからの API 呼び出しは `lib/authFetch.ts` の `authFetch` を使う(参加前の `join/verify`、公開の `breaking-alerts` と `contact` を除く)。
   管理者画面などに `fetch` でトークンを手動で付ける古い呼び出しが残っている。新規では使わない。
 - 組織 ID と権限は、クライアントの入力ではなく、認証済みプロフィールから決める。
 - サーバーがユーザー指定の URL を取得する場合は `lib/safeFetch.ts` を使う。
@@ -93,11 +93,16 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 速報(`breaking_alerts`): Bluesky と RSS を使うコードが `lib/breaking/` にある。定期実行の設定は無い
   (`vercel.json` は `{}`)。画面は `/api/breaking-alerts` を読む。新しい速報が実際に保存されるかは未確認。
 
+- LP(`/lp`)と `/privacy`: サーバー側の `LP_ENABLED=true` のときだけ公開(開発サーバーでは常に表示)。
+  公開情報の空欄は `lib/lpContent.ts`。残ったまま有効にするとビルドが失敗する。有効な間、未ログインの `/` は `/lp` へ移る。
+  お問い合わせは `contact_inquiries`(サーバー専用)。一覧は `/admin/inquiries` で、`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ。
+  撮影のやり直しは `npm run lp:shots`(エミュレータだけを使う)。
+
 ## 5. 環境変数(.env.local。値は書かない)
 `.env.example` は `.gitignore` の対象で、リポジトリには含まれない。使う変数名: `NEXT_PUBLIC_APP_MODE`、`NEXT_PUBLIC_FIREBASE_*`、
 
 `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`、
-`ANTHROPIC_API_KEY`(任意で `ANTHROPIC_MODEL`)、`CRON_SECRET`。
+`ANTHROPIC_API_KEY`(任意で `ANTHROPIC_MODEL`)、`CRON_SECRET`、`LP_ENABLED`、`CONTACT_ADMIN_ORG_ID`。
 
 ## 6. 既知の課題
 - レート制限はサーバーインスタンスごとのメモリ上(ベストエフォート)。

@@ -1,9 +1,10 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectStorageEmulator, getStorage } from "firebase/storage";
 import {
   initializeAuth,
   getAuth,
+  connectAuthEmulator,
   indexedDBLocalPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
@@ -55,3 +56,14 @@ export const auth = (() => {
     return getAuth(app);
   }
 })();
+
+// LPの撮影(scripts/lp-screenshots.mjs)専用。demo- で始まるプロジェクトのときだけエミュレータにつなぐ。
+if (process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" && firebaseConfig.projectId?.startsWith("demo-")) {
+  const g = globalThis as { sbEmulators?: boolean };
+  if (!g.sbEmulators) {
+    g.sbEmulators = true;
+    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    connectFirestoreEmulator(db, "127.0.0.1", 8187);
+    connectStorageEmulator(storage, "127.0.0.1", 9287);
+  }
+}

@@ -122,6 +122,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // LPのお問い合わせと、その送信回数の制限用カウンタ。サーバー専用(閲覧は運営者向けAPI経由)。
+    match /contact_inquiries/{inquiryId} {
+      allow read, write: if false;
+    }
+    match /contact_rate_limits/{limitId} {
+      allow read, write: if false;
+    }
+
     // AIの使用量の記録。サーバー専用。
     match /ai_usage_logs/{logId} {
       allow read, write: if false;

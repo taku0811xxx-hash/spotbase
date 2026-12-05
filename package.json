@@ -16,6 +16,7 @@
     "backup": "node scripts/backup-firestore.mjs",
     "clean-db": "node scripts/clean-db.mjs",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-spotbase-rules \"node --test tests/rules/rules.test.mjs\"",
+    "lp:shots": "firebase emulators:exec --only auth,firestore,storage --project demo-spotbase-shots \"node scripts/lp-screenshots.mjs\"",
     "test:unit": "node --test tests/unit/*.test.mjs"
   },
   "dependencies": {
@@ -53,6 +54,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
