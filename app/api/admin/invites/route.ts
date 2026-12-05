@@ -6,6 +6,7 @@ import {
   buildInviteDoc, effectiveStatus, isInviteCategory, isValidEmail, parseExpiryDays,
   type InviteDoc,
 } from "@/lib/invites";
+import { getOrgJobTypes } from "@/lib/jobTypesServer";
 
 // 管理者専用: 招待の発行(POST)と一覧(GET)。組織IDは常に認証済みプロフィールから決める。
 
@@ -24,8 +25,8 @@ export async function POST(req: NextRequest) {
   if (body.accessLevel !== undefined && body.accessLevel !== "member") {
     return NextResponse.json({ error: "招待で発行できるのは一般ユーザーのみです" }, { status: 400 });
   }
-  if (!isInviteCategory(body.category)) {
-    return NextResponse.json({ error: "分類が正しくありません" }, { status: 400 });
+  if (!isInviteCategory(body.category, await getOrgJobTypes(profile.organizationId))) {
+    return NextResponse.json({ error: "職種が正しくありません" }, { status: 400 });
   }
   if (!isValidEmail(body.email)) {
     return NextResponse.json({ error: "招待先のメールアドレスが正しくありません" }, { status: 400 });

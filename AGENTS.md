@@ -68,8 +68,15 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 認証: メールアドレス+パスワード。ユーザーは `users`(組織・分類・権限)。書き込みは Admin SDK だけ。
   メンバーは管理者画面(`/admin/users`)から発行、または招待リンク(`invites`、`/join/[token]`)。
   最初の組織と管理者は `scripts/bootstrap-admin.mjs`。状態管理は `components/AuthProvider.tsx`。
-- 閲覧範囲: 他組織は見えない。`pins` などは管理者なら全分類、一般は同じ分類。
-  `incidents` / `field_notes` は同じ組織なら分類を問わない。正確な条件は `firestore.rules`。
+- 閲覧範囲: 他組織は見えない。`pins` / `site_annotations` は同じ組織の全員(職種は権限に使わない)。
+  場所の削除は管理者のみ。基本情報の編集は `PATCH /api/pins/[pinId]` 経由(`pin_revisions` に履歴)。
+  旧コレクション(`dispatch_records` / `field_records` / `spot_reports` / `activity_logs`)は、廃止まで従来の分類一致のまま。
+  正確な条件は `firestore.rules`。
+- `users.category` は「職種」。会社ごとの一覧は `org_settings`(サーバー専用)で管理者が編集する。
+- 現場記録: `visit_records`(原本)/ `record_revisions` / `site_stats` / `productions`。書き込みは API だけ。
+  項目の定義は `lib/recordKinds.ts`。秘匿(`visibility: "secret"`)は本人と管理者だけが読める。
+  秘匿の内容は、組織の全員が読める派生データ(`site_stats`、`pins`、AI要約など)に入れない。
+  限界: 秘匿にする前に取得された内容・URL・キャッシュは回収できない。作品名と場所の情報は全員に見える。
 - 道路検索は `/api/roads`、pro の逆ジオコーディングは `/api/geocode` 経由(ブラウザから直接呼ばない)。
 - 現場(`pins`)、出動記録(`dispatch_records`)、現場記録・報告書・対応履歴
   (`field_records`, `spot_reports`, `activity_logs`)。

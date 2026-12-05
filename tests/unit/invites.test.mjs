@@ -71,12 +71,13 @@ test("組織スコープ: 自組織のみ操作可(他組織・空は不可)", (
   assert.equal(belongsToOrg({}, ""), false);
   assert.equal(belongsToOrg({ organizationId: undefined }, "orgA"), false);
 });
-test("発行入力: 期限は許可値のみ・分類は4種のみ", () => {
+test("発行入力: 期限は許可値のみ・職種は会社の一覧のみ", () => {
   assert.equal(parseExpiryDays(undefined), 7);
   assert.equal(parseExpiryDays(3), 3);
   for (const d of [0, 2, 365, "7", -1, 1.5]) assert.equal(parseExpiryDays(d), null);
-  assert.equal(isInviteCategory("記者"), true);
-  assert.equal(isInviteCategory("管理"), false);
+  assert.equal(isInviteCategory("音声", ["音声", "照明"]), true);
+  assert.equal(isInviteCategory("管理", ["音声", "照明"]), false);
+  assert.equal(isInviteCategory(1, ["音声"]), false);
 });
 test("発行: メールは小文字化して保存・createdBy・組織・member固定、メール不正や createdBy 空は拒否", () => {
   const d = buildInviteDoc({ tokenHash: "h", email: " Invitee@Example.COM ", organizationId: "orgA", organizationName: "A",

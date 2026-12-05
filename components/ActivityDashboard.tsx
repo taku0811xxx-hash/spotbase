@@ -70,7 +70,7 @@ export default function ActivityDashboard({
 
       {/* カテゴリーフィルター */}
       <div className="flex gap-2 flex-wrap">
-        <span className="text-sm font-medium text-gray-700 py-2">分類:</span>
+        <span className="text-sm font-medium text-gray-700 py-2">職種:</span>
         <button
           onClick={() => onCategoryChange(null)}
           className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
@@ -102,7 +102,7 @@ export default function ActivityDashboard({
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50">
               <th className="px-4 py-3 text-left font-semibold text-gray-700">クルー名</th>
-              <th className="px-4 py-3 text-left font-semibold text-gray-700">分類</th>
+              <th className="px-4 py-3 text-left font-semibold text-gray-700">職種</th>
               <th className="px-4 py-3 text-center font-semibold text-gray-700">
                 累計出動回数
               </th>

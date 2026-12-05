@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { USER_CATEGORIES, type UserCategory } from "@/lib/userProfile";
+import { DEFAULT_JOB_TYPES } from "@/lib/jobTypes";
+import JobTypesSection from "@/components/admin/JobTypesSection";
+import ProductionsSection from "@/components/admin/ProductionsSection";
 import { authFetch } from "@/lib/authFetch";
 import { INVITE_EXPIRY_DAYS } from "@/lib/invites";
 import PageHeader from "@/components/PageHeader";
@@ -13,7 +15,7 @@ type OrgUser = {
   uid: string;
   name: string;
   email: string;
-  category: UserCategory;
+  category: string;
   accessLevel: "admin" | "member";
 };
 
@@ -48,7 +50,8 @@ export default function AdminUsersPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [category, setCategory] = useState<UserCategory>("記者");
+  const [jobTypes, setJobTypes] = useState<string[]>([...DEFAULT_JOB_TYPES]);
+  const [category, setCategory] = useState(DEFAULT_JOB_TYPES[0]);
   const [accessLevel, setAccessLevel] = useState<"admin" | "member">("member");
   const [submitting, setSubmitting] = useState(false);
 
@@ -82,7 +85,7 @@ export default function AdminUsersPage() {
 
   const [invites, setInvites] = useState<InviteRow[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteCategory, setInviteCategory] = useState<UserCategory>("記者");
+  const [inviteCategory, setInviteCategory] = useState(DEFAULT_JOB_TYPES[0]);
   const [inviteDays, setInviteDays] = useState<number>(7);
   const [inviteBusy, setInviteBusy] = useState(false);
   // 発行直後の1回だけ表示するリンク(以降は再表示できない)
@@ -146,8 +149,38 @@ export default function AdminUsersPage() {
     }
   }
 
+  function applyJobTypes(list: string[]) {
+    setJobTypes(list);
+    setCategory((c) => (list.includes(c) ? c : list[0]));
+    setInviteCategory((c) => (list.includes(c) ? c : list[0]));
+  }
+
+  async function loadJobTypes() {
+    try {
+      const res = await authFetch("/api/admin/job-types");
+      if (res.ok) applyJobTypes((await res.json()).jobTypes);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function changeMemberJobType(uid: string, value: string) {
+    const res = await authFetch(`/api/admin/users/${encodeURIComponent(uid)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: value }),
+    });
+    if (!res.ok) {
+      setToast({ type: "error", message: "職種の変更に失敗しました" });
+      return;
+    }
+    setUsers((list) => list.map((u) => (u.uid === uid ? { ...u, category: value } : u)));
+    setToast({ type: "success", message: "職種を変更しました" });
+  }
+
   useEffect(() => {
     if (profile?.accessLevel === "admin") {
+      loadJobTypes();
       loadUsers();
       loadInvites();
     }
@@ -177,7 +210,7 @@ export default function AdminUsersPage() {
       setName("");
       setEmail("");
       setPassword("");
-      setCategory("記者");
+      setCategory(jobTypes[0]);
       setAccessLevel("member");
       loadUsers();
     } catch (err) {
@@ -252,13 +285,13 @@ export default function AdminUsersPage() {
               </p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">分類</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">職種</label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as UserCategory)}
+                onChange={(e) => setCategory(e.target.value)}
                 className={inputClass}
               >
-                {USER_CATEGORIES.map((cat) => (
+                {jobTypes.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
@@ -272,8 +305,8 @@ export default function AdminUsersPage() {
                 onChange={(e) => setAccessLevel(e.target.value as "admin" | "member")}
                 className={inputClass}
               >
-                <option value="member">一般ユーザー(同じ分類の記録のみ閲覧可)</option>
-                <option value="admin">管理者(組織内の全分類を閲覧可)</option>
+                <option value="member">一般ユーザー(秘匿の記録は自分の分だけ閲覧可)</option>
+                <option value="admin">管理者(秘匿を含むすべての記録を閲覧・管理)</option>
               </select>
             </div>
             <button
@@ -309,9 +342,9 @@ export default function AdminUsersPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">分類</label>
-              <select value={inviteCategory} onChange={(e) => setInviteCategory(e.target.value as UserCategory)} className={inputClass}>
-                {USER_CATEGORIES.map((cat) => (
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">職種</label>
+              <select value={inviteCategory} onChange={(e) => setInviteCategory(e.target.value)} className={inputClass}>
+                {jobTypes.map((cat) => (
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>
@@ -356,7 +389,7 @@ export default function AdminUsersPage() {
                 <tr className="text-left text-xs text-gray-500 border-b">
                   <th className="py-1.5 font-medium">状態</th>
                   <th className="py-1.5 font-medium">招待先</th>
-                  <th className="py-1.5 font-medium">分類</th>
+                  <th className="py-1.5 font-medium">職種</th>
                   <th className="py-1.5 font-medium">発行日時</th>
                   <th className="py-1.5 font-medium">期限</th>
                   <th className="py-1.5" />
@@ -385,6 +418,10 @@ export default function AdminUsersPage() {
           )}
         </section>
 
+        <JobTypesSection jobTypes={jobTypes} onSaved={applyJobTypes} onToast={setToast} />
+
+        <ProductionsSection organizationId={profile.organizationId} onToast={setToast} />
+
         <section className="bg-white rounded-xl border border-gray-200 p-6 sm:p-8">
           <h2 className="font-semibold text-gray-900 mb-3">
             {profile.organizationName}のメンバー
@@ -400,7 +437,7 @@ export default function AdminUsersPage() {
                 <tr className="text-left text-xs text-gray-500 border-b">
                   <th className="py-1.5 font-medium">名前</th>
                   <th className="py-1.5 font-medium">ID(メール)</th>
-                  <th className="py-1.5 font-medium">分類</th>
+                  <th className="py-1.5 font-medium">職種</th>
                   <th className="py-1.5 font-medium">権限</th>
                 </tr>
               </thead>
@@ -409,7 +446,19 @@ export default function AdminUsersPage() {
                   <tr key={u.uid} className="border-b border-gray-50">
                     <td className="py-1.5 text-gray-900">{u.name}</td>
                     <td className="py-1.5 text-gray-600">{u.email}</td>
-                    <td className="py-1.5 text-gray-600">{u.category}</td>
+                    <td className="py-1.5 text-gray-600">
+                      <select
+                        aria-label={`${u.name}さんの職種`}
+                        value={u.category}
+                        onChange={(e) => changeMemberJobType(u.uid, e.target.value)}
+                        className="border border-gray-300 rounded-lg px-2 py-1"
+                      >
+                        {!jobTypes.includes(u.category) && <option value={u.category}>{u.category}</option>}
+                        {jobTypes.map((j) => (
+                          <option key={j} value={j}>{j}</option>
+                        ))}
+                      </select>
+                    </td>
                     <td className="py-1.5 text-gray-600">
                       {u.accessLevel === "admin" ? "管理者" : "一般ユーザー"}
                     </td>

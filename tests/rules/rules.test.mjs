@@ -34,6 +34,7 @@ beforeEach(async () => {
     await db.doc("users/noorg-null").set({ organizationId: null, category: "記者", accessLevel: "member" });
     await db.doc("users/bob").set({ organizationId: "orgB", category: "記者", accessLevel: "member", name: "Bob" });
     await db.doc("invites/i1").set({ tokenHash: "x", organizationId: "orgA", status: "pending" });
+    await db.doc("visit_records/r1").set({ organizationId: "orgA", siteId: "s1", authorUid: "alice", visibility: "org", deletedAt: null });
     await db.doc("dispatches/d1").set({ pinId: "p1", date: "2026-01-01", recordedBy: "x", notes: "" });
   });
 });
@@ -91,7 +92,8 @@ const NO_ORG_USERS = ["noorg-empty", "noorg-missing", "noorg-null", "noorg-nodoc
 // 組織IDで絞り込まれるコレクション(read/create/update/delete すべて拒否されるべきもの)
 const ORG_COLLECTIONS = [
   "pins", "dispatch_records", "field_records", "spot_reports", "activity_logs", "incidents", "field_notes",
-  "location_histories", "user_locations", "site_annotations",
+  "location_histories", "user_locations", "site_annotations", "pin_revisions", "org_settings",
+  "productions", "visit_records", "record_revisions", "site_stats",
 ];
 async function seedOrgDocs() {
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -259,28 +261,23 @@ test("site_annotations: 他組織のピンへの作成・組織/分類の詐称�
   await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { organizationId: "orgB", pinId: "pB" })));
   await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { pinId: "pT" }))); // 親ピンの分類と不一致
   await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { pinId: "nonexistent" })));
-  await assertFails(A().doc("site_annotations/x").set(annDoc("alice", "Alice", { category: "技術", pinId: "pT" }))); // 自分の分類でない
   await assertFails(env.authenticatedContext("bob").firestore().doc("site_annotations/x").set(annDoc("bob", "Bob", { organizationId: "orgB", pinId: "pA" })));
 });
-test("site_annotations: 分類違いの一般ユーザーは他分類のピンの描き込みを作れず読めない。管理者は読める・作れる", async () => {
+test("site_annotations: 職種が違っても同じ組織なら読める・作れる・編集できる", async () => {
   await seedAnn();
   const carol = env.authenticatedContext("carol").firestore();
-  await assertFails(carol.doc("site_annotations/a1").get());
-  await assertFails(carol.doc("site_annotations/x").set(annDoc("carol", "Carol", { pinId: "pA" })));
-  await assertFails(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
-  await assertSucceeds(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("category", "==", "技術").where("pinId", "==", "pT").get());
-  const admin = env.authenticatedContext("admin").firestore();
-  await assertSucceeds(admin.doc("site_annotations/a1").get());
-  await assertSucceeds(admin.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
-  await assertSucceeds(admin.doc("site_annotations/x").set(annDoc("admin", "Admin", { pinId: "pA" })));
-  await assertFails(admin.doc("site_annotations/b1").get());
+  await assertSucceeds(carol.doc("site_annotations/a1").get());
+  await assertSucceeds(carol.doc("site_annotations/x").set(annDoc("carol", "Carol", { pinId: "pA" })));
+  await assertSucceeds(carol.collection("site_annotations").where("organizationId", "==", "orgA").where("pinId", "==", "pA").get());
+  await assertSucceeds(carol.doc("site_annotations/a1").update({ label: "x", updatedBy: "carol", updatedByName: "Carol", updatedAt: TS() }));
+  await assertFails(env.authenticatedContext("admin").firestore().doc("site_annotations/b1").get());
 });
 test("site_annotations: 他組織は読めない(単体・クエリ)", async () => {
   await seedAnn();
   const bob = env.authenticatedContext("bob").firestore();
   await assertFails(bob.doc("site_annotations/a1").get());
-  await assertFails(bob.collection("site_annotations").where("organizationId", "==", "orgA").where("category", "==", "記者").get());
-  await assertSucceeds(bob.collection("site_annotations").where("organizationId", "==", "orgB").where("category", "==", "記者").get());
+  await assertFails(bob.collection("site_annotations").where("organizationId", "==", "orgA").get());
+  await assertSucceeds(bob.collection("site_annotations").where("organizationId", "==", "orgB").get());
   await assertFails(A().doc("site_annotations/b1").get());
 });
 test("site_annotations: 種類・形・頂点数・文字数・キーの検証", async () => {
@@ -331,9 +328,8 @@ test("site_annotations: 更新(編集・確認した)と変更不可フィール
   await assertFails(A().doc("site_annotations/a1").update({ ...ok, createdAt: TS() }));
   await assertFails(A().doc("site_annotations/a1").update({ ...ok, kind: "evil" }));
   await assertFails(A().doc("site_annotations/a1").update({ ...ok, updatedBy: "bob" }));
-  // 他組織・他分類の一般ユーザーは更新不可
+  // 他組織は更新不可
   await assertFails(env.authenticatedContext("bob").firestore().doc("site_annotations/a1").update({ label: "x", updatedBy: "bob", updatedByName: "Bob", updatedAt: TS() }));
-  await assertFails(env.authenticatedContext("carol").firestore().doc("site_annotations/a1").update({ label: "x", updatedBy: "carol", updatedByName: "Carol", updatedAt: TS() }));
 });
 test("site_annotations: 削除は作成者か管理者のみ", async () => {
   await seedAnn();
@@ -480,5 +476,148 @@ test("storage 旧パス: 組織の利用者・管理者でも読み書き削除�
       await assertFails(as(uid).ref(path).put(bytes(10), img));
       await assertFails(as(uid).ref(path).delete());
     }
+  }
+});
+
+// ================= 場所(pins): 職種を権限に使わない =================
+const seedPin = () => env.withSecurityRulesDisabled((ctx) =>
+  ctx.firestore().doc("pins/p1").set({ organizationId: "orgA", category: "記者", name: "n", lat: 35, lng: 139 }));
+test("pins: 同じ組織なら職種が違っても読める・一覧できる。他組織は不可", async () => {
+  await seedPin();
+  const carol = env.authenticatedContext("carol").firestore();
+  await assertSucceeds(carol.doc("pins/p1").get());
+  await assertSucceeds(carol.collection("pins").where("organizationId", "==", "orgA").get());
+  const bob = env.authenticatedContext("bob").firestore();
+  await assertFails(bob.doc("pins/p1").get());
+  await assertFails(bob.collection("pins").where("organizationId", "==", "orgA").get());
+  await assertFails(bob.doc("pins/p1").update({ dispatchCount: 1 }));
+});
+test("pins: 削除は管理者のみ", async () => {
+  await seedPin();
+  for (const uid of ["alice", "carol", "bob"]) {
+    await assertFails(env.authenticatedContext(uid).firestore().doc("pins/p1").delete());
+  }
+  await assertSucceeds(env.authenticatedContext("admin").firestore().doc("pins/p1").delete());
+});
+test("pins: 基本情報はクライアントから直接は書き換えられない(サーバーが履歴を残して更新する)", async () => {
+  await seedPin();
+  for (const uid of ["alice", "carol", "admin"]) {
+    const ref = env.authenticatedContext(uid).firestore().doc("pins/p1");
+    for (const patch of [{ name: "x" }, { lat: 1 }, { hazards: "x" }, { drawings: [] }, { category: "x" }]) {
+      await assertFails(ref.update(patch));
+    }
+    await assertSucceeds(ref.update({ aiProposal: { content: {} } }));
+  }
+});
+test("pin_revisions / org_settings: クライアントは書けない。履歴は同じ組織が読める", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("pin_revisions/r1").set({ organizationId: "orgA", pinId: "p1" });
+    await ctx.firestore().doc("org_settings/orgA").set({ organizationId: "orgA", jobTypes: ["x"] });
+  });
+  await assertSucceeds(env.authenticatedContext("carol").firestore().doc("pin_revisions/r1").get());
+  await assertFails(env.authenticatedContext("bob").firestore().doc("pin_revisions/r1").get());
+  for (const uid of ["alice", "admin"]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(db.doc("pin_revisions/r2").set({ organizationId: "orgA" }));
+    await assertFails(db.doc("pin_revisions/r1").delete());
+    await assertFails(db.doc("org_settings/orgA").get());
+    await assertFails(db.doc("org_settings/orgA").set({ jobTypes: ["y"] }));
+  }
+});
+
+// ================= 現場記録(visit_records)と秘匿 =================
+const rec = (over = {}) => ({
+  organizationId: "orgA", siteId: "p1", authorUid: "alice", visibility: "org", deletedAt: null,
+  visitDate: "2026-01-01", createdAt: new Date(2026, 0, 1), ...over,
+});
+const seedRecords = () => env.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await db.doc("visit_records/open").set(rec());
+  await db.doc("visit_records/secret").set(rec({ visibility: "secret" }));
+  await db.doc("visit_records/gone").set(rec({ deletedAt: new Date() }));
+  await db.doc("record_revisions/v1").set({ organizationId: "orgA", recordId: "secret", authorUid: "alice" });
+  await db.doc("site_stats/p1").set({ organizationId: "orgA", publicRecordCount: 1, hasSecretRecords: true });
+  await db.doc("productions/w1").set({ organizationId: "orgA", name: "w" });
+});
+const dbAs = (uid) => env.authenticatedContext(uid).firestore();
+const siteQuery = (uid) => dbAs(uid).collection("visit_records")
+  .where("organizationId", "==", "orgA").where("siteId", "==", "p1");
+
+test("記録: 同じ組織の他のメンバーは、秘匿でない記録を読める", async () => {
+  await seedRecords();
+  await assertSucceeds(dbAs("carol").doc("visit_records/open").get());
+  await assertSucceeds(siteQuery("carol").where("visibility", "==", "org").where("deletedAt", "==", null).get());
+});
+test("記録: 秘匿・削除済みは、本人と管理者だけが読める", async () => {
+  await seedRecords();
+  for (const id of ["secret", "gone"]) {
+    await assertFails(dbAs("carol").doc(`visit_records/${id}`).get());
+    await assertSucceeds(dbAs("alice").doc(`visit_records/${id}`).get());
+    await assertSucceeds(dbAs("admin").doc(`visit_records/${id}`).get());
+  }
+  await assertFails(siteQuery("carol").get());
+  await assertFails(siteQuery("carol").where("visibility", "==", "secret").get());
+  await assertFails(siteQuery("carol").where("authorUid", "==", "alice").get());
+  await assertSucceeds(siteQuery("alice").where("authorUid", "==", "alice").get());
+  await assertSucceeds(siteQuery("admin").get());
+  await assertFails(dbAs("carol").doc("record_revisions/v1").get());
+  await assertSucceeds(dbAs("alice").doc("record_revisions/v1").get());
+  await assertSucceeds(dbAs("admin").doc("record_revisions/v1").get());
+});
+test("記録: 他組織は何も読めない", async () => {
+  await seedRecords();
+  const bob = dbAs("bob");
+  for (const path of ["visit_records/open", "visit_records/secret", "record_revisions/v1", "site_stats/p1", "productions/w1"]) {
+    await assertFails(bob.doc(path).get());
+  }
+  for (const c of ["visit_records", "site_stats", "productions"]) {
+    await assertFails(bob.collection(c).where("organizationId", "==", "orgA").get());
+  }
+});
+test("記録・作品マスタ・site_stats: 同じ組織は閲覧でき、クライアントからは本人・管理者も書けない", async () => {
+  await seedRecords();
+  await assertSucceeds(dbAs("carol").doc("site_stats/p1").get());
+  await assertSucceeds(dbAs("carol").collection("site_stats").where("organizationId", "==", "orgA").get());
+  await assertSucceeds(dbAs("carol").doc("productions/w1").get());
+  for (const uid of ["alice", "admin"]) {
+    const db = dbAs(uid);
+    await assertFails(db.doc("visit_records/new").set(rec({ authorUid: uid })));
+    await assertFails(db.doc("visit_records/open").update({ visibility: "secret" }));
+    for (const patch of [{ authorUid: "x" }, { createdAt: new Date() }, { organizationId: "orgB" }, { siteId: "x" }]) {
+      await assertFails(db.doc("visit_records/open").update(patch));
+    }
+    await assertFails(db.doc("visit_records/open").delete());
+    await assertFails(db.doc("record_revisions/new").set({ organizationId: "orgA", authorUid: uid }));
+    await assertFails(db.doc("site_stats/p1").update({ publicRecordCount: 99 }));
+    await assertFails(db.doc("site_stats/p1").delete());
+    await assertFails(db.doc("site_stats/p2").set({ organizationId: "orgA" }));
+    await assertFails(db.doc("productions/new").set({ organizationId: "orgA", name: "x" }));
+    await assertFails(db.doc("productions/w1").update({ name: "x" }));
+  }
+});
+
+// ================= Storage: 記録の写真と秘匿の連動 =================
+const REC_PHOTO = "orgs/orgA/sites/s1/records/alice/r1/a.webp";
+const setRecord = (patch) => env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc("visit_records/r1").update(patch));
+for (const [label, patch] of [["秘匿に変更", { visibility: "secret" }], ["論理削除", { deletedAt: new Date() }]]) {
+  test(`storage 記録の写真: ${label}した記録の写真は本人と管理者だけが読める`, async () => {
+    await putAsAdmin(REC_PHOTO);
+    await assertSucceeds(as("carol").ref(REC_PHOTO).getDownloadURL()); // 変更前は読める
+    await setRecord(patch);
+    await assertFails(as("carol").ref(REC_PHOTO).getDownloadURL());
+    await assertFails(as("carol").ref(REC_PHOTO).getMetadata());
+    await assertFails(as("bob").ref(REC_PHOTO).getDownloadURL());
+    await assertSucceeds(as("alice").ref(REC_PHOTO).getDownloadURL());
+    await assertSucceeds(as("admin").ref(REC_PHOTO).getDownloadURL());
+  });
+}
+test("storage 記録の写真: 記録が無い・パスと一致しない写真は、他のメンバーは読めない", async () => {
+  for (const path of [
+    "orgs/orgA/sites/s1/records/alice/none/a.webp", // 記録が無い
+    "orgs/orgA/sites/other/records/alice/r1/a.webp", // 場所が違う
+    "orgs/orgA/sites/s1/records/admin/r1/a.webp", // 作成者が違う
+  ]) {
+    await putAsAdmin(path);
+    await assertFails(as("carol").ref(path).getDownloadURL());
   }
 });

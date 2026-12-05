@@ -78,10 +78,9 @@ export function isPermissionError(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: string }).code === "permission-denied";
 }
 
-function buildQuery(pinId: string, scope: AnnotationScope) {
-  // 非管理者のクエリには category 条件が必要(ルールを満たすことがクエリ制約から保証されるため)。
+function buildQuery(pinId: string, scope: AnnotationScope, byCategory: boolean) {
   const base = [where("organizationId", "==", scope.organizationId)];
-  if (!scope.isAdmin) base.push(where("category", "==", scope.category));
+  if (byCategory) base.push(where("category", "==", scope.category));
   return query(collection(db, COL), ...base, where("pinId", "==", pinId));
 }
 
@@ -91,15 +90,25 @@ export function subscribeAnnotations(
   onData: (list: SiteAnnotation[]) => void,
   onError: (e: unknown) => void
 ): Unsubscribe {
-  return onSnapshot(
-    buildQuery(pinId, scope),
-    // 地図・航空写真・見取り図のレイヤーはすべてこの結果だけを描くので、不正データはここで一括して除く。
-    (snap) => onData(snap.docs.flatMap((d) => {
-      const data = parseAnnotationData(d.data({ serverTimestamps: "estimate" }));
-      return data ? [{ ...(data as Omit<SiteAnnotation, "id">), id: d.id }] : [];
-    })),
-    onError
-  );
+  let stop: Unsubscribe = () => {};
+  let closed = false;
+  // 組織の全員が読める。ルールの反映前は権限エラーになるので、そのときだけ従来の条件で購読し直す。
+  const listen = (byCategory: boolean) => {
+    stop = onSnapshot(
+      buildQuery(pinId, scope, byCategory),
+      // 地図・航空写真・見取り図のレイヤーはすべてこの結果だけを描くので、不正データはここで一括して除く。
+      (snap) => onData(snap.docs.flatMap((d) => {
+        const data = parseAnnotationData(d.data({ serverTimestamps: "estimate" }));
+        return data ? [{ ...(data as Omit<SiteAnnotation, "id">), id: d.id }] : [];
+      })),
+      (e) => {
+        if (!closed && !byCategory && !scope.isAdmin && isPermissionError(e)) listen(true);
+        else onError(e);
+      }
+    );
+  };
+  listen(false);
+  return () => { closed = true; stop(); };
 }
 
 export async function createAnnotation(
@@ -144,7 +153,7 @@ export async function deleteAnnotationsForPin(
   pinId: string, scope: AnnotationScope, actor: { uid: string }
 ): Promise<void> {
   try {
-    const snap = await getDocs(buildQuery(pinId, scope));
+    const snap = await getDocs(buildQuery(pinId, scope, !scope.isAdmin));
     await Promise.allSettled(
       snap.docs
         .filter((d) => scope.isAdmin || d.data().createdBy === actor.uid)

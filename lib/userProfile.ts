@@ -2,9 +2,8 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "./firebase";
 
 export type AccessLevel = "admin" | "member";
-export type UserCategory = "記者" | "技術" | "カメラマン" | "ディレクター";
-
-export const USER_CATEGORIES: UserCategory[] = ["記者", "技術", "カメラマン", "ディレクター"];
+// 職種(会社ごとに管理者が編集する。lib/jobTypes.ts)。権限には使わない。
+export type UserCategory = string;
 
 export type UserProfile = {
   uid: string;

@@ -19,12 +19,8 @@ import {
   subscribeActiveFieldNotes,
   createFieldNote,
   resolveFieldNote,
-  uploadFieldNoteImages,
-  uploadFieldNoteDrawings,
   type FieldNote,
   type FieldNoteCategory,
-  type FieldNoteCustomField,
-  type FieldNoteDrawing,
 } from "@/lib/fieldNotes";
 import { getDispatchRecords } from "@/lib/dispatchRecords";
 import type { BreakingAlert } from "@/lib/breaking/parseLocation";
@@ -54,7 +50,6 @@ import BottomSheet from "@/components/BottomSheet";
 import MobileMenuPortal from "@/components/MobileMenuPortal";
 import QuickLocationFilter from "@/components/QuickLocationFilter";
 import GroupedPinList from "@/components/GroupedPinList";
-import SiteRecordForm from "@/components/SiteRecordForm";
 import { type CrewMember, type CrewStatus } from "@/lib/dummyCrew";
 import { subscribeCrewLocations } from "@/lib/crewLocations";
 import {
@@ -99,6 +94,16 @@ function getParentLocation(pin: Pin): string {
   return "その他";
 }
 
+const RecordForm =
+  process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
+    ? dynamic(() => import("@/components/records/RecordForm"), { ssr: false })
+    : null;
+const SiteListStats =
+  process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
+    ? dynamic(() => import("@/components/records/SiteListStats"), { ssr: false })
+    : null;
+const renderPinMeta = SiteListStats ? (pin: Pin) => <SiteListStats siteId={pin.id} /> : undefined;
+
 export default function Home() {
   const router = useRouter();
   const { user, profile, photoProfile, loading: authLoading } = useAuth();
@@ -139,7 +144,6 @@ export default function Home() {
 
   // 「＋現場記録」モーダル(SuperScout風の新規登録フォーム)の開閉・送信状態
   const [showSiteRecordForm, setShowSiteRecordForm] = useState(false);
-  const [creatingSiteRecord, setCreatingSiteRecord] = useState(false);
 
   // 「ここトレ！」(photoモード)専用: スポット投稿モーダルの開閉状態
   const [showPhotoUploadModal, setShowPhotoUploadModal] = useState(false);
@@ -160,7 +164,6 @@ export default function Home() {
     const spotId = new URLSearchParams(window.location.search).get("spot");
     if (spotId) setInitialPhotoSpotId(spotId);
   }, []);
-  const [siteRecordError, setSiteRecordError] = useState("");
 
   // グループ化フィルター選択状態
   const [selectedLocationFilter, setSelectedLocationFilter] = useState<string | null>(null);
@@ -920,74 +923,6 @@ export default function Home() {
     router.push("/login");
   }
 
-  // ヘッダーの「＋現場記録」から開くSuperScout風モーダルの送信処理。
-  // 写真が指定されていれば先にFirebase Storageへアップロードし、
-  // そのURLを含めてfield_notesドキュメントを作成する。
-  async function handleCreateSiteRecord(input: {
-    name: string;
-    referenceId?: string;
-    address?: string;
-    addressNote?: string;
-    lat: number;
-    lng: number;
-    category: FieldNoteCategory;
-    tags: string[];
-    comment: string;
-    contactInfo?: string;
-    privateNote?: string;
-    imageFiles: File[];
-    drawingFiles: File[];
-    customFields: FieldNoteCustomField[];
-  }) {
-    if (!profile || creatingSiteRecord) return;
-    setCreatingSiteRecord(true);
-    setSiteRecordError("");
-    try {
-      const tempId =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-      let imagePaths: string[] | undefined;
-      if (input.imageFiles.length > 0) {
-        imagePaths = await uploadFieldNoteImages(tempId, input.imageFiles);
-      }
-      let drawings: FieldNoteDrawing[] | undefined;
-      if (input.drawingFiles.length > 0) {
-        drawings = await uploadFieldNoteDrawings(
-          tempId,
-          input.drawingFiles,
-          profile.name
-        );
-      }
-      await createFieldNote({
-        organizationId: profile.organizationId,
-        authorUid: profile.uid,
-        authorName: profile.name,
-        category: input.category,
-        comment: input.comment,
-        lat: input.lat,
-        lng: input.lng,
-        tags: input.tags,
-        contactInfo: input.contactInfo,
-        imagePaths,
-        drawings,
-        name: input.name,
-        referenceId: input.referenceId,
-        address: input.address,
-        addressNote: input.addressNote,
-        privateNote: input.privateNote,
-        customFields: input.customFields,
-      });
-      setShowSiteRecordForm(false);
-    } catch (error) {
-      console.error("現場記録の作成に失敗しました:", error);
-      setSiteRecordError("現場記録の作成に失敗しました。時間をおいて再度お試しください。");
-    } finally {
-      setCreatingSiteRecord(false);
-    }
-  }
-
   // 検索結果のメモ化 - 検索クエリまたはピン配列が変更された場合のみ再計算
   const filtered = useMemo(() => searchPins(pins, query), [pins, query]);
 
@@ -1362,6 +1297,7 @@ export default function Home() {
                     onOpenDetail={handleOpenPinDetail}
                     selectedPinId={selectedPin?.id ?? null}
                     loading={loading}
+                    renderMeta={renderPinMeta}
                   />
                 </div>
               </>
@@ -1469,6 +1405,7 @@ export default function Home() {
               onOpenDetail={handleOpenPinDetail}
               selectedPinId={selectedPin?.id ?? null}
               loading={loading}
+              renderMeta={renderPinMeta}
             />
           </BottomSheet>
         )}
@@ -1522,15 +1459,16 @@ export default function Home() {
         />
       )}
 
-      {/* ＋現場記録 - SuperScout風の新規現場記録モーダル(PC・モバイル共通) */}
-      {showSiteRecordForm && (
-        <SiteRecordForm
-          submitting={creatingSiteRecord}
-          error={siteRecordError}
-          onSubmit={handleCreateSiteRecord}
-          onClose={() => {
+      {/* ＋現場記録(pro) */}
+      {showSiteRecordForm && RecordForm && (
+        <RecordForm
+          pins={pins}
+          onClose={() => setShowSiteRecordForm(false)}
+          onSaved={(pin, createdPin) => {
             setShowSiteRecordForm(false);
-            setSiteRecordError("");
+            if (!pin) return;
+            if (createdPin) setPins((prev) => [pin, ...prev]);
+            handleOpenPinDetail(pin);
           }}
         />
       )}

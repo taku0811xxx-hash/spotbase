@@ -302,7 +302,16 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
 
 // 固定タブ(基本情報・図面管理)のid。customFieldsから動的に増えるタブは
 // `field:${項目名}` という文字列で表す(SiteRecordForm.tsxの動的タブと同じ方式)。
-type FixedTab = "basic" | "drawings" | "records";
+const SiteRecords =
+  process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
+    ? dynamic(() => import("@/components/records/SiteRecords"), { ssr: false })
+    : null;
+const SiteStatsBadges =
+  process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
+    ? dynamic(() => import("@/components/records/SiteStatsBadges"), { ssr: false })
+    : null;
+
+type FixedTab = "basic" | "visits" | "drawings" | "records";
 const DYNAMIC_FIELD_PREFIX = "field:";
 
 // pro のタブに出す短い名前。正式名称は title と aria-label に残す。
@@ -317,6 +326,7 @@ const SHORT_TAB_LABELS: Record<string, string> = {
 
 const FIXED_TABS: { id: FixedTab; label: string }[] = [
   { id: "basic", label: "基本情報・注意事項" },
+  { id: "visits", label: "訪問記録" },
   { id: "drawings", label: "図面管理" },
   { id: "records", label: "報告書・対応履歴" },
 ];
@@ -342,7 +352,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   const isPhotoMode = APP_MODE === "photo";
   const customFields = pin.customFields ?? [];
   // photoモードでは「図面管理」タブを出さない(フォトスポット共有アプリに図面管理は不要なため)
-  const fixedTabs = isPhotoMode ? FIXED_TABS.filter((t) => t.id !== "drawings" && t.id !== "records") : FIXED_TABS;
+  const fixedTabs = isPhotoMode ? FIXED_TABS.filter((t) => t.id === "basic") : FIXED_TABS;
 
   async function handleDelete() {
     setDeleting(true);
@@ -417,6 +427,8 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         )}
       </div>
 
+      {SiteStatsBadges && !isPhotoMode && <SiteStatsBadges siteId={pin.id} />}
+
       <div className="sb-detail-actions flex flex-wrap items-center gap-2">
         {APP_MODE === "pro" && (
           <button onClick={() => setPreviewOpen(true)} className="sb-btn-primary flex-1">
@@ -426,9 +438,12 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         <Link href={`/pin/${pin.id}/edit`} className="sb-btn">
           編集
         </Link>
-        <button onClick={() => setDeleteConfirmOpen(true)} className="sb-btn-quiet">
-          削除
-        </button>
+        {/* pro の場所の削除は管理者だけ(firestore.rules と同じ) */}
+        {(APP_MODE !== "pro" || profile?.accessLevel === "admin") && (
+          <button onClick={() => setDeleteConfirmOpen(true)} className="sb-btn-quiet">
+            削除
+          </button>
+        )}
       </div>
 
       {/* タブ。pro は折り返して全部表示する。photo は従来どおり横スクロール(右端のフェードで続きを示す)。
@@ -461,6 +476,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
 
       <div className="min-w-0">
           {tab === "basic" && <BasicInfoTab pin={pin} isPhotoMode={isPhotoMode} />}
+          {tab === "visits" && SiteRecords && !isPhotoMode && <SiteRecords key={pin.id} pin={pin} />}
           {tab === "drawings" && <DrawingsTab drawings={pin.drawings} />}
           {tab === "records" && !isPhotoMode && <SpotRecordsTab pin={pin} />}
           {tab.startsWith(DYNAMIC_FIELD_PREFIX) &&

@@ -54,7 +54,7 @@ const COLLECTIONS = [
   "field_notes",
   "user_locations",
   "location_histories",
-  "site_annotations",
+  "site_annotations", "org_settings", "pin_revisions", "productions", "visit_records", "record_revisions", "site_stats",
 ];
 // site_overview_cache は含めない: サーバーだけが書く派生データ(取り直せるキャッシュ)で、
 // バックアップ対象でもないため。
