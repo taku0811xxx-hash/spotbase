@@ -9,16 +9,17 @@
 import { readFileSync } from "node:fs";
 import { computeSiteStats } from "../lib/recordModel.ts";
 import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, TYPE_FIELDS_VERSION } from "../lib/recordKinds.ts";
+import { SEED_EMAIL_DOMAIN, SEED_ORG_IDS } from "./seed-marks.mjs";
 
 const execute = process.argv.includes("--execute");
-const email = (id) => `${id}@seed.example.com`;
+const email = (id) => `${id}${SEED_EMAIL_DOMAIN}`;
 
 const ORGS = [
-  { id: "seed-org-a", name: "テスト放送A", center: [35.6586, 139.7454],
+  { id: SEED_ORG_IDS[0], name: "テスト放送A", center: [35.6586, 139.7454],
     users: [["admin", "A管理者", "プロデューサー", "admin"], ["director", "A佐藤", "ディレクター"],
       ["camera", "A鈴木", "カメラマン"], ["audio", "A高橋", "音声"]],
     places: ["テスト中央公園", "テスト市民会館", "テスト河川敷"] },
-  { id: "seed-org-b", name: "テスト制作B", center: [34.7025, 135.4959],
+  { id: SEED_ORG_IDS[1], name: "テスト制作B", center: [34.7025, 135.4959],
     users: [["admin", "B管理者", "制作", "admin"], ["director", "B田中", "ディレクター"]],
     places: ["テスト駅前広場", "テスト旧倉庫"] },
 ];
@@ -45,18 +46,25 @@ function build() {
     const productions = RECORD_KINDS.map((k) => {
       const id = `${org.id}-prod-${k.id}`;
       const data = { organizationId: org.id, name: `${org.name} ${k.label}の番組`, kind: k.id,
-        defaultSecret: k.id === "drama", disabled: false, mergedInto: null,
+        secret: false, defaultSecret: k.id === "drama", disabled: false, mergedInto: null,
         createdBy: uidOf("admin"), createdAt: new Date() };
       docs.push(["productions", id, data]);
       return { id, ...data };
     });
 
     const members = org.users.filter(([key]) => key !== "admin");
+    // 秘匿作品(作成者と管理者だけが見える)
+    const [secretKey, , ] = members[0];
+    const secretProduction = { organizationId: org.id, name: `${org.name} 秘匿作品`, kind: "drama", secret: true,
+      defaultSecret: true, disabled: false, mergedInto: null, createdBy: uidOf(secretKey), createdAt: new Date() };
+    docs.push(["productions", `${org.id}-prod-secret`, secretProduction]);
     const records = [];
     const add = (n, siteId, kind, authorIndex, date, visibility, withPhoto) => {
       const [key, name, job] = members[authorIndex % members.length];
       const id = `${org.id}-rec${String(n).padStart(2, "0")}`;
-      const production = productions.find((p) => p.id.endsWith(`-${kind}`));
+      const production = visibility === "secret" && authorIndex % members.length === 0
+        ? { id: `${org.id}-prod-secret`, name: secretProduction.name }
+        : productions.find((p) => p.id.endsWith(`-${kind}`));
       const mark = visibility === "secret" ? "【秘匿】" : "";
       const path = `orgs/${org.id}/sites/${siteId}/records/${uidOf(key)}/${id}/seed.png`;
       if (withPhoto) photos.push(path);
