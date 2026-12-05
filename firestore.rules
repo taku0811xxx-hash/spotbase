@@ -139,35 +139,18 @@ service cloud.firestore {
       allow delete: if canView(resource.data);
     }
 
+    // 廃止した旧コレクション(データは残るがクライアントからは読み書きできない)
     match /field_records/{recordId} {
-      // 現場記録(ロケ・中継ごとの日付単位の取材記録)。閲覧はpinsと同じ。
-      // 編集は作成者本人または管理者のみ。削除不可。
-      allow read: if canView(resource.data);
-      allow create: if isSignedIn() && isOwnOrgData(request.resource.data) &&
-        request.resource.data.authorUid == request.auth.uid;
-      allow update: if canView(resource.data) &&
-        (resource.data.authorUid == request.auth.uid || requesterProfile().accessLevel == "admin") &&
-        request.resource.data.organizationId == resource.data.organizationId &&
-        request.resource.data.category == resource.data.category &&
-        request.resource.data.pinId == resource.data.pinId &&
-        request.resource.data.authorUid == resource.data.authorUid;
-      allow delete: if false;
+      allow read, write: if false;
     }
-
     match /spot_reports/{reportId} {
-      // 場所(pin)ごとの過去報告書。閲覧はpinsと同じ(同組織かつ管理者/同分類)。
-      // 編集は作成者本人または管理者のみ。対象・組織・分類・作成者は変更不可。
-      allow read: if canView(resource.data);
-      allow create: if isSignedIn() && isOwnOrgData(request.resource.data) &&
-        request.resource.data.authorUid == request.auth.uid;
-      allow update: if canView(resource.data) &&
-        (resource.data.authorUid == request.auth.uid || requesterProfile().accessLevel == "admin") &&
-        request.resource.data.organizationId == resource.data.organizationId &&
-        request.resource.data.category == resource.data.category &&
-        request.resource.data.targetId == resource.data.targetId &&
-        request.resource.data.get("fieldRecordId", null) == resource.data.get("fieldRecordId", null) &&
-        request.resource.data.authorUid == resource.data.authorUid;
-      allow delete: if false;
+      allow read, write: if false;
+    }
+    match /activity_logs/{logId} {
+      allow read, write: if false;
+    }
+    match /field_notes/{fieldNoteId} {
+      allow read, write: if false;
     }
 
     match /site_annotations/{annId} {
@@ -239,21 +222,6 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /activity_logs/{logId} {
-      // 対応履歴: 監査性のため削除不可。編集(誤字・日付修正)は登録者本人または管理者のみ。
-      allow read: if canView(resource.data);
-      allow create: if isSignedIn() && isOwnOrgData(request.resource.data) &&
-        request.resource.data.createdByUid == request.auth.uid;
-      allow update: if canView(resource.data) &&
-        (resource.data.createdByUid == request.auth.uid || requesterProfile().accessLevel == "admin") &&
-        request.resource.data.organizationId == resource.data.organizationId &&
-        request.resource.data.category == resource.data.category &&
-        request.resource.data.targetId == resource.data.targetId &&
-        request.resource.data.get("fieldRecordId", null) == resource.data.get("fieldRecordId", null) &&
-        request.resource.data.createdByUid == resource.data.createdByUid;
-      allow delete: if false;
-    }
-
     match /dispatches/{dispatchId} {
       // 旧「出動」コレクション。クライアントで使うのは lib/dispatches.ts のみで、その唯一の
       // 利用元 components/DispatchLog.tsx はどの画面からも描画されていない(未使用)。
@@ -273,16 +241,6 @@ service cloud.firestore {
       allow create: if isSignedIn() && sameOrg(request.resource.data);
       allow update: if sameOrg(resource.data) && keepsOrg();
       allow delete: if sameOrg(resource.data);
-    }
-
-    match /field_notes/{fieldNoteId} {
-      // 現場一次情報(通行止め・現場コメント等): 同組織のユーザーであれば
-      // 分類を問わず閲覧・投稿・更新(復旧ステータス変更)できる。速報性が
-      // 重要な情報のため、pinsのような分類一致(isOwnOrgData)は要求しない。
-      allow read: if sameOrg(resource.data);
-      allow create: if isSignedIn() && sameOrg(request.resource.data);
-      allow update: if sameOrg(resource.data) && keepsOrg();
-      allow delete: if false;
     }
 
     match /breaking_alerts/{alertId} {

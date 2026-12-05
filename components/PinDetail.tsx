@@ -9,7 +9,6 @@ import { deleteAnnotationsForPin } from "@/lib/siteAnnotations";
 import { deletePin, type Pin, type PinDrawing, type PinExif } from "@/lib/pins";
 import { APP_MODE } from "@/lib/config";
 import { StorageFileLink, StorageImage } from "./StorageFile";
-import SpotRecordsTab from "./spot/SpotRecordsTab";
 import ConfirmDialog from "./ConfirmDialog";
 const SitePreviewSheet = dynamic(() => import("./SitePreview/SitePreviewSheet"), { ssr: false });
 import Toast, { type ToastState } from "./Toast";
@@ -273,7 +272,7 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
 }
 
 // 固定タブ(基本情報・図面管理)のid。customFieldsから動的に増えるタブは
-// `field:${項目名}` という文字列で表す(SiteRecordForm.tsxの動的タブと同じ方式)。
+// `field:${項目名}` という文字列で表す。
 const SiteInfoPanel =
   process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
     ? dynamic(() => import("@/components/siteInfo/SiteInfoPanel"), { ssr: false })
@@ -283,14 +282,13 @@ const SiteStatsBadges =
     ? dynamic(() => import("@/components/records/SiteStatsBadges"), { ssr: false })
     : null;
 
-type FixedTab = "info" | "basic" | "drawings" | "records";
+type FixedTab = "info" | "basic" | "drawings";
 const DYNAMIC_FIELD_PREFIX = "field:";
 
 // pro のタブに出す短い名前。正式名称は title と aria-label に残す。
 const SHORT_TAB_LABELS: Record<string, string> = {
   "基本情報・注意事項": "基本情報",
   "図面管理": "図面",
-  "報告書・対応履歴": "報告書",
   "搬入・駐車場": "搬入・駐車",
   "電源・設備": "電源",
   "周辺環境": "周辺",
@@ -300,7 +298,6 @@ const FIXED_TABS: { id: FixedTab; label: string }[] = [
   { id: "info", label: "現場情報" },
   { id: "basic", label: "基本情報・注意事項" },
   { id: "drawings", label: "図面管理" },
-  { id: "records", label: "報告書・対応履歴" },
 ];
 
 type Props = {
@@ -456,7 +453,6 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
           {tab === "basic" && <BasicInfoTab pin={pin} isPhotoMode={isPhotoMode} />}
           {tab === "info" && SiteInfoPanel && !isPhotoMode && <SiteInfoPanel key={pin.id} pin={pin} />}
           {tab === "drawings" && <DrawingsTab drawings={pin.drawings} />}
-          {tab === "records" && !isPhotoMode && <SpotRecordsTab pin={pin} />}
           {tab.startsWith(DYNAMIC_FIELD_PREFIX) &&
             (() => {
               const key = tab.slice(DYNAMIC_FIELD_PREFIX.length);

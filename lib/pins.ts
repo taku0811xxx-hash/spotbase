@@ -15,7 +15,6 @@ import { prefetchSiteOverview } from "./siteOverview/prefetch";
 import { shouldPrefetch, type PinSaveRoute } from "./siteOverview/prefetchPolicy";
 import { authFetch } from "./authFetch";
 import { uploadSiteFile } from "./orgStorage";
-import type { LatestInfoSummary } from "./spotRecords";
 
 export type AiProposal = {
   content: {
@@ -46,14 +45,6 @@ export type AiProposal = {
         reason: string;
         iconType: "angle" | "parking";
       };
-    };
-    latestSummary?: LatestInfoSummary; // 過去報告書・対応履歴から集約した最新情報(/api/spot-latest-summary)
-    pinSummary?: {
-      parkingInfo: string;
-      shootingSpots: string;
-      ipTransmissionInfo: string;
-      fpuInfo: string;
-      hazards: string;
     };
   };
   generatedAt: Timestamp;

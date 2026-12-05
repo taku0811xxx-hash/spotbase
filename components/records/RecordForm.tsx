@@ -21,7 +21,16 @@ const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false });
 
 type Pos = { lat: number; lng: number };
 type Photo = { key: string; caption: string; path?: string; file?: File };
+// 出動記録などから開くときの初期値。保存は本人がこのフォームで行う。
+export type RecordDraft = {
+  visitDate: string;
+  common: Record<string, string>;
+  placeName: string;
+  address: string;
+  position: Pos | null;
+};
 type Props = {
+  draft?: RecordDraft;
   pins?: Pin[]; // 渡さなければ一覧を読み込む
   initialPin?: Pin | null;
   record?: VisitRecord; // 指定すると編集(場所は変えられない)
@@ -51,18 +60,20 @@ function Fields({ defs, values, onChange }: {
 
 const heading = "font-display font-extrabold text-[length:var(--sb-text-heading)]";
 
-export default function RecordForm({ pins: givenPins, initialPin = null, record, onClose, onSaved }: Props) {
+export default function RecordForm({ pins: givenPins, initialPin = null, record, draft, onClose, onSaved }: Props) {
   const { user, profile } = useAuth();
   const editing = !!record;
   const isAuthor = !record || record.authorUid === user?.uid; // 写真を足せるのは記録した本人だけ
 
   const [pins, setPins] = useState<Pin[]>(givenPins ?? []);
   const [pin, setPin] = useState<Pin | null>(initialPin);
-  const [newPlace, setNewPlace] = useState(false);
-  const [placeName, setPlaceName] = useState("");
-  const [placeAddress, setPlaceAddress] = useState("");
-  const [position, setPosition] = useState<Pos | null>(null);
-  const [focus, setFocus] = useState<Pos | null>(initialPin ? { lat: initialPin.lat, lng: initialPin.lng } : null);
+  const [newPlace, setNewPlace] = useState(!!draft); // 似た場所があれば候補が出る
+  const [placeName, setPlaceName] = useState(draft?.placeName ?? "");
+  const [placeAddress, setPlaceAddress] = useState(draft?.address ?? "");
+  const [position, setPosition] = useState<Pos | null>(draft?.position ?? null);
+  const [focus, setFocus] = useState<Pos | null>(
+    initialPin ? { lat: initialPin.lat, lng: initialPin.lng } : (draft?.position ?? null)
+  );
   const [placeQuery, setPlaceQuery] = useState("");
   const [geoResults, setGeoResults] = useState<GeocodeResult[]>([]);
 
@@ -72,8 +83,8 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const [newProduction, setNewProduction] = useState("");
   // null は「記録の秘匿の設定に合わせる」
   const [newProductionSecret, setNewProductionSecret] = useState<boolean | null>(null);
-  const [visitDate, setVisitDate] = useState(record?.visitDate ?? today());
-  const [common, setCommon] = useState<Record<string, string>>(record?.common ?? {});
+  const [visitDate, setVisitDate] = useState(record?.visitDate ?? draft?.visitDate ?? today());
+  const [common, setCommon] = useState<Record<string, string>>(record?.common ?? draft?.common ?? {});
   const [typeFields, setTypeFields] = useState<Record<string, string>>(record?.typeFields ?? {});
   const [photos, setPhotos] = useState<Photo[]>((record?.photos ?? []).map((p) => ({ key: p.path, ...p })));
   const [drawings, setDrawings] = useState(record?.drawings ?? []);

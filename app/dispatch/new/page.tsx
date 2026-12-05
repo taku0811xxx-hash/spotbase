@@ -16,7 +16,6 @@ import { getIncident } from "@/lib/incidents";
 import { useAuth } from "@/components/AuthProvider";
 import { parseCsv } from "@/lib/csv";
 import { geocodeQuery, reverseGeocode } from "@/lib/geocode";
-import { syncPinFromDispatch } from "@/lib/pinSync";
 import PageHeader from "@/components/PageHeader";
 import GpsCheckpointRecorder from "@/components/GpsCheckpointRecorder";
 import Toast, { type ToastState } from "@/components/Toast";
@@ -475,11 +474,7 @@ function NewDispatchForm() {
 
     setSubmitting(true);
     try {
-      await publishDispatchRecord(recordId, {
-        organizationId: profile.organizationId,
-        category: profile.category,
-        isAdmin: profile.accessLevel === "admin",
-      });
+      await publishDispatchRecord(recordId);
 
       setToast({ type: "success", message: "出動記録を公開しました" });
       setTimeout(() => router.push(`/dispatch/${recordId}`), 600);
@@ -533,27 +528,6 @@ function NewDispatchForm() {
       });
       setConfirmOpen(false);
       setToast({ type: "success", message: "出動記録を保存しました" });
-
-      // 位置情報があれば、この場所の現場記録を裏側で自動生成・更新する
-      // (画面遷移をブロックしないよう、結果を待たずに実行する)
-      if (position) {
-        syncPinFromDispatch(
-          {
-            locationName,
-            address,
-            lat: position.lat,
-            lng: position.lng,
-            organizationId: profile.organizationId,
-            category: profile.category,
-            recordedBy: responderName,
-          },
-          {
-            organizationId: profile.organizationId,
-            category: profile.category,
-            isAdmin: profile.accessLevel === "admin",
-          }
-        ).catch((err) => console.error("現場記録の自動同期に失敗:", err));
-      }
 
       setTimeout(() => router.push(`/dispatch/${id}`), 600);
     } catch (err) {

@@ -209,15 +209,30 @@ test("組織あり: user_locations / location_histories に他組織のIDや他�
   await assertFails(db.doc("location_histories/alice_2026-01-01").set({ organizationId: "orgB" }, { merge: true }));
   await assertFails(db.doc("user_locations/alice").delete());
 });
-test("組織あり: pins/field_notes の同組織の正常操作は従来どおり", async () => {
+test("組織あり: pins の同組織の正常操作は従来どおり", async () => {
   const a = env.authenticatedContext("alice").firestore();
   await assertSucceeds(a.doc("pins/np").set({ organizationId: "orgA", category: "記者", title: "t" }));
   await assertSucceeds(a.doc("pins/np").get());
-  await assertSucceeds(a.doc("field_notes/n1").set({ organizationId: "orgA", text: "x" }));
   await assertSucceeds(env.authenticatedContext("admin").firestore().doc("pins/np").get());
   await assertFails(env.authenticatedContext("bob").firestore().doc("pins/np").get());
 });
 
+
+// ================= 廃止した旧コレクション =================
+for (const c of ["field_notes", "field_records", "activity_logs", "spot_reports"]) {
+  test(`廃止: ${c} は作成者・管理者とも読み書きできない`, async () => {
+    const doc = { organizationId: "orgA", category: "記者", authorUid: "alice", createdByUid: "alice" };
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${c}/old`).set(doc));
+    for (const uid of ["alice", "admin"]) {
+      const db = env.authenticatedContext(uid).firestore();
+      await assertFails(db.doc(`${c}/old`).get());
+      await assertFails(db.collection(c).where("organizationId", "==", "orgA").get());
+      await assertFails(db.doc(`${c}/new-${uid}`).set(doc));
+      await assertFails(db.doc(`${c}/old`).update({ text: "x" }));
+      await assertFails(db.doc(`${c}/old`).delete());
+    }
+  });
+}
 
 // ================= site_annotations(事前確認の現場メモ) =================
 const TS = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -390,11 +405,7 @@ const OWNED = { organizationId: "orgA", category: "記者", uid: "alice", author
 const IMMUTABLE_ORG = [
   ["pins", "x", { title: "n" }],
   ["dispatch_records", "x", { notes: "n" }],
-  ["field_records", "x", { title: "n" }],
-  ["spot_reports", "x", { title: "n" }],
-  ["activity_logs", "x", { detail: "n" }],
   ["incidents", "x", { status: "n" }],
-  ["field_notes", "x", { status: "resolved" }],
   ["user_locations", "alice", { name: "n" }],
   ["location_histories", "alice_2026-01-01", { path: [] }],
 ];

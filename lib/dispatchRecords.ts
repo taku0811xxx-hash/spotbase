@@ -748,10 +748,7 @@ export async function saveDraft(
 }
 
 // 下書きを公開する（status を 'draft' から 'published' に変更）
-export async function publishDispatchRecord(
-  id: string,
-  scope: { organizationId: string; category: string; isAdmin: boolean }
-): Promise<void> {
+export async function publishDispatchRecord(id: string): Promise<void> {
   const existing = await getDispatchRecord(id);
   if (!existing) throw new Error("出動記録が見つかりません");
   if (existing.status === "published") throw new Error("既に公開済みです");
@@ -761,23 +758,6 @@ export async function publishDispatchRecord(
     status: "published",
     publishedAt: serverTimestamp(),
   });
-
-  // pinSync を実行して現場記録を自動生成・更新
-  const { syncPinFromDispatch } = await import("./pinSync");
-  if (existing.lat != null && existing.lng != null) {
-    await syncPinFromDispatch(
-      {
-        locationName: existing.locationName,
-        address: existing.address,
-        lat: existing.lat,
-        lng: existing.lng,
-        organizationId: existing.organizationId,
-        category: existing.category,
-        recordedBy: existing.recordedBy,
-      },
-      scope
-    );
-  }
 }
 
 // クライアント側でのフィルタリング用関数
