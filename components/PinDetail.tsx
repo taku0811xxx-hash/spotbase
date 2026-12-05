@@ -404,6 +404,12 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
 
       {SiteStatsBadges && !isPhotoMode && <SiteStatsBadges siteId={pin.id} />}
 
+      {APP_MODE === "pro" && (
+        <a href={`/pin/${pin.id}/sheet`} target="_blank" rel="noopener" className="sb-btn-quiet self-start">
+          下見シートを開く
+        </a>
+      )}
+
       <div className="sb-detail-actions flex flex-wrap items-center gap-2">
         {APP_MODE === "pro" && (
           <button onClick={() => setPreviewOpen(true)} className="sb-btn-primary flex-1">
