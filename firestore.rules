@@ -106,6 +106,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 現場情報(確定項目)と、その変更履歴、AIの提案。閲覧は同じ組織の全員。書き込みは API(Admin SDK)だけ。
+    match /site_info/{siteId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+    match /site_info_revisions/{revisionId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+    match /site_proposals/{siteId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+
+    // AIの使用量の記録。サーバー専用。
+    match /ai_usage_logs/{logId} {
+      allow read, write: if false;
+    }
+
     // 会社の設定(職種の一覧)。サーバー(Admin SDK)だけが読み書きする。
     match /org_settings/{orgId} {
       allow read, write: if false;

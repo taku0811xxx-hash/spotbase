@@ -94,6 +94,7 @@ const ORG_COLLECTIONS = [
   "pins", "dispatch_records", "field_records", "spot_reports", "activity_logs", "incidents", "field_notes",
   "location_histories", "user_locations", "site_annotations", "pin_revisions", "org_settings",
   "productions", "visit_records", "record_revisions", "site_stats",
+  "site_info", "site_info_revisions", "site_proposals", "ai_usage_logs",
 ];
 async function seedOrgDocs() {
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -639,4 +640,29 @@ test("productions: 秘匿作品は作成者と管理者だけが読める。他�
   await assertFails(col("carol").where("secret", "==", true).get());
   await assertSucceeds(col("carol").where("secret", "==", false).get());
   await assertSucceeds(col("admin").get());
+});
+
+// ================= 現場情報・提案・使用量ログ =================
+test("site_info など: 同じ組織は読める・他組織は読めない・誰もクライアントから書けない", async () => {
+  const paths = ["site_info/p1", "site_info_revisions/r1", "site_proposals/p1"];
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    for (const path of [...paths, "ai_usage_logs/l1"]) {
+      await ctx.firestore().doc(path).set({ organizationId: "orgA", siteId: "p1", createdBy: "alice" });
+    }
+  });
+  for (const path of paths) {
+    await assertSucceeds(dbAs("carol").doc(path).get());
+    await assertFails(dbAs("bob").doc(path).get());
+    for (const uid of ["alice", "admin"]) {
+      for (const patch of [{ createdBy: "x" }, { organizationId: "orgB" }, { siteId: "x" }, { sections: {} }]) {
+        await assertFails(dbAs(uid).doc(path).update(patch));
+      }
+      await assertFails(dbAs(uid).doc(path).delete());
+      await assertFails(dbAs(uid).doc(path + "x").set({ organizationId: "orgA" }));
+    }
+  }
+  for (const uid of ["alice", "admin"]) {
+    await assertFails(dbAs(uid).doc("ai_usage_logs/l1").get());
+    await assertFails(dbAs(uid).doc("ai_usage_logs/l2").set({ organizationId: "orgA" }));
+  }
 });
