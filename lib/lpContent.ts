@@ -1,17 +1,13 @@
 // LP(/lp)と /privacy の公開情報。空欄("")は運営者が入力する。
 // 公開の切り替えはサーバー側の環境変数 LP_ENABLED=true。空欄が残ったまま有効にすると、ビルドが失敗する。
 export const LP_BLANKS = {
-  freePlanShort: "", // ヒーロー下: 無料で使える範囲・期間
-  freePlanFaq: "", // FAQ: 無料の範囲・期間・有料プランの案内
   replyEstimate: "", // お問い合わせ: 返信の目安
-  operatorName: "", // フッター: 運営者名
+  operatorName: "林拓海", // フッター: 運営者名
   contactAddress: "", // フッターと /privacy: お問い合わせ先(メールアドレスなど)
   retentionPeriod: "", // /privacy: お問い合わせ内容の保存期間(例: 受付から1年間)
 };
 
 export const LP_BLANK_LABELS: Record<keyof typeof LP_BLANKS, string> = {
-  freePlanShort: "無料で使える範囲・期間をここに記載",
-  freePlanFaq: "無料の範囲・期間・有料プランの案内を記載",
   replyEstimate: "返信の目安を記載",
   operatorName: "運営者名",
   contactAddress: "お問い合わせ先",
@@ -22,7 +18,6 @@ export const LP_BLANK_LABELS: Record<keyof typeof LP_BLANKS, string> = {
 export const LP_TERMS_URL = "";
 
 export const LP_SITE_URL = "https://spotbase-theta.vercel.app";
-export const LP_SIGNUP_PATH = "/register";
 export const LP_TITLE = "spotbase — ノウハウを、組織の資産にする。";
 export const LP_DESCRIPTION =
   "放送・映像制作の現場情報アプリ。ロケ・中継・ドラマ・CM・映画の現場で得た知見を、個人のメモで終わらせず、次に行く人へ。";
