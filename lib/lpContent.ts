@@ -1,13 +1,12 @@
-// LP(/lp)の公開情報。空欄は運営者が入力する。
-// どれか1つでも "" の間は、本番(VERCEL_ENV=production)では LP もお問い合わせの受付も公開しない。
+// LP(/lp)と /privacy の公開情報。空欄("")は運営者が入力する。
+// 公開の切り替えはサーバー側の環境変数 LP_ENABLED=true。空欄が残ったまま有効にすると、ビルドが失敗する。
 export const LP_BLANKS = {
   freePlanShort: "", // ヒーロー下: 無料で使える範囲・期間
   freePlanFaq: "", // FAQ: 無料の範囲・期間・有料プランの案内
   replyEstimate: "", // お問い合わせ: 返信の目安
   operatorName: "", // フッター: 運営者名
-  contactAddress: "", // フッター: お問い合わせ先(メールアドレスなど)
-  privacyPolicyUrl: "", // プライバシーポリシーのURL(https://… または /で始まるパス)
-  termsUrl: "", // 利用規約のURL
+  contactAddress: "", // フッターと /privacy: お問い合わせ先(メールアドレスなど)
+  retentionPeriod: "", // /privacy: お問い合わせ内容の保存期間(例: 受付から1年間)
 };
 
 export const LP_BLANK_LABELS: Record<keyof typeof LP_BLANKS, string> = {
@@ -16,9 +15,11 @@ export const LP_BLANK_LABELS: Record<keyof typeof LP_BLANKS, string> = {
   replyEstimate: "返信の目安を記載",
   operatorName: "運営者名",
   contactAddress: "お問い合わせ先",
-  privacyPolicyUrl: "プライバシーポリシー",
-  termsUrl: "利用規約",
+  retentionPeriod: "保存期間",
 };
+
+// 利用規約のページは未作成。URLを入れるとフッターに出る(空なら出さない)。
+export const LP_TERMS_URL = "";
 
 export const LP_SITE_URL = "https://spotbase-theta.vercel.app";
 export const LP_SIGNUP_PATH = "/register";
@@ -29,5 +30,15 @@ export const LP_DESCRIPTION =
 export const missingLpFields = () =>
   (Object.keys(LP_BLANKS) as (keyof typeof LP_BLANKS)[]).filter((k) => !LP_BLANKS[k].trim());
 
-// 空欄があっても、本番以外(ローカル・プレビュー)では確認のために表示する
-export const isLpPublished = () => missingLpFields().length === 0 || process.env.VERCEL_ENV !== "production";
+// サーバー側だけで使う。本番では LP_ENABLED=true のときだけ公開し、開発サーバーでは常に表示する。
+export function isLpVisible(): boolean {
+  const enabled = process.env.LP_ENABLED === "true";
+  const missing = missingLpFields();
+  if (enabled && missing.length > 0) {
+    throw new Error(
+      "LP_ENABLED=true ですが、lib/lpContent.ts の LP_BLANKS に未入力の項目があります:\n" +
+        missing.map((k) => `  - ${k}(${LP_BLANK_LABELS[k]})`).join("\n")
+    );
+  }
+  return enabled || process.env.NODE_ENV === "development";
+}

@@ -5,8 +5,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { APP_MODE } from "@/lib/config";
 import {
-  isLpPublished, LP_BLANK_LABELS, LP_BLANKS, LP_DESCRIPTION, LP_SIGNUP_PATH, LP_SITE_URL, LP_TITLE, missingLpFields,
+  isLpVisible, LP_DESCRIPTION, LP_SIGNUP_PATH, LP_SITE_URL, LP_TERMS_URL, LP_TITLE, missingLpFields,
 } from "@/lib/lpContent";
+import Blank from "./Blank";
 import RedirectIfSignedIn from "./RedirectIfSignedIn";
 
 export const metadata: Metadata = {
@@ -20,16 +21,6 @@ export const metadata: Metadata = {
 
 // LPは拡大できるようにする(アプリ画面の設定は変えない)
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
-
-type BlankKey = keyof typeof LP_BLANKS;
-
-function Blank({ k }: { k: BlankKey }) {
-  return LP_BLANKS[k] || <mark className="bg-yellow-300 px-1 font-bold text-ink">[未入力: {LP_BLANK_LABELS[k]}]</mark>;
-}
-
-function FooterLink({ k }: { k: "privacyPolicyUrl" | "termsUrl" }) {
-  return LP_BLANKS[k] ? <a href={LP_BLANKS[k]} className="underline">{LP_BLANK_LABELS[k]}</a> : <Blank k={k} />;
-}
 
 const wrap = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 const h2 = "font-display font-extrabold leading-snug text-[28px] sm:text-4xl";
@@ -72,7 +63,7 @@ const TRUST = [
 ];
 
 export default function LandingPage() {
-  if (APP_MODE !== "pro" || !isLpPublished()) notFound();
+  if (APP_MODE !== "pro" || !isLpVisible()) notFound();
 
   const faq: [string, React.ReactNode][] = [
     ["無料で使える範囲は?", <Blank key="f" k="freePlanFaq" />],
@@ -87,7 +78,7 @@ export default function LandingPage() {
       <RedirectIfSignedIn />
       {missing.length > 0 && (
         <p role="alert" className="bg-yellow-300 px-5 py-2 text-center text-sm font-bold">
-          未入力の項目が{missing.length}件あります(lib/lpContent.ts)。入力するまで、本番では公開されません。
+          未入力の項目が{missing.length}件あります(lib/lpContent.ts)。入力するまで、公開できません。
         </p>
       )}
 
@@ -95,6 +86,7 @@ export default function LandingPage() {
         <div className="font-display text-[26px] font-extrabold tracking-wide">spotbase</div>
         <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium">
           {NAV.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+          <Link href="/login" prefetch={false}>ログイン</Link>
           <Link href={LP_SIGNUP_PATH} prefetch={false} className="bg-ink px-5 py-2.5 font-bold text-paper">無料で試す</Link>
         </nav>
       </header>
@@ -222,7 +214,10 @@ export default function LandingPage() {
 
       <footer className={`${wrap} flex flex-wrap justify-between gap-x-6 gap-y-3 py-8 text-sm text-ink-sub`}>
         <div>© spotbase　<Blank k="operatorName" /></div>
-        <div><Blank k="contactAddress" /> ・ <FooterLink k="privacyPolicyUrl" /> ・ <FooterLink k="termsUrl" /></div>
+        <div>
+          <Blank k="contactAddress" /> ・ <Link href="/privacy" prefetch={false} className="underline">プライバシーポリシー</Link>
+          {LP_TERMS_URL && <> ・ <a href={LP_TERMS_URL} className="underline">利用規約</a></>}
+        </div>
       </footer>
     </div>
   );

@@ -23,6 +23,7 @@ const excluded = [
   "app/register", // pro専用のアカウント登録(photoは /signup)
   "app/tools",
   "app/lp", // pro専用のランディングページ
+  "app/privacy", // pro専用(LPのお問い合わせ用)
   "public/lp", // LPの画像(photoの配布物に含めない)
 ];
 

@@ -765,7 +765,8 @@ export default function Home() {
     // モード判定を先に行う。
     if (APP_MODE === "photo") return;
     if (!user) {
-      router.push("/login");
+      // LP を公開している間は、未ログインの訪問者に LP を見せる
+      router.push(process.env.NEXT_PUBLIC_LP_ENABLED === "true" ? "/lp" : "/login");
       return;
     }
     if (!profile) return; // プロフィール未整備(管理者にアカウント設定を確認してもらう)
