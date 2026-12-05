@@ -33,6 +33,11 @@ service cloud.firestore {
       return sameOrg(data) && requesterProfile().category == data.category;
     }
 
+    // 更新で organizationId を変えられないようにする(他組織への移し替え・持ち出しを防ぐ)。
+    function keepsOrg() {
+      return request.resource.data.get('organizationId', null) == resource.data.organizationId;
+    }
+
     match /users/{uid} {
       allow read: if isSignedIn() &&
         (request.auth.uid == uid || sameOrg(resource.data));
@@ -48,13 +53,15 @@ service cloud.firestore {
     match /pins/{pinId} {
       allow read: if canView(resource.data);
       allow create: if isSignedIn() && isOwnOrgData(request.resource.data);
-      allow update, delete: if canView(resource.data);
+      allow update: if canView(resource.data) && keepsOrg();
+      allow delete: if canView(resource.data);
     }
 
     match /dispatch_records/{recordId} {
       allow read: if canView(resource.data);
       allow create: if isSignedIn() && isOwnOrgData(request.resource.data);
-      allow update, delete: if canView(resource.data);
+      allow update: if canView(resource.data) && keepsOrg();
+      allow delete: if canView(resource.data);
     }
 
     match /field_records/{recordId} {
@@ -191,7 +198,8 @@ service cloud.firestore {
       // 分類を問わず読み書きできるようにする。
       allow read: if sameOrg(resource.data);
       allow create: if isSignedIn() && sameOrg(request.resource.data);
-      allow update, delete: if sameOrg(resource.data);
+      allow update: if sameOrg(resource.data) && keepsOrg();
+      allow delete: if sameOrg(resource.data);
     }
 
     match /field_notes/{fieldNoteId} {
@@ -200,7 +208,7 @@ service cloud.firestore {
       // 重要な情報のため、pinsのような分類一致(isOwnOrgData)は要求しない。
       allow read: if sameOrg(resource.data);
       allow create: if isSignedIn() && sameOrg(request.resource.data);
-      allow update: if sameOrg(resource.data);
+      allow update: if sameOrg(resource.data) && keepsOrg();
       allow delete: if false;
     }
 
@@ -217,8 +225,13 @@ service cloud.firestore {
       // (他組織のIDを書いて、その組織のクルー位置に偽の人物を出すことを防ぐ)。
       allow read: if isSignedIn() &&
         (request.auth.uid == uid || sameOrg(resource.data));
-      allow create, update: if isSignedIn() && request.auth.uid == uid &&
+      allow create: if isSignedIn() && request.auth.uid == uid &&
         sameOrg(request.resource.data);
+      // organizationId は変更不可(無い旧データには、本人の組織IDを付けられる)。
+      allow update: if isSignedIn() && request.auth.uid == uid &&
+        sameOrg(request.resource.data) &&
+        resource.data.get('organizationId', request.resource.data.get('organizationId', null)) ==
+          request.resource.data.get('organizationId', null);
       allow delete: if false;
     }
 
@@ -298,7 +311,9 @@ service cloud.firestore {
         sameOrg(request.resource.data);
       allow update: if isSignedIn() && request.auth.uid == resource.data.uid &&
         request.auth.uid == request.resource.data.uid &&
-        sameOrg(request.resource.data);
+        sameOrg(request.resource.data) &&
+        resource.data.get('organizationId', request.resource.data.get('organizationId', null)) ==
+          request.resource.data.get('organizationId', null);
       allow delete: if false;
     }
   }

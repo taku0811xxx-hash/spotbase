@@ -51,3 +51,13 @@ ios/App/App/public/
 
 # Firebaseエミュレータ/CLIのデバッグログ(firestore-debug.log, firebase-debug.log, ui-debug.log 等)
 *-debug.log
+
+# バックアップ出力(scripts/backup-firestore.mjs、管理画面のダウンロード)
+/backups/
+firestore-backup-*.json
+
+# Firebase サービスアカウント鍵
+firebase-service-account*.json
+*-firebase-adminsdk-*.json
+serviceAccount*.json
+service-account*.json
