@@ -118,7 +118,7 @@ export default function AnnotationPanel(p: Props) {
       <div className="grid grid-cols-3 gap-2">
         {ANNOTATION_KINDS.map((k) => (
           <button key={k} type="button" onClick={() => p.onStartDraft(k)}
-            className="min-h-14 rounded-card border-[3px] bg-paper text-ink text-sm font-bold flex flex-col items-center justify-center"
+            className="min-h-[var(--sb-tile-h)] rounded-card border-[3px] bg-paper text-ink text-sm font-bold flex flex-col items-center justify-center"
             style={{ borderColor: KIND_META[k].color }}>
             <span className="text-lg leading-none">{KIND_META[k].icon}</span>
             {KIND_META[k].label}

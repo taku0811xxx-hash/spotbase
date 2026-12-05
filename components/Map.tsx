@@ -16,6 +16,7 @@ import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import MapWheelGuard, { blockWheelZoom } from "./MapWheelGuard";
+import { pinScale } from "@/lib/uiSize";
 import type { Pin } from "@/lib/pins";
 import type { RoadSuggestion } from "@/lib/roads";
 import type { Incident } from "@/lib/incidents";
@@ -55,6 +56,23 @@ const SHOW_LOCATE_CONTROL = false;
 // 機能で再利用する想定。trueに戻せば再表示できる。
 const SHOW_SELF_LOCATION_MARKER = false;
 
+// すべてのピンを --sb-pin-size の比率で拡大縮小する(中の図形はそのまま)。
+const PIN_SCALE = pinScale();
+function sizedIcon(options: L.DivIconOptions): L.DivIcon {
+  const [w, h] = options.iconSize as [number, number];
+  const scaled = (p: L.PointExpression | undefined) => {
+    const [x, y] = p as [number, number];
+    return [x * PIN_SCALE, y * PIN_SCALE] as [number, number];
+  };
+  return L.divIcon({
+    ...options,
+    html: `<div style="position:relative;width:${w}px;height:${h}px;transform:scale(${PIN_SCALE});transform-origin:0 0">${options.html}</div>`,
+    iconSize: scaled(options.iconSize),
+    iconAnchor: scaled(options.iconAnchor),
+    popupAnchor: options.popupAnchor && scaled(options.popupAnchor),
+  });
+}
+
 // 地図ピン共通のしずく型(約44px幅・濃い縁取り)。中身はコード内の定数だけを入れる。
 function dropPinSvg(fill: string, inner: string, width = 44) {
   const height = Math.round((width * 54) / 44);
@@ -66,7 +84,7 @@ function dropPinSvg(fill: string, inner: string, width = 44) {
 
 function dropPin(fill: string, inner: string, width = 44, className = "") {
   const height = Math.round((width * 54) / 44);
-  return L.divIcon({
+  return sizedIcon({
     className,
     html: dropPinSvg(fill, inner, width),
     iconSize: [width, height],
@@ -86,7 +104,7 @@ const selectedSitePinIcon = dropPin(
 
 // 検索でヒットした「まだ未登録の場所」用の、立体感のある赤いピンアイコン。
 // 外部画像に依存せず、SVGで自前描画しているので表示崩れが起きない。
-const searchIcon = L.divIcon({
+const searchIcon = sizedIcon({
   className: "",
   html: `
     <svg width="32" height="42" viewBox="0 0 32 42" xmlns="http://www.w3.org/2000/svg">
@@ -114,7 +132,7 @@ const searchIcon = L.divIcon({
 });
 
 // 速報事案用のアイコン（赤色でパルス点滅効果付き）
-const incidentIcon = L.divIcon({
+const incidentIcon = sizedIcon({
   className: "incident-marker",
   html: `
     <style>
@@ -134,7 +152,7 @@ const incidentIcon = L.divIcon({
 });
 
 // 未確認速報ピン用のアイコン（黄色でパルス波紋効果付き）
-const breakingAlertIcon = L.divIcon({
+const breakingAlertIcon = sizedIcon({
   className: "breaking-alert-marker",
   html: `
     <style>
@@ -161,7 +179,7 @@ const breakingAlertIcon = L.divIcon({
 });
 
 // 現在地(GPS)用のアイコン。青い光暈付きのドットで、他のピンと混同しないようにする。
-const userLocationIcon = L.divIcon({
+const userLocationIcon = sizedIcon({
   className: "",
   html: `
     <div style="position:relative;width:22px;height:22px;">
@@ -184,7 +202,7 @@ function getCrewIcon(status: CrewStatus): L.DivIcon {
 
   const st = CREW_STATUS_STYLE[status] ?? CREW_STATUS_STYLE["待機中"];
   // 形と色でステータスを示す(帰社中は中抜きの丸)
-  const icon = L.divIcon({
+  const icon = sizedIcon({
     className: "",
     html: `
       <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
@@ -203,7 +221,7 @@ function getCrewIcon(status: CrewStatus): L.DivIcon {
 
 // クルー移動経路の「滞在ポイント」用アイコン(時計マーク付きの丸ピン)。
 // クルー本体のピン(涙型)とは形を変えて区別できるようにする。
-const stayPointIcon = L.divIcon({
+const stayPointIcon = sizedIcon({
   className: "",
   html: `
     <svg width="26" height="26" viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg">
@@ -235,7 +253,7 @@ function getFieldNoteIcon(category: FieldNoteCategory): L.DivIcon {
   if (cached) return cached;
 
   const meta = FIELD_NOTE_CATEGORY_META[category];
-  const icon = L.divIcon({
+  const icon = sizedIcon({
     className: "",
     html: `
       <svg width="${FIELD_NOTE_PIN_WIDTH}" height="${FIELD_NOTE_PIN_HEIGHT}" viewBox="0 0 32 42" xmlns="http://www.w3.org/2000/svg">
@@ -278,7 +296,7 @@ const DRAFT_PIN_HEIGHT = 50;
 // (合成されず)、Leafletの座標に基づく実際の位置が失われてマーカーが地図の
 // 原点(左上)付近に表示されてしまう不具合が過去にあったため。opacityは
 // transformと競合しないため安全に使える。
-const tempFieldNoteIcon = L.divIcon({
+const tempFieldNoteIcon = sizedIcon({
   className: "",
   html: `
     <style>
@@ -815,7 +833,7 @@ function LocateControl({
         disabled={loading}
         aria-label="現在地を表示"
         title="現在地を表示"
-        className="absolute left-2 bottom-24 sm:left-4 sm:bottom-8 z-[2000] sb-icon-btn !w-12 !h-12 shadow-float disabled:opacity-60 pointer-events-auto"
+        className="absolute left-2 bottom-24 sm:left-4 sm:bottom-8 z-[2000] sb-icon-btn !w-[var(--sb-icon-size)] !h-[var(--sb-icon-size)] shadow-float disabled:opacity-60 pointer-events-auto"
       >
         {loading ? (
           <span className="block w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
@@ -906,7 +924,7 @@ function RadiusPresetControl() {
           onClick={() => handleSelect(km)}
           aria-pressed={activeRadiusKm === km}
           title={`地図の中心から半径${km}kmが収まるズームへ移動`}
-          className={`min-h-12 min-w-12 px-2 sm:px-3 rounded-full text-sm font-bold whitespace-nowrap ${
+          className={`min-h-[var(--sb-map-ctl)] min-w-[var(--sb-map-ctl)] px-2 sm:px-3 rounded-full text-sm font-bold whitespace-nowrap ${
             activeRadiusKm === km ? "bg-accent text-white" : "text-ink hover:bg-wash"
           }`}
         >
@@ -1078,17 +1096,17 @@ function MobileDraftConfirmBubble({
           onClick={onDismiss}
           aria-label="閉じる"
           title="閉じる"
-          className="sb-icon-btn !absolute top-1 right-1 !w-12"
+          className="sb-icon-btn !absolute top-1 right-1 !w-[var(--sb-icon-size)]"
         >
           ✕
         </button>
-        <p className="text-sm text-ink-sub pr-12 min-h-12">
+        <p className="text-sm text-ink-sub pr-12 min-h-[var(--sb-ctl-h)]">
           📍 {lat.toFixed(5)}, {lng.toFixed(5)}
         </p>
         <button
           type="button"
           onClick={onConfirm}
-          className="sb-btn-primary w-full !px-3 !text-[15px]"
+          className="sb-btn-primary w-full !px-3 !text-[length:var(--sb-text-ui)]"
         >
           ここに情報を投稿
         </button>
@@ -1220,7 +1238,7 @@ function FieldNoteSidePanel({
                         <button
                           type="button"
                           onClick={() => handleFocus(note)}
-                          className="block w-full min-h-12 text-left space-y-1.5"
+                          className="block w-full min-h-[var(--sb-ctl-h)] text-left space-y-1.5"
                         >
                           <span className="inline-block text-sm font-medium px-2 py-0.5 rounded-full bg-wash text-ink border border-chip-line">
                             {meta.label}
@@ -1550,7 +1568,7 @@ export default function Map({
               onClick={() => setActiveRouteCrewId(null)}
               title="経路を非表示にする"
               aria-label="経路を非表示にする"
-              className="sb-icon-btn ml-auto !w-12"
+              className="sb-icon-btn ml-auto !w-[var(--sb-icon-size)]"
             >
               ✕
             </button>
@@ -2120,7 +2138,7 @@ export default function Map({
                 <a
                   href={`/dispatch/new?incidentId=${incident.id}`}
                   style={{ color: "#ffffff" }}
-                  className="sb-btn-primary flex-1 !min-h-12 !text-[15px]"
+                  className="sb-btn-primary flex-1 !min-h-[var(--sb-ctl-h)] !text-[length:var(--sb-text-ui)]"
                 >
                   🎥 出動作成
                 </a>
@@ -2169,7 +2187,7 @@ export default function Map({
                     alert.locationName
                   )}`}
                   style={{ color: "#ffffff" }}
-                  className="sb-btn-primary flex-1 !min-h-12 !text-[15px]"
+                  className="sb-btn-primary flex-1 !min-h-[var(--sb-ctl-h)] !text-[length:var(--sb-text-ui)]"
                 >
                   🎥 出動作成
                 </a>

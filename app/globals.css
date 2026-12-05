@@ -119,6 +119,85 @@ body.sb-pro {
   color-scheme: light;
 }
 
+/* ============================================================
+   サイズのトークン。ここだけで調整する。
+   :root は基準値(photo はこの値のまま)。pro は body.sb-pro で上書きし、
+   「マウス操作かつ幅768px以上」を PC、それ以外をタッチ扱いにする。
+   ============================================================ */
+:root {
+  --sb-text-body: 16px;        /* 本文 */
+  --sb-text-label: 14px;       /* 最小のラベル */
+  --sb-text-ui: 15px;          /* ボタン・チップ・タブ・一覧 */
+  --sb-text-btn-primary: 17px; /* 主ボタン */
+  --sb-text-heading: 30px;     /* 詳細パネルの現場名 */
+  --sb-ctl-h: 48px;            /* 操作要素の最小寸法 */
+  --sb-btn-h: 48px;            /* 通常ボタン */
+  --sb-btn-primary-h: 52px;    /* 主ボタン */
+  --sb-btn-px: 20px;
+  --sb-chip-h: 48px;           /* チップ・タブ */
+  --sb-panel-tab-h: 44px;      /* 詳細パネルのタブ */
+  --sb-icon-size: 48px;        /* アイコンのみのボタン */
+  --sb-input-h: 48px;
+  --sb-tile-h: 56px;           /* 描き込みの種類ボタン */
+  --sb-map-ctl: 48px;          /* ズーム・距離チップ */
+  --sb-popup-close: 44px;
+  --sb-pin-size: 44px;         /* 地図ピンの幅(選択中は約1.3倍) */
+  --sb-header-pad: 8px;
+  --sb-float-top: 92px;        /* PCレイアウトでヘッダーの下に置く位置 */
+  --sb-panel-w: 440px;
+  --sb-panel-gap: 16px;
+  --sb-card-pad: 16px;
+  --sb-modal-pad: 16px;
+  --sb-modal-gap: 12px;
+  --sb-thumb-h: 128px;
+}
+
+body.sb-pro {
+  --sb-pin-size: 38px;
+  font-size: var(--sb-text-body);
+}
+
+@media (pointer: fine) and (min-width: 768px) {
+  body.sb-pro {
+    --sb-text-body: 14px;
+    --sb-text-label: 12px;
+    --sb-text-ui: 14px;
+    --sb-text-btn-primary: 15px;
+    --sb-text-heading: 24px;
+    --sb-ctl-h: 36px;
+    --sb-btn-h: 38px;
+    --sb-btn-primary-h: 40px;
+    --sb-btn-px: 16px;
+    --sb-chip-h: 36px;
+    --sb-panel-tab-h: 36px;
+    --sb-icon-size: 40px;
+    --sb-input-h: 40px;
+    --sb-tile-h: 40px;
+    --sb-map-ctl: 40px;
+    --sb-popup-close: 36px;
+    --sb-pin-size: 32px;
+    --sb-header-pad: 6.5px;
+    --sb-float-top: 80px;
+    --sb-panel-w: 390px;
+    --sb-panel-gap: 12px;
+    --sb-card-pad: 12px;
+    --sb-modal-pad: 12px;
+    --sb-modal-gap: 8px;
+    --sb-thumb-h: 104px;
+    /* Tailwind の文字サイズ(text-xs 〜 text-3xl) */
+    --text-xs: 12px;
+    --text-sm: 13px;
+    --text-base: 14px;
+    --text-lg: 16px;
+    --text-xl: 18px;
+    --text-2xl: 20px;
+    --text-3xl: 24px;
+  }
+  body.sb-pro input,
+  body.sb-pro select,
+  body.sb-pro textarea { font-size: var(--sb-text-body) !important; }
+}
+
 @layer components {
   .sb-panel {
     background: var(--color-paper);
@@ -147,24 +226,24 @@ body.sb-pro {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 48px;
+    min-height: var(--sb-btn-h);
     border-radius: 999px;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
   }
   .sb-btn {
-    padding: 0 20px;
-    font-size: 15px;
+    padding: 0 var(--sb-btn-px);
+    font-size: var(--sb-text-ui);
     background: var(--color-paper);
     border: 1.5px solid var(--color-ink);
     color: var(--color-ink);
   }
   .sb-btn:hover { background: var(--color-wash); }
   .sb-btn-primary {
-    min-height: 52px;
-    padding: 0 24px;
-    font-size: 17px;
+    min-height: var(--sb-btn-primary-h);
+    padding: 0 calc(var(--sb-btn-px) + 4px);
+    font-size: var(--sb-text-btn-primary);
     background: var(--color-accent);
     border: 1.5px solid var(--color-accent);
     color: #fff;
@@ -172,7 +251,7 @@ body.sb-pro {
   .sb-btn-primary:hover { background: var(--color-accent-dark); }
   .sb-btn-quiet {
     padding: 0 16px;
-    font-size: 15px;
+    font-size: var(--sb-text-ui);
     font-weight: 500;
     color: var(--color-ink-sub);
     text-decoration: underline;
@@ -180,7 +259,8 @@ body.sb-pro {
   }
   .sb-btn-quiet:hover { background: var(--color-wash); }
   .sb-icon-btn {
-    min-width: 48px;
+    min-width: var(--sb-icon-size);
+    min-height: var(--sb-icon-size);
     flex-shrink: 0;
     background: var(--color-paper);
     border: 1.5px solid var(--color-ink);
@@ -192,7 +272,8 @@ body.sb-pro {
   .sb-tab {
     padding: 0 16px;
     flex-shrink: 0;
-    font-size: 15px;
+    min-height: var(--sb-chip-h);
+    font-size: var(--sb-text-ui);
     font-weight: 500;
     background: var(--color-wash);
     border: 1px solid var(--color-chip-line);
@@ -207,7 +288,7 @@ body.sb-pro {
   }
   .sb-input {
     width: 100%;
-    min-height: 48px;
+    min-height: var(--sb-input-h);
     padding: 0 18px;
     border-radius: 999px;
     background: var(--color-wash);
@@ -219,10 +300,10 @@ body.sb-pro {
     display: flex;
     align-items: center;
     width: 100%;
-    min-height: 48px;
+    min-height: var(--sb-ctl-h);
     padding: 0 16px;
     border-radius: 999px;
-    font-size: 16px;
+    font-size: var(--sb-text-body);
     color: var(--color-ink);
     text-align: left;
   }
@@ -249,10 +330,10 @@ body.sb-pro {
   box-shadow: var(--shadow-float);
 }
 .sb-pro .leaflet-bar.leaflet-control-zoom a {
-  width: 48px;
-  height: 48px;
-  line-height: 48px;
-  font-size: 22px;
+  width: var(--sb-map-ctl);
+  height: var(--sb-map-ctl);
+  line-height: var(--sb-map-ctl);
+  font-size: 20px;
   background: var(--color-paper);
   color: var(--color-ink);
 }
@@ -263,18 +344,18 @@ body.sb-pro {
   border: 1.5px solid var(--color-ink);
 }
 .sb-pro .leaflet-popup-content-wrapper { border-radius: var(--radius-card); }
-.sb-pro .leaflet-popup-content { font-size: 15px; }
+.sb-pro .leaflet-popup-content { font-size: var(--sb-text-ui); }
 .sb-pro .leaflet-container a.leaflet-popup-close-button {
-  width: 44px;
-  height: 44px;
-  line-height: 44px;
-  font-size: 24px;
+  width: var(--sb-popup-close);
+  height: var(--sb-popup-close);
+  line-height: var(--sb-popup-close);
+  font-size: 22px;
   color: var(--color-ink);
 }
 .sb-pro .leaflet-container a.sb-btn { color: var(--color-ink); }
 .sb-pro .leaflet-container a.sb-btn-primary { color: #fff; }
-.sb-pro .leaflet-tooltip { font-size: 14px; font-weight: 700; color: var(--color-ink); }
-.sb-pro .leaflet-control-attribution { font-size: 14px; color: var(--color-ink); }
+.sb-pro .leaflet-tooltip { font-size: var(--sb-text-label); font-weight: 700; color: var(--color-ink); }
+.sb-pro .leaflet-control-attribution { font-size: var(--sb-text-label); color: var(--color-ink); }
 
 /* ============================================================
    pro の既存画面(Tailwindの gray/blue/red などを直接書いている箇所)を
@@ -381,25 +462,26 @@ body.sb-pro {
 .sb-pro .text-slate-400 { color: var(--color-ink-sub); }
 .sb-pro h1,
 .sb-pro h2 { font-family: var(--font-display); }
-/* 文字は14px未満にしない */
+/* 最小の文字は --sb-text-label(タッチ14px / PC 12px) */
 .sb-pro [class*="text-xs"],
 .sb-pro [class*="text-[9px]"],
 .sb-pro [class*="text-[10px]"],
 .sb-pro [class*="text-[11px]"],
-.sb-pro [class*="text-[12px]"] { font-size: 14px; line-height: 1.45; }
-/* 操作要素は48px以上。sb-* 共通クラスは各自の寸法を持つので除く */
+.sb-pro [class*="text-[12px]"] { font-size: var(--sb-text-label); line-height: 1.45; }
+/* 操作要素は --sb-ctl-h 以上(タッチ48px / PC 36px)。sb-* 共通クラスは各自の寸法を持つので除く */
 .sb-pro button:not([class*="sb-"]),
-.sb-pro [role="button"]:not([class*="sb-"]):not(.leaflet-marker-icon):not(path) { min-height: 48px; min-width: 48px; }
+.sb-pro [role="button"]:not([class*="sb-"]):not(.leaflet-marker-icon):not(path) { min-height: var(--sb-ctl-h); min-width: var(--sb-ctl-h); }
 .sb-pro select,
 .sb-pro textarea,
-.sb-pro input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]) { min-height: 48px; }
+.sb-pro input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]) { min-height: var(--sb-ctl-h); }
+.sb-pro input.sb-input:not([type="file"]) { min-height: var(--sb-input-h); }
 .sb-pro input[type="checkbox"],
 .sb-pro input[type="radio"] { width: 20px; height: 20px; accent-color: var(--color-accent); flex-shrink: 0; }
 .sb-pro label:has(> input[type="checkbox"]),
 .sb-pro label:has(> input[type="radio"]),
-.sb-pro label:has(> input[type="file"]) { min-height: 48px; }
+.sb-pro label:has(> input[type="file"]) { min-height: var(--sb-ctl-h); }
 .sb-pro a[class*="rounded"][class*="py-"]:not([class*="sb-"]),
-.sb-pro a[class*="text-"][class*="hover:underline"] { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.sb-pro a[class*="text-"][class*="hover:underline"] { min-height: var(--sb-ctl-h); display: inline-flex; align-items: center; justify-content: center; }
 .sb-pro a.block[class*="rounded"][class*="py-"] { display: flex; }
 .sb-pro input[class*="border"],
 .sb-pro select[class*="border"],

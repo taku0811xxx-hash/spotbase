@@ -81,7 +81,7 @@ export default function BreakingAlertBar({ alerts, incidents, loading, failed, v
         aria-expanded={open}
         aria-label={[label, note, time].filter(Boolean).join("、")}
         title={[label, note, time].filter(Boolean).join("、")}
-        className={`flex min-h-12 items-center gap-2 text-left text-[15px] font-bold border ${tone} ${
+        className={`flex min-h-[var(--sb-ctl-h)] items-center gap-2 text-left text-[length:var(--sb-text-ui)] font-bold border ${tone} ${
           variant === "strip" ? "w-full px-4 py-1 border-x-0" : "rounded-full px-4"
         }`}
       >
@@ -121,7 +121,7 @@ export default function BreakingAlertBar({ alerts, incidents, loading, failed, v
                   setOpen(false);
                   if (item.lat && item.lng) onSelect(item.lat, item.lng);
                 }}
-                className="flex w-full min-h-12 items-start gap-2 rounded-card px-3 py-3 text-left text-[15px] text-ink hover:bg-wash"
+                className="flex w-full min-h-[var(--sb-ctl-h)] items-start gap-2 rounded-card px-3 py-3 text-left text-[length:var(--sb-text-ui)] text-ink hover:bg-wash"
               >
                 <span className="flex-shrink-0 font-bold text-alert-text">[{item.tag}]</span>
                 <span className="min-w-0 break-words">{item.title}</span>

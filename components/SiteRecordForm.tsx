@@ -746,7 +746,7 @@ export default function SiteRecordForm({ submitting, error, onSubmit, onClose }:
                             <button
                               type="button"
                               onClick={() => removeImage(i)}
-                              className="absolute top-0 right-0 w-12 h-12 rounded-full bg-ink/80 text-white text-sm flex items-center justify-center"
+                              className="absolute top-0 right-0 w-[var(--sb-ctl-h)] h-[var(--sb-ctl-h)] rounded-full bg-ink/80 text-white text-sm flex items-center justify-center"
                               aria-label="削除"
                             >
                               ✕

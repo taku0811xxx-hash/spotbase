@@ -101,7 +101,7 @@ export default function SearchLocationPanel({
       <div className="p-4 space-y-4">
         <div>
           <h2 className="font-display text-2xl font-extrabold">{label}</h2>
-          <p className="text-[15px] mt-1">{address}</p>
+          <p className="text-[length:var(--sb-text-ui)] mt-1">{address}</p>
           <p className="text-sm font-bold text-alert-text mt-1">まだ現場として未登録です</p>
         </div>
 

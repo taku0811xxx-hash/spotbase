@@ -1257,7 +1257,7 @@ export default function Home() {
       {/* ========== DESKTOP LAYOUT (md+) ========== */}
       {/* 地図を画面全体に敷き、ヘッダーと詳細パネルを上に浮かべる */}
       <div className="hidden md:block relative w-full h-screen min-h-[600px] overflow-hidden">
-        <main className="sb-map-shell absolute inset-0 z-0 [--sb-map-top:92px]">
+        <main className="sb-map-shell absolute inset-0 z-0 [--sb-map-top:var(--sb-float-top)]">
             <Map
               pins={filteredByLocation}
               flyTo={flyTo}
@@ -1286,7 +1286,7 @@ export default function Home() {
         </main>
 
         <div className="absolute left-3 right-3 top-3 z-[9999]">
-          <div className="sb-panel !rounded-full p-2">
+          <div className="sb-panel !rounded-full p-[var(--sb-header-pad)]">
             <HeaderNav
               {...headerProps}
               onNewSiteRecord={() => setShowSiteRecordForm(true)}
@@ -1309,7 +1309,7 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setIsDispatchListOpen(true)}
-            className="sb-btn absolute left-3 top-[92px] z-[1000] shadow-float"
+            className="sb-btn absolute left-3 top-[var(--sb-float-top)] z-[1000] shadow-float"
             aria-expanded={false}
           >
             現場一覧
@@ -1317,7 +1317,7 @@ export default function Home() {
         )}
 
         {showDesktopPanel && (
-          <div className="sb-panel absolute left-3 top-[92px] bottom-3 z-[1000] w-[min(440px,calc(50vw-32px))] flex flex-col overflow-hidden">
+          <div className="sb-panel absolute left-3 top-[var(--sb-float-top)] bottom-3 z-[1000] w-[min(var(--sb-panel-w),calc(50vw-32px))] flex flex-col overflow-hidden">
             {showDetailPanel && selectedPin ? (
               <div className="flex-1 overflow-y-auto">
                 <PinDetail

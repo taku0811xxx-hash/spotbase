@@ -93,7 +93,7 @@ export default function UserStatusPanel({
           {SHOW_GPS_TOGGLE && (
             <div className="px-4 py-3 border-t border-rule flex items-center justify-between gap-2">
               <div>
-                <p className="text-[15px] font-bold">GPSトラッキング</p>
+                <p className="text-[length:var(--sb-text-ui)] font-bold">GPSトラッキング</p>
                 <p className="text-sm text-ink-sub mt-0.5">
                   {gpsAcquiring ? "測位中..." : gpsTracking ? "ON(位置情報を共有中)" : "OFF"}
                 </p>
