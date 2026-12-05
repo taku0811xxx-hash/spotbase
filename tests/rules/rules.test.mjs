@@ -94,6 +94,7 @@ const ORG_COLLECTIONS = [
   "pins", "dispatch_records", "field_records", "spot_reports", "activity_logs", "incidents", "field_notes",
   "location_histories", "user_locations", "site_annotations", "pin_revisions", "org_settings",
   "productions", "visit_records", "record_revisions", "site_stats",
+  "site_info", "site_info_revisions", "site_proposals", "ai_usage_logs",
 ];
 async function seedOrgDocs() {
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -537,7 +538,7 @@ const seedRecords = () => env.withSecurityRulesDisabled(async (ctx) => {
   await db.doc("visit_records/gone").set(rec({ deletedAt: new Date() }));
   await db.doc("record_revisions/v1").set({ organizationId: "orgA", recordId: "secret", authorUid: "alice" });
   await db.doc("site_stats/p1").set({ organizationId: "orgA", publicRecordCount: 1, hasSecretRecords: true });
-  await db.doc("productions/w1").set({ organizationId: "orgA", name: "w" });
+  await db.doc("productions/w1").set({ organizationId: "orgA", name: "w", secret: false });
 });
 const dbAs = (uid) => env.authenticatedContext(uid).firestore();
 const siteQuery = (uid) => dbAs(uid).collection("visit_records")
@@ -614,10 +615,67 @@ for (const [label, patch] of [["秘匿に変更", { visibility: "secret" }], ["�
 test("storage 記録の写真: 記録が無い・パスと一致しない写真は、他のメンバーは読めない", async () => {
   for (const path of [
     "orgs/orgA/sites/s1/records/alice/none/a.webp", // 記録が無い
-    "orgs/orgA/sites/other/records/alice/r1/a.webp", // 場所が違う
     "orgs/orgA/sites/s1/records/admin/r1/a.webp", // 作成者が違う
   ]) {
     await putAsAdmin(path);
     await assertFails(as("carol").ref(path).getDownloadURL());
   }
+});
+
+// ================= 作品マスタ: 秘匿作品 =================
+test("productions: 秘匿作品は作成者と管理者だけが読める。他のメンバーは名前を知れない", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc("productions/s").set({ organizationId: "orgA", name: "secret", secret: true, createdBy: "alice" });
+    await db.doc("productions/o").set({ organizationId: "orgA", name: "open", secret: false, createdBy: "alice" });
+  });
+  const col = (uid) => dbAs(uid).collection("productions").where("organizationId", "==", "orgA");
+  await assertSucceeds(dbAs("alice").doc("productions/s").get());
+  await assertSucceeds(dbAs("admin").doc("productions/s").get());
+  await assertFails(dbAs("carol").doc("productions/s").get());
+  await assertFails(dbAs("bob").doc("productions/s").get());
+  await assertFails(col("carol").get());
+  await assertFails(col("carol").where("name", "==", "secret").get());
+  await assertFails(col("carol").where("secret", "==", true).get());
+  await assertSucceeds(col("carol").where("secret", "==", false).get());
+  await assertSucceeds(col("admin").get());
+});
+
+// ================= 現場情報・提案・使用量ログ =================
+test("site_info など: 同じ組織は読める・他組織は読めない・誰もクライアントから書けない", async () => {
+  const paths = ["site_info/p1", "site_info_revisions/r1", "site_proposals/p1"];
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    for (const path of [...paths, "ai_usage_logs/l1"]) {
+      await ctx.firestore().doc(path).set({ organizationId: "orgA", siteId: "p1", createdBy: "alice" });
+    }
+  });
+  for (const path of paths) {
+    await assertSucceeds(dbAs("carol").doc(path).get());
+    await assertFails(dbAs("bob").doc(path).get());
+    for (const uid of ["alice", "admin"]) {
+      for (const patch of [{ createdBy: "x" }, { organizationId: "orgB" }, { siteId: "x" }, { sections: {} }]) {
+        await assertFails(dbAs(uid).doc(path).update(patch));
+      }
+      await assertFails(dbAs(uid).doc(path).delete());
+      await assertFails(dbAs(uid).doc(path + "x").set({ organizationId: "orgA" }));
+    }
+  }
+  for (const uid of ["alice", "admin"]) {
+    await assertFails(dbAs(uid).doc("ai_usage_logs/l1").get());
+    await assertFails(dbAs(uid).doc("ai_usage_logs/l2").set({ organizationId: "orgA" }));
+  }
+});
+
+test("pins: 統合の情報(別名・統合先)はクライアントから書けない", async () => {
+  await seedPin();
+  for (const uid of ["alice", "admin"]) {
+    await assertFails(dbAs(uid).doc("pins/p1").update({ mergedInto: "x" }));
+    await assertFails(dbAs(uid).doc("pins/p1").update({ aliases: ["x"] }));
+  }
+  await assertFails(dbAs("alice").doc("pins/n").set({ organizationId: "orgA", mergedInto: "p1" }));
+});
+test("storage 記録の写真: 場所の統合で記録の場所が変わっても、元のパスのまま読める", async () => {
+  await putAsAdmin(REC_PHOTO);
+  await setRecord({ siteId: "merged" });
+  await assertSucceeds(as("carol").ref(REC_PHOTO).getDownloadURL());
 });

@@ -15,6 +15,8 @@ import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, t
 import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
 
+import SimilarPlaces from "@/components/places/SimilarPlaces";
+
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false });
 
 type Pos = { lat: number; lng: number };
@@ -68,7 +70,8 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const [productions, setProductions] = useState<Production[]>([]);
   const [productionId, setProductionId] = useState(record?.productionId ?? "");
   const [newProduction, setNewProduction] = useState("");
-  const [newProductionSecret, setNewProductionSecret] = useState(false);
+  // null は「記録の秘匿の設定に合わせる」
+  const [newProductionSecret, setNewProductionSecret] = useState<boolean | null>(null);
   const [visitDate, setVisitDate] = useState(record?.visitDate ?? today());
   const [common, setCommon] = useState<Record<string, string>>(record?.common ?? {});
   const [typeFields, setTypeFields] = useState<Record<string, string>>(record?.typeFields ?? {});
@@ -82,7 +85,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
 
   useEffect(() => {
     if (!profile) return;
-    listProductions(profile.organizationId).then(setProductions).catch((e) => console.warn("作品の取得に失敗しました", e));
+    listProductions().then(setProductions).catch((e) => console.warn("作品の取得に失敗しました", e));
     if (!givenPins) {
       getAllPins({ organizationId: profile.organizationId, category: profile.category, isAdmin: profile.accessLevel === "admin" })
         .then(setPins)
@@ -109,7 +112,8 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   }
   function selectProduction(id: string) {
     setProductionId(id);
-    if (productions.find((p) => p.id === id)?.defaultSecret) setSecret(true);
+    const p = productions.find((x) => x.id === id);
+    if (p?.secret || p?.defaultSecret) setSecret(true);
   }
 
   async function save() {
@@ -145,10 +149,10 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
 
       let production = productionId;
       if (newProduction.trim()) {
-        production = (await createProduction(newProduction.trim(), kind, newProductionSecret)).id;
+        production = (await createProduction(newProduction.trim(), kind, newProductionSecret ?? secret)).id;
         setProductionId(production);
         setNewProduction("");
-        setProductions(await listProductions(profile.organizationId));
+        setProductions(await listProductions());
       }
 
       recordId.current ||= newId();
@@ -232,6 +236,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
                     <p className="text-ink-sub">{position ? "位置を指定しました(地図を押すと変えられます)" : "地図を押して位置を指定してください"}</p>
                   </div>
                 )}
+                {newPlace && <SimilarPlaces pins={pins} name={placeName} position={position} onUse={pickPin} />}
                 <PlaceMap pins={pins} selectedId={null} position={newPlace ? position : null} focus={focus}
                   onPick={pickPin} onPosition={pickPosition} />
               </>
@@ -254,19 +259,23 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
             <select aria-label="番組・作品" value={productionId} onChange={(e) => selectProduction(e.target.value)}
               disabled={!!newProduction.trim()} className="w-full rounded-lg border border-gray-300 px-3 py-2">
               <option value="">選択しない</option>
-              {options.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {options.map((p) => <option key={p.id} value={p.id}>{p.name}{p.secret ? "(秘匿作品)" : ""}</option>)}
             </select>
             <input className="sb-input" aria-label="新しい作品名" placeholder="一覧にない場合は、新しい作品名を入力" maxLength={100}
               value={newProduction} onChange={(e) => setNewProduction(e.target.value)} />
             {newProduction.trim() && (
               <>
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={newProductionSecret}
+                  <input type="checkbox" checked={newProductionSecret ?? secret}
                     onChange={(e) => { setNewProductionSecret(e.target.checked); if (e.target.checked) setSecret(true); }} />
-                  この作品の記録は、はじめから秘匿にする
+                  秘匿作品にする(作品名を、自分と管理者だけに見せる)
                 </label>
-                <p className="text-ink-sub">作品名は、秘匿の記録でも会社の全員に見えます。伏せたい名前は仮の呼び名にしてください。</p>
               </>
+            )}
+            {!secret && (newProduction.trim() ? newProductionSecret === true : options.find((p) => p.id === productionId)?.secret) && (
+              <p role="alert" className="sb-card-alert px-3 py-2">
+                秘匿作品ですが、この記録は秘匿ではありません。保存すると、作品名が会社の全員に見えます。
+              </p>
             )}
           </section>
 

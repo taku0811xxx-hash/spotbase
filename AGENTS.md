@@ -76,7 +76,12 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 現場記録: `visit_records`(原本)/ `record_revisions` / `site_stats` / `productions`。書き込みは API だけ。
   項目の定義は `lib/recordKinds.ts`。秘匿(`visibility: "secret"`)は本人と管理者だけが読める。
   秘匿の内容は、組織の全員が読める派生データ(`site_stats`、`pins`、AI要約など)に入れない。
-  限界: 秘匿にする前に取得された内容・URL・キャッシュは回収できない。作品名と場所の情報は全員に見える。
+  限界: 秘匿にする前に取得された内容・URL・キャッシュは回収できない。場所の情報は全員に見える。
+- 作品マスタの秘匿作品(`secret`)は作成者と管理者だけ。公開の記録に付けた作品名は全員に見える。
+  一覧は `GET /api/productions`。
+- 現場情報: `site_info`(人が確定した項目。版番号で競合を検出)/ `site_info_revisions` / `site_proposals`(AIの案)/
+  `ai_usage_logs`。AI要約は手動(`/api/site-summary/[siteId]`)。公開の記録だけを使い、座標は送らない。
+- 場所の統合は管理者の `/api/admin/places/merge`。元の場所は `mergedInto` で論理削除(Storage は動かさない)。
 - 道路検索は `/api/roads`、pro の逆ジオコーディングは `/api/geocode` 経由(ブラウザから直接呼ばない)。
 - 現場(`pins`)、出動記録(`dispatch_records`)、現場記録・報告書・対応履歴
   (`field_records`, `spot_reports`, `activity_logs`)。

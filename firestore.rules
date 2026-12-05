@@ -59,12 +59,14 @@ service cloud.firestore {
     // 一覧は lib/pinFields.ts と合わせる)。AI提案のキャッシュ等はクライアントから更新できる。
     match /pins/{pinId} {
       allow read: if sameOrg(resource.data);
-      allow create: if isSignedIn() && sameOrg(request.resource.data);
+      allow create: if isSignedIn() && sameOrg(request.resource.data) &&
+        !request.resource.data.keys().hasAny(['aliases', 'mergedInto']);
       allow update: if sameOrg(resource.data) && keepsOrg() &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'parentLocation', 'name', 'address', 'lat', 'lng', 'parkingInfo', 'shootingSpots',
           'ipTransmissionInfo', 'fpuInfo', 'hazards', 'photoPaths', 'parkingPhotoPaths',
-          'shootingPhotoPaths', 'hazardPhotoPaths', 'drawings', 'category', 'recordedBy', 'recordedAt']);
+          'shootingPhotoPaths', 'hazardPhotoPaths', 'drawings', 'category', 'recordedBy', 'recordedAt',
+          'aliases', 'mergedInto', 'mergedAt', 'mergedBy']);
       allow delete: if sameOrg(resource.data) && isAdmin();
     }
 
@@ -74,9 +76,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // 作品マスタ。閲覧は同じ組織の全員。登録・整理は API(Admin SDK)だけ。
+    // 作品マスタ。閲覧は同じ組織の全員。秘匿作品(secret)は作成者と管理者だけ(lib/productionModel.ts と同じ条件)。
+    // secret が無い旧ドキュメントは、SDK からは作成者と管理者だけ(画面は API 経由で一覧する)。
+    // 登録・整理は API(Admin SDK)だけ。
     match /productions/{productionId} {
-      allow read: if sameOrg(resource.data);
+      allow read: if sameOrg(resource.data) &&
+        (resource.data.secret == false || resource.data.createdBy == request.auth.uid || isAdmin());
       allow write: if false;
     }
 
@@ -101,6 +106,25 @@ service cloud.firestore {
     match /site_stats/{siteId} {
       allow read: if sameOrg(resource.data);
       allow write: if false;
+    }
+
+    // 現場情報(確定項目)と、その変更履歴、AIの提案。閲覧は同じ組織の全員。書き込みは API(Admin SDK)だけ。
+    match /site_info/{siteId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+    match /site_info_revisions/{revisionId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+    match /site_proposals/{siteId} {
+      allow read: if sameOrg(resource.data);
+      allow write: if false;
+    }
+
+    // AIの使用量の記録。サーバー専用。
+    match /ai_usage_logs/{logId} {
+      allow read, write: if false;
     }
 
     // 会社の設定(職種の一覧)。サーバー(Admin SDK)だけが読み書きする。

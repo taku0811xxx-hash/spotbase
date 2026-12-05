@@ -50,7 +50,7 @@ export function resolveFallbackModel(): string {
 }
 
 export type AnthropicCallResult =
-  | { success: true; data: string; model: string }
+  | { success: true; data: string; model: string; usage?: { inputTokens: number; outputTokens: number } }
   | { success: false; error: string; status?: number };
 
 // Anthropic Messages APIを、Haikuシリーズ限定のプライマリ→フォールバックの
@@ -141,7 +141,10 @@ export async function callAnthropicWithHaikuFallback(params: {
         return { success: false, error: lastErrorMessage };
       }
 
-      return { success: true, data: text, model: currentModel };
+      const usage = data.usage
+        ? { inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens }
+        : undefined;
+      return { success: true, data: text, model: currentModel, usage };
     } catch (err) {
       const message = err instanceof Error ? `${err.name}: ${err.message}\n${err.stack}` : String(err);
       console.error(`[AI Generation Error] endpoint=${endpoint} model=${currentModel}\n${message}`);

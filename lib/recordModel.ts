@@ -43,7 +43,10 @@ function textMap(v: unknown, keys: readonly string[]): Record<string, string> | 
 }
 
 // pathPrefix: この記録の写真を置ける唯一の場所(末尾は "/")
-export function parseRecordContent(body: unknown, schema: RecordSchema, pathPrefix: string): RecordContent | null {
+// keep: すでにこの記録に付いているパス(場所の統合で前の場所の下にあるもの)はそのまま残せる
+export function parseRecordContent(
+  body: unknown, schema: RecordSchema, pathPrefix: string, keep: ReadonlySet<string> = new Set()
+): RecordContent | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   if (typeof b.kind !== "string" || !schema.kinds.includes(b.kind)) return null;
@@ -66,7 +69,7 @@ export function parseRecordContent(body: unknown, schema: RecordSchema, pathPref
     const out: T[] = [];
     for (const f of v) {
       const text = f?.[textKey] ?? "";
-      if (!inPrefix(f?.path) || typeof text !== "string" || text.length > MAX_CAPTION) return null;
+      if (!(inPrefix(f?.path) || keep.has(f?.path)) || typeof text !== "string" || text.length > MAX_CAPTION) return null;
       out.push({ path: f.path, [textKey]: text } as T);
     }
     return out;

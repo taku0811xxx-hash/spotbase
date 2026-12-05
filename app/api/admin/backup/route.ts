@@ -24,6 +24,10 @@ const ORG_SCOPED_COLLECTIONS = [
   "visit_records",
   "record_revisions",
   "site_stats",
+  "site_info",
+  "site_info_revisions",
+  "site_proposals",
+  "ai_usage_logs",
 ];
 // site_overview_cache は含めない: OpenStreetMap から取り直せる派生データ(期限付きキャッシュ)で、
 // 復元する価値がなく、バックアップを大きくするだけのため。

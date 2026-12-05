@@ -22,7 +22,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!current || current.organizationId !== auth.profile.organizationId) return reply("notfound");
   // 写真の置き場所は、編集者ではなく記録の作成者のパス
   const content = parseRecordContent(await req.json().catch(() => null), RECORD_SCHEMA,
-    recordPathPrefix(current.organizationId, current.siteId, current.authorUid, recordId));
+    recordPathPrefix(current.organizationId, current.siteId, current.authorUid, recordId),
+    new Set<string>([...(current.photos ?? []), ...(current.drawings ?? [])].map((f: { path: string }) => f.path)));
   // 権限の判定はトランザクション内。入力の誤りは本人と管理者にだけ返す
   if (!content) {
     const mine = current.authorUid === auth.uid || auth.profile.accessLevel === "admin";

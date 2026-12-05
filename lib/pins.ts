@@ -120,6 +120,8 @@ export type Pin = {
   recordedAt: Timestamp | null;
   dispatchCount?: number; // 出動回数（フロントエンドで計算される）
   aiProposal?: AiProposal; // AI生成提案のキャッシュ
+  aliases?: string[]; // 統合した場所の名前・住所(検索用)
+  mergedInto?: string; // 統合先。値があれば一覧に出さない(論理削除)
 };
 
 const PINS_COLLECTION = "pins";
@@ -376,7 +378,9 @@ export async function getAllPins(scope: {
     if (scope.isAdmin || (err as { code?: string }).code !== "permission-denied") throw err;
     snap = await getDocs(query(collection(db, PINS_COLLECTION), base, where("category", "==", scope.category)));
   }
-  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Pin, "id">) }));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Pin, "id">) }))
+    .filter((p) => !p.mergedInto);
 }
 
 export async function getPin(id: string): Promise<Pin | null> {
@@ -391,7 +395,7 @@ export function searchPins(pins: Pin[], query: string): Pin[] {
   if (!q) return pins;
   return pins.filter(
     (p) =>
-      p.name.toLowerCase().includes(q) || p.address.toLowerCase().includes(q)
+      [p.name, p.address, ...(p.aliases ?? [])].some((s) => s.toLowerCase().includes(q))
   );
 }
 

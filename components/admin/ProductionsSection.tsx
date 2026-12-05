@@ -6,18 +6,17 @@ import { listProductions, updateProduction, type Production } from "@/lib/record
 import { kindLabel } from "@/lib/recordKinds";
 import type { ToastState } from "@/components/Toast";
 
-export default function ProductionsSection({ organizationId, onToast }: {
-  organizationId: string;
+export default function ProductionsSection({ onToast }: {
   onToast: (t: ToastState) => void;
 }) {
   const [items, setItems] = useState<Production[]>([]);
   const [note, setNote] = useState("");
 
   const load = useCallback(() => {
-    listProductions(organizationId)
+    listProductions()
       .then((list) => { setItems(list); setNote(list.length ? "" : "登録された作品はありません"); })
       .catch(() => setNote("作品マスタを取得できませんでした"));
-  }, [organizationId]);
+  }, []);
   useEffect(load, [load]);
 
   async function apply(id: string, patch: Parameters<typeof updateProduction>[1]) {
@@ -47,7 +46,7 @@ export default function ProductionsSection({ organizationId, onToast }: {
             <p className="font-medium break-words">
               {p.name}
               <span className="ml-2 text-xs text-gray-500">
-                {kindLabel(p.kind)}
+                {kindLabel(p.kind)}{p.secret ? " ・ 秘匿作品" : ""}
                 {p.mergedInto ? ` ・「${name(p.mergedInto)}」に統合` : p.disabled ? " ・ 無効" : ""}
               </span>
             </p>
@@ -63,6 +62,15 @@ export default function ProductionsSection({ organizationId, onToast }: {
                 onClick={() => apply(p.id, { disabled: !p.disabled })}>
                 {p.disabled ? "有効にする" : "無効にする"}
               </button>
+              <label className="flex items-center gap-1 text-sm">
+                <input type="checkbox" checked={p.secret} onChange={(e) => {
+                  const message = e.target.checked
+                    ? `「${p.name}」を秘匿作品にしますか?\n作成者と管理者以外は作品マスタで見えなくなります。すでに秘匿でない記録に付いている作品名は、見えたままです。`
+                    : `「${p.name}」の秘匿を解除しますか?会社の全員に作品名が見えるようになります。`;
+                  if (window.confirm(message)) apply(p.id, { secret: e.target.checked });
+                }} />
+                秘匿作品
+              </label>
               <label className="flex items-center gap-1 text-sm">
                 <input type="checkbox" checked={p.defaultSecret} onChange={(e) => apply(p.id, { defaultSecret: e.target.checked })} />
                 秘匿を既定にする

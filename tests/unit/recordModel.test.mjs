@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canModifyRecord, computeSiteStats, groupVisits, isVisitDate, parseRecordContent } from "../../lib/recordModel.ts";
+import { canMergeProductions, canSeeProduction } from "../../lib/productionModel.ts";
 
 const schema = { kinds: ["news", "other"], commonKeys: ["parking"], typeKeys: (k) => (k === "news" ? ["pressContact"] : []) };
 const prefix = "orgs/o/sites/s/records/u/r/";
@@ -51,4 +52,20 @@ test("訪問のまとめ: 同じ作品・日はひとつ。作品未選択は日
     [r("1", "a", "2026-01-01"), r("2", "old", "2026-01-01"), r("3", null, "2026-01-01"), r("4", null, "2026-01-01"), r("5", "a", "2026-02-01")],
     (id) => (id === "old" ? "a" : null));
   assert.deepEqual(groups.map((g) => g.records.map((x) => x.id).join("")), ["5", "34", "12"]);
+});
+test("作品の秘匿: 閲覧と、名前が漏れない統合だけを許す", () => {
+  const s = { secret: true, createdBy: "u" }, o = { secret: false, createdBy: "u" };
+  assert.equal(canSeeProduction(s, { uid: "u", isAdmin: false }), true);
+  assert.equal(canSeeProduction(s, { uid: "v", isAdmin: false }), false);
+  assert.equal(canSeeProduction(s, { uid: "v", isAdmin: true }), true);
+  assert.equal(canMergeProductions(o, o), true);
+  assert.equal(canMergeProductions(s, o), true);
+  assert.equal(canMergeProductions(o, s), false);
+  assert.equal(canMergeProductions(s, s), true);
+  assert.equal(canMergeProductions(s, { secret: true, createdBy: "v" }), false);
+});
+test("入力: すでに付いている写真は、場所の統合で前のパスでも残せる", () => {
+  const old = "orgs/o/sites/old/records/u/r/a.webp";
+  assert.equal(parseRecordContent({ ...base, photos: [{ path: old }] }, schema, prefix), null);
+  assert.equal(parseRecordContent({ ...base, photos: [{ path: old }] }, schema, prefix, new Set([old])).photos.length, 1);
 });

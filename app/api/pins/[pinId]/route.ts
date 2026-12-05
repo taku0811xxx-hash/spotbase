@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ pinId: st
   const ref = db.collection("pins").doc(pinId);
   const found = await db.runTransaction(async (tx) => {
     const pin = (await tx.get(ref)).data();
-    if (!pin || pin.organizationId !== profile.organizationId) return false;
+    if (!pin || pin.organizationId !== profile.organizationId || pin.mergedInto) return false;
     const now = Timestamp.now();
     const update: Record<string, unknown> = {};
     const before: Record<string, unknown> = {};
