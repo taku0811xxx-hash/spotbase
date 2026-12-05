@@ -142,6 +142,9 @@ body.sb-pro {
   --sb-map-ctl: 48px;          /* ズーム・距離チップ */
   --sb-popup-close: 44px;
   --sb-pin-size: 44px;         /* 地図ピンの幅(選択中は約1.3倍) */
+  --sb-cluster-s: 38px;        /* 統合した丸: 9件まで */
+  --sb-cluster-m: 43px;        /* 10〜49件 */
+  --sb-cluster-l: 48px;        /* 50件以上 */
   --sb-header-pad: 8px;
   --sb-float-top: 92px;        /* PCレイアウトでヘッダーの下に置く位置 */
   --sb-panel-w: 440px;
@@ -176,6 +179,9 @@ body.sb-pro {
     --sb-map-ctl: 40px;
     --sb-popup-close: 36px;
     --sb-pin-size: 32px;
+    --sb-cluster-s: 32px;
+    --sb-cluster-m: 38px;
+    --sb-cluster-l: 44px;
     --sb-header-pad: 6.5px;
     --sb-float-top: 80px;
     --sb-panel-w: 390px;
@@ -336,6 +342,23 @@ body.sb-pro {
   font-size: 20px;
   background: var(--color-paper);
   color: var(--color-ink);
+}
+/* 統合した現場ピン。状態の色は反映しない */
+.sb-pro .sb-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: #fff;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px var(--color-ink), var(--shadow-float);
+  font-size: var(--sb-text-ui);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-pro .leaflet-marker-icon,
+  .sb-pro .leaflet-cluster-spider-leg { transition: none !important; }
 }
 .sb-pro .leaflet-popup-content-wrapper,
 .sb-pro .leaflet-popup-tip {
