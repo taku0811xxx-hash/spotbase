@@ -100,7 +100,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   フォーム・`/privacy`・`/api/contact`・`/admin/inquiries` は `CONTACT_FORM_ENABLED=true` のときだけ有効(開発サーバーでも同じ)。
   任意の連絡先は `lib/lpContent.ts` の `contactLink`。
   アンケート(`/survey`)は `SURVEY_ENABLED=true` のときだけ有効(LP とは独立)。質問は `lib/surveyContent.ts`。回答は `survey_responses`(サーバー専用)、
-  一覧と集計は `/admin/surveys`(`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ)。保存期間(`SURVEY_BLANKS.retention`)が空のまま有効にするとビルドが失敗する。
+  一覧と集計は `/admin/surveys`(`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ)。保存期間は `SURVEY_RETENTION_DAYS`(365日)。保存時に `expireAt` を付け、説明文(`SURVEY_BLANKS.retention`)は日数から作る。空のまま有効にするとビルドが失敗する。
+  **`survey_responses.expireAt` と `contact_rate_limits.expireAt` には、Firestore の TTL ポリシーを設定する(コンソールまたは gcloud)。** 設定するまで、自動では消えない。
   撮影のやり直しは `npm run lp:shots`(エミュレータだけを使う)。
 
 ## 5. 環境変数(.env.local。値は書かない)
