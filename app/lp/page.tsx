@@ -10,6 +10,7 @@ import {
 } from "@/lib/lpContent";
 import Blank from "./Blank";
 import ContactForm from "./ContactForm";
+import J from "./Phrases";
 import RedirectIfSignedIn from "./RedirectIfSignedIn";
 
 export const metadata: Metadata = {
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
 
 const wrap = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
-const h2 = "font-display font-extrabold leading-snug text-[28px] sm:text-4xl";
+const h2 = "font-display font-extrabold leading-snug text-[26px] sm:text-4xl";
 const eyebrow = "text-sm font-bold tracking-[.08em] text-accent-dark";
 const btn = "inline-block border-2 border-ink px-7 py-4 text-[17px] font-bold";
 const band = "border-y-2 border-ink bg-paper";
@@ -128,8 +129,8 @@ export default function LandingPage() {
         <section className={`${wrap} flex flex-wrap items-center gap-12 pt-8 pb-20 sm:pt-12 sm:pb-24`}>
           <div className="min-w-0 flex-[1_1_min(420px,100%)]">
             <p className="mb-6 inline-block border border-ink bg-wash px-3.5 py-1 text-sm font-bold">放送・映像制作の現場情報アプリ</p>
-            <h1 className="mb-6 font-display text-[40px] font-extrabold leading-[1.3] sm:text-[56px]">ノウハウを、<br />組織の資産にする。</h1>
-            <p className="mb-8 text-lg text-ink-sub">ロケ・中継・ドラマ・CM・映画。現場で得た知見を、個人のメモで終わらせず、次に行く人へ。駐車場、電源、通信、注意事項まで、行く前に分かります。</p>
+            <h1 className="mb-6 font-display text-[36px] font-extrabold leading-[1.3] sm:text-[56px]"><J>ノウハウを、</J><br /><J>組織の資産にする。</J></h1>
+            <p className="mb-8 text-lg text-ink-sub"><J>ロケ・中継・ドラマ・CM・映画。現場で得た知見を、個人のメモで終わらせず、次に行く人へ。駐車場、電源、通信、注意事項まで、行く前に分かります。</J></p>
             <div className="flex flex-wrap items-center gap-4">
               {href && <ContactButton href={href} className={`${btn} bg-accent text-paper`} />}
               <a href="#features" className={`${btn} bg-paper`}>機能を見る</a>
@@ -153,13 +154,13 @@ export default function LandingPage() {
         <section className={band}>
           <div className={`${wrap} py-[72px]`}>
             <p className={eyebrow}>PROBLEM</p>
-            <h2 className={`${h2} mt-2 mb-10`}>現場の知見が、人の頭と個人のメモに散らばっている。</h2>
+            <h2 className={`${h2} mt-2 mb-10`}><J>現場の知見が、人の頭と個人のメモに散らばっている。</J></h2>
             <div className="flex flex-wrap gap-6">
               {PROBLEMS.map(([title, body], i) => (
                 <div key={title} className="flex-[1_1_min(280px,100%)] border border-ink bg-ground p-6">
                   <p className="font-display text-[28px] font-extrabold text-accent-dark">0{i + 1}</p>
-                  <h3 className="my-2 text-[19px] font-bold">{title}</h3>
-                  <p className="text-[15px] text-ink-sub">{body}</p>
+                  <h3 className="my-2 text-[19px] font-bold"><J>{title}</J></h3>
+                  <p className="text-[15px] text-ink-sub"><J>{body}</J></p>
                 </div>
               ))}
             </div>
@@ -168,13 +169,13 @@ export default function LandingPage() {
 
         <section id="flow" className={`${wrap} py-20`}>
           <p className={eyebrow}>HOW IT WORKS</p>
-          <h2 className={`${h2} mt-2 mb-10`}>行った人が書く。次に行く人が、読む。</h2>
+          <h2 className={`${h2} mt-2 mb-10`}><J>行った人が書く。次に行く人が、読む。</J></h2>
           <ol className="flex flex-wrap gap-6">
             {STEPS.map(([title, body], i) => (
               <li key={title} className="flex-[1_1_min(300px,100%)] border-t-4 border-ink pt-4">
                 <p className="font-bold text-accent-dark">STEP {i + 1}</p>
-                <h3 className="mt-1 mb-2 font-display text-2xl font-extrabold">{title}</h3>
-                <p className="text-ink-sub">{body}</p>
+                <h3 className="mt-1 mb-2 font-display text-2xl font-extrabold"><J>{title}</J></h3>
+                <p className="text-ink-sub"><J>{body}</J></p>
               </li>
             ))}
           </ol>
@@ -183,7 +184,7 @@ export default function LandingPage() {
         <section id="features" className={band}>
           <div className={`${wrap} pt-20 pb-6`}>
             <p className={eyebrow}>FEATURES</p>
-            <h2 className={`${h2} mt-2 mb-14`}>アプリの画面で、できることを見る。</h2>
+            <h2 className={`${h2} mt-2 mb-14`}><J>アプリの画面で、できることを見る。</J></h2>
             {FEATURES.map((f, i) => (
               <div key={f.title} className={`mb-[72px] flex flex-wrap items-center gap-10 ${i % 2 ? "flex-row-reverse" : ""}`}>
                 <div className="min-w-0 flex-[1_1_min(520px,100%)]">
@@ -203,16 +204,16 @@ export default function LandingPage() {
                 </div>
                 <div className="min-w-0 flex-[1_1_min(360px,100%)]">
                   <p className={eyebrow}>FEATURE 0{i + 1}</p>
-                  <h3 className="mt-1.5 mb-3 font-display text-2xl font-extrabold leading-snug sm:text-[30px]">{f.title}</h3>
-                  <p className="text-ink-sub">{f.body}</p>
+                  <h3 className="mt-1.5 mb-3 font-display text-2xl font-extrabold leading-snug sm:text-[30px]"><J>{f.title}</J></h3>
+                  <p className="text-ink-sub"><J>{f.body}</J></p>
                 </div>
               </div>
             ))}
             <div className="mb-14 flex flex-wrap gap-5">
               {EXTRAS.map(([title, body]) => (
                 <div key={title} className="flex-[1_1_min(240px,100%)] border border-ink p-5">
-                  <h3 className="mb-1.5 text-lg font-bold">{title}</h3>
-                  <p className="text-[15px] text-ink-sub">{body}</p>
+                  <h3 className="mb-1.5 text-lg font-bold"><J>{title}</J></h3>
+                  <p className="text-[15px] text-ink-sub"><J>{body}</J></p>
                 </div>
               ))}
             </div>
@@ -221,13 +222,13 @@ export default function LandingPage() {
 
         <section id="trust" className={`${wrap} py-20`}>
           <p className={eyebrow}>SECURITY</p>
-          <h2 className={`${h2} mt-2 mb-4`}>社外に出したくない情報は、出さない設計。</h2>
-          <p className="mb-10 max-w-[720px] text-ink-sub">作品名や現場の情報は、扱いに気を使うものです。共有の範囲を、最初から絞っています。</p>
+          <h2 className={`${h2} mt-2 mb-4`}><J>社外に出したくない情報は、出さない設計。</J></h2>
+          <p className="mb-10 max-w-[720px] text-ink-sub"><J>作品名や現場の情報は、扱いに気を使うものです。共有の範囲を、最初から絞っています。</J></p>
           <div className="flex flex-wrap gap-6">
             {TRUST.map(([title, body]) => (
               <div key={title} className="flex-[1_1_min(260px,100%)] border border-ink bg-wash p-6">
-                <h3 className="mb-2 text-lg font-bold">{title}</h3>
-                <p className="text-[15px] text-ink-sub">{body}</p>
+                <h3 className="mb-2 text-lg font-bold"><J>{title}</J></h3>
+                <p className="text-[15px] text-ink-sub"><J>{body}</J></p>
               </div>
             ))}
           </div>
@@ -236,8 +237,8 @@ export default function LandingPage() {
         <section className="bg-ink text-paper">
           <div className={`${wrap} flex flex-wrap items-center gap-8 py-16`}>
             <div className="flex-[1_1_min(420px,100%)]">
-              <h2 className="mb-3 font-display text-[28px] font-extrabold leading-snug sm:text-[32px]">制作会社の、現場のために。</h2>
-              <p className="text-ground">ディレクターも、カメラマンも。同じ場所の記録を、同時に書き、同じ画面で読めます。</p>
+              <h2 className="mb-3 font-display text-[28px] font-extrabold leading-snug sm:text-[32px]"><J>制作会社の、現場のために。</J></h2>
+              <p className="text-ground"><J>ディレクターも、カメラマンも。同じ場所の記録を、同時に書き、同じ画面で読めます。</J></p>
             </div>
             <ul className="flex flex-[1_1_min(380px,100%)] flex-wrap gap-2.5">
               {["報道", "中継", "ロケ", "ドラマ", "映画", "CM"].map((k) => (
@@ -253,8 +254,8 @@ export default function LandingPage() {
           <div className="border-t-2 border-ink">
             {faq.map(([q, a]) => (
               <div key={q} className="border-b border-chip-line py-5">
-                <h3 className="mb-1.5 text-lg font-bold">{q}</h3>
-                <p className="text-ink-sub">{a}</p>
+                <h3 className="mb-1.5 text-lg font-bold"><J>{q}</J></h3>
+                <p className="text-ink-sub">{typeof a === "string" ? <J>{a}</J> : a}</p>
               </div>
             ))}
           </div>
@@ -266,7 +267,7 @@ export default function LandingPage() {
             <div className="min-w-0 flex-[1_1_min(320px,100%)]">
               <p className={eyebrow}>CONTACT</p>
               <h2 className="mt-2 mb-4 font-display text-[28px] font-extrabold leading-snug sm:text-[34px]">導入のご相談・デモのご依頼</h2>
-              <p className="mb-6 text-ink-sub">会社での使い方や、データの扱いについてのご質問も、お気軽にどうぞ。{form && <Blank k="replyEstimate" />}</p>
+              <p className="mb-6 text-ink-sub"><J>会社での使い方や、データの扱いについてのご質問も、お気軽にどうぞ。</J>{form && <Blank k="replyEstimate" />}</p>
               <ContactButton href={href} className={`${btn} bg-accent text-paper`} />
             </div>
             {form && <ContactForm />}
