@@ -1,5 +1,6 @@
 // LP(/lp)と /privacy の公開情報。空欄("")は運営者が入力する。
-// 公開の切り替えはサーバー側の環境変数 LP_ENABLED=true。空欄が残ったまま有効にすると、ビルドが失敗する。
+// 公開の切り替えはサーバー側の環境変数 LP_ENABLED=true。必須の空欄が残ったまま有効にすると、ビルドが失敗する。
+// 必須は operatorName。お問い合わせフォーム(CONTACT_FORM_ENABLED=true)を使うときは、全項目が必須。
 export const LP_BLANKS = {
   replyEstimate: "", // お問い合わせ: 返信の目安
   operatorName: "林拓海", // フッター: 運営者名
@@ -22,8 +23,21 @@ export const LP_TITLE = "spotbase — ノウハウを、組織の資産にする
 export const LP_DESCRIPTION =
   "放送・映像制作の現場情報アプリ。ロケ・中継・ドラマ・CM・映画の現場で得た知見を、個人のメモで終わらせず、次に行く人へ。";
 
+// 任意の連絡先。"mailto:…" か "https://…"。空欄なら、相談・問い合わせのボタンと案内を出さない。
+export const contactLink: string = "";
+if (contactLink && !/^(mailto:|https:\/\/)./.test(contactLink)) {
+  throw new Error("lib/lpContent.ts の contactLink は、mailto: か https:// で始めてください(使わないときは空欄)");
+}
+
+// サーバー側だけで使う
+export const isContactFormEnabled = () => process.env.CONTACT_FORM_ENABLED === "true";
+
+// 相談ボタンのリンク先。連絡先があればそれ、なければフォーム。どちらもなければ ""(ボタンを出さない)
+export const contactHref = () => contactLink || (isContactFormEnabled() ? "#contact" : "");
+
 export const missingLpFields = () =>
-  (Object.keys(LP_BLANKS) as (keyof typeof LP_BLANKS)[]).filter((k) => !LP_BLANKS[k].trim());
+  (isContactFormEnabled() ? (Object.keys(LP_BLANKS) as (keyof typeof LP_BLANKS)[]) : (["operatorName"] as const))
+    .filter((k) => !LP_BLANKS[k].trim());
 
 // サーバー側だけで使う。本番では LP_ENABLED=true のときだけ公開し、開発サーバーでは常に表示する。
 export function isLpVisible(): boolean {

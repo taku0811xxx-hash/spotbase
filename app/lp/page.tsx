@@ -6,7 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { APP_MODE } from "@/lib/config";
 import {
-  isLpVisible, LP_DESCRIPTION, LP_SITE_URL, LP_TERMS_URL, LP_TITLE, missingLpFields,
+  contactHref, isContactFormEnabled, isLpVisible, LP_DESCRIPTION, LP_SITE_URL, LP_TERMS_URL, LP_TITLE, missingLpFields,
 } from "@/lib/lpContent";
 import Blank from "./Blank";
 import ContactForm from "./ContactForm";
@@ -73,6 +73,12 @@ const TRUST = [
   ["AIは「案」を出すだけ", "人が確認して確定するまで、現場情報は書き換わりません。履歴も残ります。"],
 ];
 
+const CTA = "導入のご相談・お問い合わせ";
+
+function ContactButton({ href, className }: { href: string; className: string }) {
+  return <a href={href} className={className} rel={href.startsWith("https://") ? "noopener noreferrer" : undefined}>{CTA}</a>;
+}
+
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="border-2 border-ink bg-paper">
@@ -89,8 +95,11 @@ function Frame({ children }: { children: React.ReactNode }) {
 export default function LandingPage() {
   if (APP_MODE !== "pro" || !isLpVisible()) notFound();
 
+  const form = isContactFormEnabled();
+  const href = contactHref();
+
   const faq: [string, React.ReactNode][] = [
-    ["料金は?", "料金は、導入のご相談の際にご案内します。"],
+    ["料金は?", href ? "料金は、導入のご相談の際にご案内します。" : "料金は、現在検討中です。"],
     ["他の会社に、記録を見られませんか?", "見られません。共有は、同じ会社のメンバー内だけです。さらに「秘匿」にした記録は、本人と管理者以外に見えません。"],
     ["AI要約は、勝手に情報を書き換えますか?", "いいえ。AIは案を出すだけで、人が確認して確定するまで、現場情報は変わりません。"],
     ["スマホでも使えますか?", "はい。ブラウザで動き、PCとスマホの両方に対応しています。"],
@@ -109,9 +118,9 @@ export default function LandingPage() {
       <header className={`${wrap} flex flex-wrap items-center justify-between gap-x-7 gap-y-3 py-5`}>
         <div className="font-display text-[26px] font-extrabold tracking-wide">spotbase</div>
         <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium">
-          {NAV.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+          {NAV.filter(([id]) => form || id !== "#contact").map(([href, label]) => <a key={href} href={href}>{label}</a>)}
           <Link href="/login" prefetch={false}>ログイン</Link>
-          <a href="#contact" className="bg-ink px-5 py-2.5 font-bold text-paper">導入のご相談・お問い合わせ</a>
+          {href && <ContactButton href={href} className="bg-ink px-5 py-2.5 font-bold text-paper" />}
         </nav>
       </header>
 
@@ -122,7 +131,7 @@ export default function LandingPage() {
             <h1 className="mb-6 font-display text-[40px] font-extrabold leading-[1.3] sm:text-[56px]">ノウハウを、<br />組織の資産にする。</h1>
             <p className="mb-8 text-lg text-ink-sub">ロケ・中継・ドラマ・CM・映画。現場で得た知見を、個人のメモで終わらせず、次に行く人へ。駐車場、電源、通信、注意事項まで、行く前に分かります。</p>
             <div className="flex flex-wrap items-center gap-4">
-              <a href="#contact" className={`${btn} bg-accent text-paper`}>導入のご相談・お問い合わせ</a>
+              {href && <ContactButton href={href} className={`${btn} bg-accent text-paper`} />}
               <a href="#features" className={`${btn} bg-paper`}>機能を見る</a>
             </div>
           </div>
@@ -251,25 +260,30 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {href && (
         <section id="contact" className="border-t-2 border-ink bg-paper">
           <div className="mx-auto flex max-w-[1000px] flex-wrap gap-12 px-5 py-20 sm:px-8">
             <div className="min-w-0 flex-[1_1_min(320px,100%)]">
               <p className={eyebrow}>CONTACT</p>
               <h2 className="mt-2 mb-4 font-display text-[28px] font-extrabold leading-snug sm:text-[34px]">導入のご相談・デモのご依頼</h2>
-              <p className="mb-6 text-ink-sub">会社での使い方や、データの扱いについてのご質問も、お気軽にどうぞ。<Blank k="replyEstimate" /></p>
-              <a href="#contact" className={`${btn} bg-accent text-paper`}>導入のご相談・お問い合わせ</a>
+              <p className="mb-6 text-ink-sub">会社での使い方や、データの扱いについてのご質問も、お気軽にどうぞ。{form && <Blank k="replyEstimate" />}</p>
+              <ContactButton href={href} className={`${btn} bg-accent text-paper`} />
             </div>
-            <ContactForm />
+            {form && <ContactForm />}
           </div>
         </section>
+        )}
       </main>
 
-      <footer className={`${wrap} flex flex-wrap justify-between gap-x-6 gap-y-3 py-8 text-sm text-ink-sub`}>
+      <footer className={`${wrap} ${href ? "" : "border-t border-chip-line"} flex flex-wrap justify-between gap-x-6 gap-y-3 py-8 text-sm text-ink-sub`}>
         <div>© spotbase　<Blank k="operatorName" /></div>
-        <div>
-          <Blank k="contactAddress" /> ・ <Link href="/privacy" prefetch={false} className="underline">プライバシーポリシー</Link>
-          {LP_TERMS_URL && <> ・ <a href={LP_TERMS_URL} className="underline">利用規約</a></>}
-        </div>
+        {(form || LP_TERMS_URL) && (
+          <div>
+            {form && <><Blank k="contactAddress" /> ・ <Link href="/privacy" prefetch={false} className="underline">プライバシーポリシー</Link></>}
+            {form && LP_TERMS_URL && " ・ "}
+            {LP_TERMS_URL && <a href={LP_TERMS_URL} className="underline">利用規約</a>}
+          </div>
+        )}
       </footer>
     </div>
   );

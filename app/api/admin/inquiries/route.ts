@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { verifyRequest } from "@/lib/auth/verifyRequest";
+import { isContactFormEnabled } from "@/lib/lpContent";
 
 // お問い合わせの一覧と状態の切り替え。問い合わせは運営者あてなので、
 // 運営者の組織(CONTACT_ADMIN_ORG_ID)の管理者だけに許可する。他の会社の管理者は 403。未設定なら全員 403。
 async function verifyOperator(req: NextRequest) {
+  if (!isContactFormEnabled()) return { ok: false as const, response: NextResponse.json({ error: "受け付けていません" }, { status: 404 }) };
   const auth = await verifyRequest(req, { admin: true, rateLimit: { key: "inquiries", limit: 60 } });
   if (!auth.ok) return auth;
   const operatorOrg = process.env.CONTACT_ADMIN_ORG_ID?.trim();
