@@ -25,6 +25,7 @@ const ORG_SCOPED_COLLECTIONS = [
   "site_proposals",
   "ai_usage_logs",
 ];
+// survey_responses も同じ理由で含めない(運営者あてのアンケート回答。組織のデータではない)。
 // contact_inquiries / contact_rate_limits は含めない: 組織のデータではなく運営者あての問い合わせで、
 // 各社の管理者がダウンロードするバックアップに入れてはいけないため。
 // 廃止した field_notes / field_records / activity_logs / spot_reports は含めない(削除予定のダミーデータ)。

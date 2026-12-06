@@ -128,7 +128,7 @@ const server = spawn("node_modules/.bin/next", ["dev", "--webpack", "-p", String
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: PROJECT, NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: `${PROJECT}.appspot.com`,
     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
     FIREBASE_PROJECT_ID: PROJECT, FIREBASE_CLIENT_EMAIL: `demo@${PROJECT}.iam.gserviceaccount.com`,
-    FIREBASE_PRIVATE_KEY: privateKey, ANTHROPIC_API_KEY: "", CONTACT_ADMIN_ORG_ID: ORG, CONTACT_FORM_ENABLED: "true",
+    FIREBASE_PRIVATE_KEY: privateKey, ANTHROPIC_API_KEY: "", CONTACT_ADMIN_ORG_ID: ORG, CONTACT_FORM_ENABLED: "true", SURVEY_ENABLED: process.env.SURVEY_E2E === "1" ? "true" : "",
   },
 });
 
@@ -280,6 +280,41 @@ try {
     console.log(`一覧の権限(${login}): OK`);
   }
   console.log("お問い合わせの通し確認: OK");
+  // アンケートの通し確認(SURVEY_E2E=1 のときだけ。lib/surveyContent.ts の保存期間を一時的に入れて実行する)
+  if (process.env.SURVEY_E2E === "1") {
+    page = await open({ width: 1200, height: 900 }, { scale: 1, login: null });
+    await page.goto(`${BASE}/survey`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("報道").check();
+    await page.getByLabel("カメラマン").check();
+    await page.getByLabel("フリーランス").check();
+    await page.getByLabel("4", { exact: true }).check();
+    await page.fill('textarea[name="wish"]', "<b>テキストとして保存される</b>");
+    await page.fill('input[name="email"]', "survey@example.com");
+    await page.waitForTimeout(5500);
+    await page.click('button:has-text("送信する")');
+    await page.getByText("ご回答ありがとうございました。").waitFor();
+    const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data());
+    if (rs.length !== 1 || Object.keys(rs[0]).sort().join() !== "answers,createdAt,email" || rs[0].answers.wish !== "<b>テキストとして保存される</b>" || rs[0].answers.pain !== 4) {
+      throw new Error("アンケートの保存内容が想定と違います");
+    }
+    const post = (data) => page.request.post(`${BASE}/api/survey`, { data });
+    const good = { answers: { work: ["CM"], role: "その他", org: "その他", pain: 1, email: "survey@example.com" }, elapsedMs: 6000 };
+    const [again, trap, early, invalid] = [await post(good), await post({ website: "x" }), await post({ ...good, answers: { ...good.answers, email: "other@example.com" }, elapsedMs: 100 }), await post({ ...good, answers: { ...good.answers, role: "社長", email: "x2@example.com" } })];
+    if (again.status() !== 429 || trap.status() !== 200 || early.status() !== 429 || invalid.status() !== 400 || (await db.collection("survey_responses").get()).size !== 1) {
+      throw new Error(`アンケートの濫用対策の確認に失敗しました: ${again.status()} ${trap.status()} ${early.status()} ${invalid.status()}`);
+    }
+    const limits = (await db.collection("contact_rate_limits").get()).docs.map((d) => d.id).filter((id) => id.startsWith("survey-"));
+    if (limits.length !== 2 || limits.some((id) => /\d+\.\d+|@/.test(id))) throw new Error("カウンタの記録が想定と違います");
+    for (const [login, expected] of [["admin", "回答 1 件"], ["other", "運営者の管理者のみ"], ["director", "管理者のみ実行できます"]]) {
+      const admin = await open({ width: 1200, height: 900 }, { scale: 1, login });
+      await admin.goto(`${BASE}/admin/surveys`);
+      await admin.getByText(expected).first().waitFor();
+      if (login === "admin") await admin.getByText("survey@example.com").first().waitFor();
+      console.log(`アンケート一覧の権限(${login}): OK`);
+    }
+    console.log("アンケートの通し確認: OK");
+  }
 } finally {
   await browser?.close();
   process.kill(-server.pid, "SIGTERM");

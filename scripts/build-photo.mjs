@@ -24,6 +24,7 @@ const excluded = [
   "app/tools",
   "app/lp", // pro専用のランディングページ
   "app/privacy", // pro専用(LPのお問い合わせ用)
+  "app/survey", // pro専用のアンケート
   "public/lp", // LPの画像(photoの配布物に含めない)
 ];
 
