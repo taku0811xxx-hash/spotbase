@@ -754,3 +754,17 @@ for (const uid of [null, "alice", "admin", "bob"]) {
     }
   });
 }
+
+for (const uid of [null, "alice", "admin", "bob"]) {
+  test(`survey: ${uid ?? "未ログイン"}は読み取り・一覧・作成・更新・削除すべて不可`, async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("survey_responses/r1").set({ answers: { role: "ディレクター" }, createdAt: 1 });
+    });
+    const db = (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+    await assertFails(db.doc("survey_responses/r1").get());
+    await assertFails(db.collection("survey_responses").get());
+    await assertFails(db.doc("survey_responses/new").set({ a: 1 }));
+    await assertFails(db.doc("survey_responses/r1").update({ a: 2 }));
+    await assertFails(db.doc("survey_responses/r1").delete());
+  });
+}

@@ -51,3 +51,6 @@ export function isLpVisible(): boolean {
   }
   return enabled || process.env.NODE_ENV === "development";
 }
+
+// LPのページが開けるか(空欄を問わない軽い判定)。アンケートページからLPへ戻るリンクの出し分けに使う。
+export const isLpPublished = () => process.env.LP_ENABLED === "true" || process.env.NODE_ENV === "development";

@@ -29,7 +29,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 新しい API ルートは、必ず `lib/auth/verifyRequest.ts` で保護する。組織なしを許可する
   `allowNoOrg: true` は、参加用の API だけ。
   - 既存の例外: `join/verify`(参加前。IP レート制限)、`cron/fetch-alerts`(`CRON_SECRET`)、
-    `breaking-alerts`(公開情報)、`contact`(LPのお問い合わせ。罠欄・最短時間・Firestore の回数制限)。例外を増やさない。
+    `breaking-alerts`(公開情報)、`contact`(LPのお問い合わせ。罠欄・最短時間・Firestore の回数制限)、
+    `survey`(アンケート。同じ仕組み。`SURVEY_ENABLED=true` のときだけ有効)。例外を増やさない。
 - クライアントからの API 呼び出しは `lib/authFetch.ts` の `authFetch` を使う(参加前の `join/verify`、公開の `breaking-alerts` と `contact` を除く)。
   管理者画面などに `fetch` でトークンを手動で付ける古い呼び出しが残っている。新規では使わない。
 - 組織 ID と権限は、クライアントの入力ではなく、認証済みプロフィールから決める。
@@ -98,13 +99,15 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   お問い合わせは `contact_inquiries`(サーバー専用)。一覧は `/admin/inquiries` で、`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ。
   フォーム・`/privacy`・`/api/contact`・`/admin/inquiries` は `CONTACT_FORM_ENABLED=true` のときだけ有効(開発サーバーでも同じ)。
   任意の連絡先は `lib/lpContent.ts` の `contactLink`。
+  アンケート(`/survey`)は `SURVEY_ENABLED=true` のときだけ有効(LP とは独立)。質問は `lib/surveyContent.ts`。回答は `survey_responses`(サーバー専用)、
+  一覧と集計は `/admin/surveys`(`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ)。保存期間(`SURVEY_BLANKS.retention`)が空のまま有効にするとビルドが失敗する。
   撮影のやり直しは `npm run lp:shots`(エミュレータだけを使う)。
 
 ## 5. 環境変数(.env.local。値は書かない)
 `.env.example` は `.gitignore` の対象で、リポジトリには含まれない。使う変数名: `NEXT_PUBLIC_APP_MODE`、`NEXT_PUBLIC_FIREBASE_*`、
 
 `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`、
-`ANTHROPIC_API_KEY`(任意で `ANTHROPIC_MODEL`)、`CRON_SECRET`、`LP_ENABLED`、`CONTACT_FORM_ENABLED`、`CONTACT_ADMIN_ORG_ID`。
+`ANTHROPIC_API_KEY`(任意で `ANTHROPIC_MODEL`)、`CRON_SECRET`、`LP_ENABLED`、`CONTACT_FORM_ENABLED`、`SURVEY_ENABLED`、`CONTACT_ADMIN_ORG_ID`。
 
 ## 6. 既知の課題
 - レート制限はサーバーインスタンスごとのメモリ上(ベストエフォート)。

@@ -2,16 +2,17 @@
 // アプリのデータは読まない。外部のスクリプト・解析タグ・外部画像は入れない。
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { APP_MODE } from "@/lib/config";
 import {
-  contactHref, isContactFormEnabled, isLpVisible, LP_DESCRIPTION, LP_SITE_URL, LP_TERMS_URL, LP_TITLE, missingLpFields,
+  contactHref, isContactFormEnabled, isLpVisible, LP_DESCRIPTION, LP_SITE_URL, LP_TITLE, missingLpFields,
 } from "@/lib/lpContent";
 import Blank from "./Blank";
 import ContactForm from "./ContactForm";
 import J from "./Phrases";
 import RedirectIfSignedIn from "./RedirectIfSignedIn";
+import SiteFooter from "./SiteFooter";
+import SiteHeader, { ContactButton, wrap } from "./SiteHeader";
 
 export const metadata: Metadata = {
   metadataBase: new URL(LP_SITE_URL),
@@ -29,13 +30,10 @@ export const metadata: Metadata = {
 // LPは拡大できるようにする(アプリ画面の設定は変えない)
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
 
-const wrap = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 const h2 = "font-display font-extrabold leading-snug text-[26px] sm:text-4xl";
 const eyebrow = "text-sm font-bold tracking-[.08em] text-accent-dark";
 const btn = "inline-block border-2 border-ink px-7 py-4 text-[17px] font-bold";
 const band = "border-y-2 border-ink bg-paper";
-
-const NAV = [["#features", "機能"], ["#flow", "使い方"], ["#trust", "安全性"], ["#faq", "よくある質問"], ["#contact", "お問い合わせ"]];
 
 const PROBLEMS = [
   ["毎回ゼロから下調べ", "過去に誰かが行った場所でも、駐車場や電源の確認から、また電話とネット検索で始める。"],
@@ -74,12 +72,6 @@ const TRUST = [
   ["AIは「案」を出すだけ", "人が確認して確定するまで、現場情報は書き換わりません。履歴も残ります。"],
 ];
 
-const CTA = "導入のご相談・お問い合わせ";
-
-function ContactButton({ href, className }: { href: string; className: string }) {
-  return <a href={href} className={className} rel={href.startsWith("https://") ? "noopener noreferrer" : undefined}>{CTA}</a>;
-}
-
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="border-2 border-ink bg-paper">
@@ -116,14 +108,7 @@ export default function LandingPage() {
         </p>
       )}
 
-      <header className={`${wrap} flex flex-wrap items-center justify-between gap-x-7 gap-y-3 py-5`}>
-        <div className="font-display text-[26px] font-extrabold tracking-wide">spotbase</div>
-        <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium">
-          {NAV.filter(([id]) => form || id !== "#contact").map(([href, label]) => <a key={href} href={href}>{label}</a>)}
-          <Link href="/login" prefetch={false}>ログイン</Link>
-          {href && <ContactButton href={href} className="bg-ink px-5 py-2.5 font-bold text-paper" />}
-        </nav>
-      </header>
+      <SiteHeader onLp />
 
       <main>
         <section className={`${wrap} flex flex-wrap items-center gap-12 pt-8 pb-20 sm:pt-12 sm:pb-24`}>
@@ -276,16 +261,7 @@ export default function LandingPage() {
         )}
       </main>
 
-      <footer className={`${wrap} ${href ? "" : "border-t border-chip-line"} flex flex-wrap justify-between gap-x-6 gap-y-3 py-8 text-sm text-ink-sub`}>
-        <div>© spotbase　<Blank k="operatorName" /></div>
-        {(form || LP_TERMS_URL) && (
-          <div>
-            {form && <><Blank k="contactAddress" /> ・ <Link href="/privacy" prefetch={false} className="underline">プライバシーポリシー</Link></>}
-            {form && LP_TERMS_URL && " ・ "}
-            {LP_TERMS_URL && <a href={LP_TERMS_URL} className="underline">利用規約</a>}
-          </div>
-        )}
-      </footer>
+      <SiteFooter bordered={!href} />
     </div>
   );
 }
