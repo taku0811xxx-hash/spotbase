@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { APP_MODE } from "@/lib/config";
-import { isLpVisible } from "@/lib/lpContent";
+import { isContactFormEnabled, isLpVisible } from "@/lib/lpContent";
 import Blank from "../lp/Blank";
 
 export const metadata: Metadata = { title: "プライバシーポリシー(お問い合わせ)" };
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "プライバシーポリシー(お�
 const h2 = "mt-8 mb-2 font-display text-xl font-extrabold";
 
 export default function PrivacyPage() {
-  if (APP_MODE !== "pro" || !isLpVisible()) notFound();
+  if (APP_MODE !== "pro" || !isLpVisible() || !isContactFormEnabled()) notFound();
   return (
     <main className="mx-auto w-full max-w-[760px] px-5 py-12 leading-[1.8] text-ink">
       <h1 className="font-display text-3xl font-extrabold">プライバシーポリシー</h1>

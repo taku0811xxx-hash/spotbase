@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { HONEYPOT_FIELD, MIN_FILL_MS, nextSendCounter, parseInquiry, type SendCounter } from "@/lib/inquiryModel";
-import { isLpVisible } from "@/lib/lpContent";
+import { isContactFormEnabled, isLpVisible } from "@/lib/lpContent";
 import { getClientIp } from "@/lib/rateLimitIp";
 
 // LPのお問い合わせ(公開API。ログイン前の人が使うので verifyRequest の対象外)。
@@ -12,7 +12,7 @@ const MAX_BODY = 20_000;
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
 export async function POST(req: NextRequest) {
-  if (!isLpVisible()) return fail(404, "受け付けていません");
+  if (!isContactFormEnabled() || !isLpVisible()) return fail(404, "受け付けていません");
   // JSON 以外は受けない(他サイトのフォームから直接送れないようにする)
   if (!req.headers.get("content-type")?.startsWith("application/json")) return fail(415, "形式が正しくありません");
   const raw = await req.text();

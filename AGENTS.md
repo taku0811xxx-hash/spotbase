@@ -96,13 +96,15 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - LP(`/lp`)と `/privacy`: サーバー側の `LP_ENABLED=true` のときだけ公開(開発サーバーでは常に表示)。
   公開情報の空欄は `lib/lpContent.ts`。残ったまま有効にするとビルドが失敗する。有効な間、未ログインの `/` は `/lp` へ移る。
   お問い合わせは `contact_inquiries`(サーバー専用)。一覧は `/admin/inquiries` で、`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ。
+  フォーム・`/privacy`・`/api/contact`・`/admin/inquiries` は `CONTACT_FORM_ENABLED=true` のときだけ有効(開発サーバーでも同じ)。
+  任意の連絡先は `lib/lpContent.ts` の `contactLink`。
   撮影のやり直しは `npm run lp:shots`(エミュレータだけを使う)。
 
 ## 5. 環境変数(.env.local。値は書かない)
 `.env.example` は `.gitignore` の対象で、リポジトリには含まれない。使う変数名: `NEXT_PUBLIC_APP_MODE`、`NEXT_PUBLIC_FIREBASE_*`、
 
 `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`、
-`ANTHROPIC_API_KEY`(任意で `ANTHROPIC_MODEL`)、`CRON_SECRET`、`LP_ENABLED`、`CONTACT_ADMIN_ORG_ID`。
+`ANTHROPIC_API_KEY`(任意で `ANTHROPIC_MODEL`)、`CRON_SECRET`、`LP_ENABLED`、`CONTACT_FORM_ENABLED`、`CONTACT_ADMIN_ORG_ID`。
 
 ## 6. 既知の課題
 - レート制限はサーバーインスタンスごとのメモリ上(ベストエフォート)。
