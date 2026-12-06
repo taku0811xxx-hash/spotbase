@@ -295,7 +295,7 @@ try {
     await page.click('button:has-text("送信する")');
     await page.getByText("ご回答ありがとうございました。").waitFor();
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data());
-    if (rs.length !== 1 || Object.keys(rs[0]).sort().join() !== "answers,createdAt,email" || rs[0].answers.wish !== "<b>テキストとして保存される</b>" || rs[0].answers.pain !== 4) {
+    if (rs.length !== 1 || Object.keys(rs[0]).sort().join() !== "answers,createdAt,email,expireAt" || !(rs[0].expireAt?.toMillis?.() === rs[0].createdAt + 365 * 86_400_000) || rs[0].answers.wish !== "<b>テキストとして保存される</b>" || rs[0].answers.pain !== 4) {
       throw new Error("アンケートの保存内容が想定と違います");
     }
     const post = (data) => page.request.post(`${BASE}/api/survey`, { data });

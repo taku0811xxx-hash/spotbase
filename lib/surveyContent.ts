@@ -31,8 +31,12 @@ export const SURVEY_INTRO = [
 ];
 
 // 空欄("")は運営者が入力する。SURVEY_ENABLED=true のとき、空欄が残っているとビルドが失敗する。
+// 回答の保存日数。/api/survey が保存時に expireAt(保存時刻 + この日数)を付け、Firestore の TTL ポリシーで削除する。
+export const SURVEY_RETENTION_DAYS = 365;
+const retentionLabel = SURVEY_RETENTION_DAYS % 365 === 0 ? `${SURVEY_RETENTION_DAYS / 365}年` : `${SURVEY_RETENTION_DAYS}日`;
+
 export const SURVEY_BLANKS = {
-  retention: "", // 回答の保存期間(例: 集計の完了から1年)
+  retention: `回答から${retentionLabel}後に削除します(削除は、期限から数日かかる場合があります)。`, // 日数から作る
 };
 export const SURVEY_BLANK_LABELS: Record<keyof typeof SURVEY_BLANKS, string> = {
   retention: "回答の保存期間",

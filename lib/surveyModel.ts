@@ -4,6 +4,9 @@ import type { SurveyQuestion } from "./surveyContent";
 // lib/inquiryModel.ts の EMAIL_PATTERN と同じ(単体テストが拡張子なしの import を解決できないため、ここに置く)
 const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 
+// 保存した回答の削除期限(保存時刻 + 保存日数)。Firestore に Date を渡すと Timestamp として保存される。
+export const surveyExpireAt = (now: number, days: number) => new Date(now + days * 86_400_000);
+
 export const SURVEY_HONEYPOT = "website";
 export const SURVEY_MIN_FILL_MS = 5000; // 表示から送信までの最短時間
 // 同じ職場(同じIP)から複数人が回答することがあるので、IPごとの制限はお問い合わせより緩くする

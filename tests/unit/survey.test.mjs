@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SURVEY_QUESTIONS } from "../../lib/surveyContent.ts";
-import { aggregateSurvey, parseSurvey } from "../../lib/surveyModel.ts";
+import { SURVEY_BLANKS, SURVEY_RETENTION_DAYS } from "../../lib/surveyContent.ts";
+import { aggregateSurvey, parseSurvey, surveyExpireAt } from "../../lib/surveyModel.ts";
 
 const ok = { work: ["CM", "報道"], role: "カメラマン", org: "フリーランス", pain: 4 };
 const parse = (patch = {}, drop = []) => {
@@ -76,4 +77,15 @@ test("集計: 選択式は人数と割合、5段階は平均", () => {
   assert.equal(stats.pain.answered, 2);
   assert.equal(aggregateSurvey([], SURVEY_QUESTIONS).find((s) => s.id === "pain").average, null);
   assert.equal(aggregateSurvey([], SURVEY_QUESTIONS).length, SURVEY_QUESTIONS.filter((q) => q.type !== "text" && q.type !== "email").length);
+});
+
+test("削除期限は、保存時刻の保存日数後(365日)", () => {
+  assert.equal(SURVEY_RETENTION_DAYS, 365);
+  const now = Date.UTC(2026, 11, 6, 3, 0, 0);
+  assert.equal(surveyExpireAt(now, SURVEY_RETENTION_DAYS).getTime(), now + 365 * 86_400_000);
+  assert.equal(surveyExpireAt(now, SURVEY_RETENTION_DAYS).toISOString(), "2027-12-06T03:00:00.000Z");
+});
+
+test("保存期間の説明文は、日数と食い違わない", () => {
+  assert.equal(SURVEY_BLANKS.retention, "回答から1年後に削除します(削除は、期限から数日かかる場合があります)。");
 });

@@ -3,12 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { nextSendCounter, type SendCounter } from "@/lib/inquiryModel";
 import { getClientIp } from "@/lib/rateLimitIp";
-import { SURVEY_QUESTIONS } from "@/lib/surveyContent";
+import { SURVEY_QUESTIONS, SURVEY_RETENTION_DAYS } from "@/lib/surveyContent";
 import { isSurveyEnabled } from "@/lib/surveyEnabled";
-import { parseSurvey, SURVEY_HONEYPOT, SURVEY_IP_LIMIT, SURVEY_MIN_FILL_MS } from "@/lib/surveyModel";
+import { parseSurvey, SURVEY_HONEYPOT, SURVEY_IP_LIMIT, SURVEY_MIN_FILL_MS, surveyExpireAt } from "@/lib/surveyModel";
 
 // アンケートの回答(公開API。ログイン前の人が使うので verifyRequest の対象外)。
-// 保存するのは回答・任意のメール・日時だけ。送信元の制限用には、鍵付きハッシュと回数だけを持つ(IPそのものは保存しない)。
+// 保存するのは回答・任意のメール・日時・削除期限(expireAt)だけ。送信元の制限用には、鍵付きハッシュと回数だけを持つ(IPそのものは保存しない)。
 const MAX_BODY = 20_000;
 
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       const next = snaps.map((s, i) => nextSendCounter(s.data() as SendCounter | undefined, now, targets[i].limit));
       if (next.some((n) => !n)) return false;
       next.forEach((n, i) => tx.set(targets[i].ref, { ...n, expireAt: new Date(now + 2 * 86_400_000) }));
-      tx.create(db.collection("survey_responses").doc(), { ...parsed.data, createdAt: now });
+      tx.create(db.collection("survey_responses").doc(), { ...parsed.data, createdAt: now, expireAt: surveyExpireAt(now, SURVEY_RETENTION_DAYS) });
       return true;
     });
     if (!accepted) return fail(429, "短い間に続けて送信されています。時間をおいて、もう一度お試しください");
