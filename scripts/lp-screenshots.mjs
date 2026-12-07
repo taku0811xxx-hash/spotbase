@@ -220,6 +220,9 @@ try {
   await pair(await column(card("注意事項"), 1440), await column(card("電源"), 1440), "site-info", 1440);
 
   // (3) 記録フォーム(種別で項目が切り替わった状態)と、過去の対応履歴
+  // 詳細を開いて撮る(タイトル行だけだと短く、切り抜きがずれる)
+  for (const id of ["r1", "r2"]) await visible(page, `#record-${id} button:has-text("詳細")`).click();
+  await visible(page, "#record-r2 >> text=ヒヤリハット").waitFor();
   const timelineShot = await column(page.getByRole("heading", { name: "過去の対応履歴" }).filter({ visible: true }).first());
   await visible(page, 'button:has-text("この場所に記録を追加")').click();
   const dialog = page.getByRole("dialog");
