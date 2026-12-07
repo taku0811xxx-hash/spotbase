@@ -10,6 +10,7 @@ import {
 import Blank from "./Blank";
 import ContactForm from "./ContactForm";
 import J from "./Phrases";
+import Reveal from "./Reveal";
 import SiteFooter from "./SiteFooter";
 import SiteHeader, { ContactButton, wrap } from "./SiteHeader";
 
@@ -107,6 +108,7 @@ export default function LandingPage() {
       )}
 
       <SiteHeader onLp />
+      <Reveal />
 
       <main>
         <section className={`${wrap} flex flex-wrap items-center gap-12 pt-10 pb-20 sm:pt-14 sm:pb-24`}>
@@ -136,11 +138,11 @@ export default function LandingPage() {
 
         <section className={band}>
           <div className={`${wrap} py-[72px]`}>
-            <p className={eyebrow}>PROBLEM</p>
-            <h2 className={`${h2} mt-2 mb-10`}><J>現場の知見が、人の頭と個人のメモに散らばっている。</J></h2>
+            <p data-reveal className={eyebrow}>PROBLEM</p>
+            <h2 data-reveal className={`${h2} mt-2 mb-10`}><J>現場の知見が、人の頭と個人のメモに散らばっている。</J></h2>
             <div className="flex flex-wrap gap-6">
               {PROBLEMS.map(([title, body], i) => (
-                <div key={title} className="flex-[1_1_min(280px,100%)] border border-ink bg-ground p-6">
+                <div data-reveal key={title} className="flex-[1_1_min(280px,100%)] border border-ink bg-ground p-6">
                   <p className="font-display text-[28px] font-extrabold text-accent-dark">0{i + 1}</p>
                   <h3 className="my-2 text-[19px] font-bold"><J>{title}</J></h3>
                   <p className="text-[15px] text-ink-sub"><J>{body}</J></p>
@@ -151,11 +153,11 @@ export default function LandingPage() {
         </section>
 
         <section id="flow" className={`${wrap} py-20`}>
-          <p className={eyebrow}>HOW IT WORKS</p>
-          <h2 className={`${h2} mt-2 mb-10`}><J>行った人が書く。次に行く人が、読む。</J></h2>
+          <p data-reveal className={eyebrow}>HOW IT WORKS</p>
+          <h2 data-reveal className={`${h2} mt-2 mb-10`}><J>行った人が書く。次に行く人が、読む。</J></h2>
           <ol className="flex flex-wrap gap-6">
             {STEPS.map(([title, body], i) => (
-              <li key={title} className="flex-[1_1_min(300px,100%)] border-t-4 border-ink pt-4">
+              <li data-reveal key={title} className="flex-[1_1_min(300px,100%)] border-t-4 border-ink pt-4">
                 <p className="font-bold text-accent-dark">STEP {i + 1}</p>
                 <h3 className="mt-1 mb-2 font-display text-2xl font-extrabold"><J>{title}</J></h3>
                 <p className="text-ink-sub"><J>{body}</J></p>
@@ -166,11 +168,11 @@ export default function LandingPage() {
 
         <section id="features" className={band}>
           <div className={`${wrap} pt-20 pb-6`}>
-            <p className={eyebrow}>FEATURES</p>
-            <h2 className={`${h2} mt-2 mb-14`}><J>アプリの画面で、できることを見る。</J></h2>
+            <p data-reveal className={eyebrow}>FEATURES</p>
+            <h2 data-reveal className={`${h2} mt-2 mb-14`}><J>アプリの画面で、できることを見る。</J></h2>
             {FEATURES.map((f, i) => (
               <div key={f.title} className={`mb-[72px] flex flex-wrap items-center gap-10 ${i % 2 ? "flex-row-reverse" : ""}`}>
-                <div className="min-w-0 flex-[1_1_min(520px,100%)]">
+                <div data-reveal className="min-w-0 flex-[1_1_min(520px,100%)]">
                   <Frame>
                     {f.image.split ? (
                       // 2列の画面は、狭い画面では左の列だけを大きく見せる(文字を読めるように)
@@ -185,7 +187,7 @@ export default function LandingPage() {
                     )}
                   </Frame>
                 </div>
-                <div className="min-w-0 flex-[1_1_min(360px,100%)]">
+                <div data-reveal className="min-w-0 flex-[1_1_min(360px,100%)]">
                   <p className={eyebrow}>FEATURE 0{i + 1}</p>
                   <h3 className="mt-1.5 mb-3 font-display text-2xl font-extrabold leading-snug sm:text-[30px]"><J>{f.title}</J></h3>
                   <p className="text-ink-sub"><J>{f.body}</J></p>
@@ -194,7 +196,7 @@ export default function LandingPage() {
             ))}
             <div className="mb-14 flex flex-wrap gap-5">
               {EXTRAS.map(([title, body]) => (
-                <div key={title} className="flex-[1_1_min(240px,100%)] border border-ink p-5">
+                <div data-reveal key={title} className="flex-[1_1_min(240px,100%)] border border-ink p-5">
                   <h3 className="mb-1.5 text-lg font-bold"><J>{title}</J></h3>
                   <p className="text-[15px] text-ink-sub"><J>{body}</J></p>
                 </div>
@@ -204,12 +206,12 @@ export default function LandingPage() {
         </section>
 
         <section id="trust" className={`${wrap} py-20`}>
-          <p className={eyebrow}>SECURITY</p>
-          <h2 className={`${h2} mt-2 mb-4`}><J>社外に出したくない情報は、出さない設計。</J></h2>
-          <p className="mb-10 max-w-[720px] text-ink-sub"><J>作品名や現場の情報は、扱いに気を使うものです。共有の範囲を、最初から絞っています。</J></p>
+          <p data-reveal className={eyebrow}>SECURITY</p>
+          <h2 data-reveal className={`${h2} mt-2 mb-4`}><J>社外に出したくない情報は、出さない設計。</J></h2>
+          <p data-reveal className="mb-10 max-w-[720px] text-ink-sub"><J>作品名や現場の情報は、扱いに気を使うものです。共有の範囲を、最初から絞っています。</J></p>
           <div className="flex flex-wrap gap-6">
             {TRUST.map(([title, body]) => (
-              <div key={title} className="flex-[1_1_min(260px,100%)] border border-ink bg-wash p-6">
+              <div data-reveal key={title} className="flex-[1_1_min(260px,100%)] border border-ink bg-wash p-6">
                 <h3 className="mb-2 text-lg font-bold"><J>{title}</J></h3>
                 <p className="text-[15px] text-ink-sub"><J>{body}</J></p>
               </div>
@@ -219,11 +221,11 @@ export default function LandingPage() {
 
         <section className="bg-ink text-paper">
           <div className={`${wrap} flex flex-wrap items-center gap-8 py-16`}>
-            <div className="flex-[1_1_min(420px,100%)]">
+            <div data-reveal className="flex-[1_1_min(420px,100%)]">
               <h2 className="mb-3 font-display text-[28px] font-extrabold leading-snug sm:text-[32px]"><J>制作会社の、現場のために。</J></h2>
               <p className="text-ground"><J>ディレクターも、カメラマンも。同じ場所の記録を、同時に書き、同じ画面で読めます。</J></p>
             </div>
-            <ul className="flex flex-[1_1_min(380px,100%)] flex-wrap gap-2.5">
+            <ul data-reveal className="flex flex-[1_1_min(380px,100%)] flex-wrap gap-2.5">
               {["報道", "中継", "ロケ", "ドラマ", "映画", "CM"].map((k) => (
                 <li key={k} className="border border-paper px-4 py-1.5 font-bold">{k}</li>
               ))}
@@ -232,11 +234,11 @@ export default function LandingPage() {
         </section>
 
         <section id="faq" className="mx-auto max-w-[900px] px-5 py-20 sm:px-8">
-          <p className={eyebrow}>FAQ</p>
-          <h2 className={`${h2} mt-2 mb-8`}>よくある質問</h2>
+          <p data-reveal className={eyebrow}>FAQ</p>
+          <h2 data-reveal className={`${h2} mt-2 mb-8`}>よくある質問</h2>
           <div className="border-t-2 border-ink">
             {faq.map(([q, a]) => (
-              <div key={q} className="border-b border-chip-line py-5">
+              <div data-reveal key={q} className="border-b border-chip-line py-5">
                 <h3 className="mb-1.5 text-lg font-bold"><J>{q}</J></h3>
                 <p className="text-ink-sub">{typeof a === "string" ? <J>{a}</J> : a}</p>
               </div>
@@ -247,7 +249,7 @@ export default function LandingPage() {
         {href && (
         <section id="contact" className="border-t-2 border-ink bg-paper">
           <div className="mx-auto flex max-w-[1000px] flex-wrap gap-12 px-5 py-20 sm:px-8">
-            <div className="min-w-0 flex-[1_1_min(320px,100%)]">
+            <div data-reveal className="min-w-0 flex-[1_1_min(320px,100%)]">
               <p className={eyebrow}>CONTACT</p>
               <h2 className="mt-2 mb-4 font-display text-[28px] font-extrabold leading-snug sm:text-[34px]">導入のご相談・デモのご依頼</h2>
               <p className="mb-6 text-ink-sub"><J>会社での使い方や、データの扱いについてのご質問も、お気軽にどうぞ。</J>{form && <Blank k="replyEstimate" />}</p>

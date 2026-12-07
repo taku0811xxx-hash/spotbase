@@ -65,7 +65,7 @@ export default function ContactForm() {
   }
   return (
     // method="post": スクリプトの読み込み前に押されても、入力内容をURLに載せない
-    <form method="post" onSubmit={submit} className={`${box} flex flex-col gap-4`}>
+    <form data-reveal method="post" onSubmit={submit} className={`${box} flex flex-col gap-4`}>
       <Label text="お名前"><input name="name" required maxLength={INQUIRY_MAX.name} autoComplete="name" className={input} /></Label>
       <Label text="会社名・組織名"><input name="company" required maxLength={INQUIRY_MAX.company} autoComplete="organization" className={input} /></Label>
       <Label text="メールアドレス"><input name="email" type="email" required maxLength={INQUIRY_MAX.email} autoComplete="email" className={input} /></Label>
