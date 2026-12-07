@@ -1,0 +1,5 @@
+/* opacity と transform だけ(レイアウトは変えない) */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-reveal-state="out"] { opacity: 0; transform: translateY(20px); }
+  [data-reveal-state="in"] { transition: opacity 0.55s ease-out, transform 0.55s ease-out; }
+}

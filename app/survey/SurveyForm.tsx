@@ -64,10 +64,11 @@ export default function SurveyForm({ retention }: { retention: string }) {
     );
   }
 
-  function Field({ q, n }: { q: SurveyQuestion; n: number }) {
+  // コンポーネントにしない(描画のたびに作り直され、入力欄のフォーカスが外れるため)
+  function renderField(q: SurveyQuestion, n: number) {
     const v = values[q.id];
     return (
-      <fieldset className="flex flex-col gap-2.5 border-0 p-0">
+      <fieldset key={q.id} data-reveal className="flex flex-col gap-2.5 border-0 p-0">
         <legend className="mb-1 text-[17px] font-bold">
           <span className="mr-2 text-accent-dark">Q{n}</span>{q.label}
           {q.required ? <span className="ml-2 text-sm text-accent-dark">必須</span> : <span className="ml-2 text-sm font-normal text-ink-sub">任意</span>}
@@ -116,11 +117,11 @@ export default function SurveyForm({ retention }: { retention: string }) {
   return (
     // method="post": スクリプトの読み込み前に押されても、入力内容をURLに載せない
     <form method="post" onSubmit={submit} className="flex flex-col gap-8">
-      {SURVEY_QUESTIONS.map((q, i) => <Field key={q.id} q={q} n={i + 1} />)}
+      {SURVEY_QUESTIONS.map((q, i) => renderField(q, i + 1))}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <input name={SURVEY_HONEYPOT} tabIndex={-1} autoComplete="off" />
       </div>
-      <dl className="grid gap-x-4 gap-y-1 border border-ink bg-wash p-4 text-sm sm:grid-cols-[8em_1fr]">
+      <dl data-reveal className="grid gap-x-4 gap-y-1 border border-ink bg-wash p-4 text-sm sm:grid-cols-[8em_1fr]">
         <dt className="font-bold">取得する情報</dt><dd>回答の内容と、任意のメールアドレス</dd>
         <dt className="font-bold">利用目的</dt><dd>サービスの改善と、ご希望の方へのご連絡</dd>
         <dt className="font-bold">保存先</dt><dd>サーバー側のみ(ブラウザから直接は読めません)</dd>

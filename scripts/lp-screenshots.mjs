@@ -137,7 +137,7 @@ const ALLOWED = /^(localhost|127\.0\.0\.1|([a-c]\.)?tile\.openstreetmap\.org|cyb
 let browser;
 
 async function open(viewport, { scale = 2, mobile = false, login = "director" } = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: scale, hasTouch: mobile, isMobile: mobile, locale: "ja-JP" });
+  const context = await browser.newContext({ viewport, deviceScaleFactor: scale, hasTouch: mobile, isMobile: mobile, locale: "ja-JP", reducedMotion: "reduce" }); // 表示の動きは止めて撮る
   await context.route("**/*", (route) => (ALLOWED.test(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
