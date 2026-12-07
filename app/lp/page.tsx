@@ -10,7 +10,6 @@ import {
 import Blank from "./Blank";
 import ContactForm from "./ContactForm";
 import J from "./Phrases";
-import RedirectIfSignedIn from "./RedirectIfSignedIn";
 import SiteFooter from "./SiteFooter";
 import SiteHeader, { ContactButton, wrap } from "./SiteHeader";
 
@@ -101,7 +100,6 @@ export default function LandingPage() {
 
   return (
     <div className="w-full bg-ground text-base leading-[1.8] text-ink">
-      <RedirectIfSignedIn />
       {missing.length > 0 && (
         <p role="alert" className="bg-yellow-300 px-5 py-2 text-center text-sm font-bold">
           未入力の項目が{missing.length}件あります(lib/lpContent.ts)。入力するまで、公開できません。
