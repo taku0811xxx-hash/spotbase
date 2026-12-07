@@ -1209,7 +1209,7 @@ export default function Home() {
         {/* 左のメニュー(一覧・詳細・検索結果)の幅はここだけで決める。
             PC(マウス操作・幅1024px以上)では約1.5倍。地図が見えるよう画面の40%まで。 */}
         {showDesktopPanel && (
-          <div className="sb-panel absolute left-3 top-[var(--sb-float-top)] bottom-3 z-[1000] w-[min(var(--sb-panel-w),calc(50vw-32px))] [@media(pointer:fine)_and_(min-width:1024px)]:w-[min(calc(var(--sb-panel-w)*1.5),40vw)] flex flex-col overflow-hidden">
+          <div data-map-left-panel className="sb-panel absolute left-3 top-[var(--sb-float-top)] bottom-3 z-[1000] w-[min(var(--sb-panel-w),calc(50vw-32px))] [@media(pointer:fine)_and_(min-width:1024px)]:w-[min(calc(var(--sb-panel-w)*1.5),40vw)] flex flex-col overflow-hidden">
             {showDetailPanel && selectedPin ? (
               <div className="flex-1 overflow-y-auto">
                 <PinDetail

@@ -31,6 +31,7 @@ import { CREW_STATUS_STYLE } from "./statusStyle";
 // UIから削除した。タイルレイヤー自体は関連stateが常にfalseのため描画されない
 // (Pane構成やz-index調整を壊さないよう、レイヤー本体のコードは維持している)。
 import { HazardMapTileLayer } from "./HazardMapLayer";
+import { insetCenter, insetPadding, leftInset } from "@/lib/mapInset";
 import {
   RainRadarTileLayer,
   RainRadarPreloader,
@@ -459,7 +460,7 @@ function PanelResizeHandler({ showDetailPanel, selectedPin, dispatchListOpen }: 
 
         const latlng = L.latLng(selectedPin.lat, selectedPin.lng);
         try {
-          map.setView(latlng, map.getZoom(), { animate: true });
+          map.setView(insetCenter(map, latlng, map.getZoom()), map.getZoom(), { animate: true });
         } catch (error) {
           console.error("PanelResizeHandler: setView エラー", error);
         }
@@ -510,7 +511,7 @@ function FlyToLocation({ target }: { target: any | null | undefined }) {
 
       // setView を使用して地図を移動（flyTo のバージョン依存問題を回避）
       try {
-        map.setView(latlng, 16, { animate: true, duration: 1.2 });
+        map.setView(insetCenter(map, latlng, 16), 16, { animate: true, duration: 1.2 });
       } catch (error) {
         console.error("FlyToLocation: 地図移動エラー", { error, savedLat, savedLng });
       }
@@ -560,7 +561,7 @@ function FlyToSelectedPin({ selectedPin }: { selectedPin: any | null | undefined
 
       // setView を使用して地図を移動（flyTo のバージョン依存問題を回避）
       try {
-        map.setView(latlng, 16, { animate: true, duration: 1.2 });
+        map.setView(insetCenter(map, latlng, 16), 16, { animate: true, duration: 1.2 });
       } catch (error) {
         console.error("FlyToSelectedPin: 地図移動エラー", { error, savedLat, savedLng });
       }
@@ -585,7 +586,7 @@ function RouteFitBounds({ path }: { path: [number, number][] | null | undefined 
       if (!isMapReady(map)) return;
       try {
         const bounds = L.latLngBounds(validPoints.map(([lat, lng]) => L.latLng(lat, lng)));
-        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16, animate: true });
+        map.fitBounds(bounds, { ...insetPadding(map, 60), maxZoom: 16, animate: true });
       } catch (error) {
         console.error("RouteFitBounds: 地図移動エラー", error);
       }
@@ -650,7 +651,7 @@ function LocateControl({
     // 例外は下のtry/catchで完全に切り離し、位置情報取得エラーとは混同しない。
     setErrorMessage(null);
     try {
-      map.flyTo([loc.lat, loc.lng], 15, { animate: true, duration: 1.2 });
+      map.flyTo(insetCenter(map, L.latLng(loc.lat, loc.lng), 15), 15, { animate: true, duration: 1.2 });
     } catch (error) {
       // flyTo自体の失敗(_leaflet_pos等の描画系エラー)はGPS取得エラーではないため、
       // ユーザー向けの「現在地取得エラー」表示は出さずコンソール警告のみに留める。
@@ -694,7 +695,7 @@ function LocateControl({
     let flewToCache = false;
     if (lastKnownLocation && isMapReady(map)) {
       try {
-        map.flyTo([lastKnownLocation.lat, lastKnownLocation.lng], 15, { animate: true, duration: 1.2 });
+        map.flyTo(insetCenter(map, L.latLng(lastKnownLocation.lat, lastKnownLocation.lng), 15), 15, { animate: true, duration: 1.2 });
         flewToCache = true;
       } catch (error) {
         console.warn("[GPS] 既知の現在地へのflyToに失敗しました:", error);
@@ -806,12 +807,14 @@ function RadiusPresetControl() {
 
   function handleSelect(radiusKm: number) {
     if (!isMapReady(map)) return;
-    const center = map.getCenter();
+    // 左メニューがあるときは、見えている領域の中心を基準にする
+    const size = map.getSize();
+    const center = map.containerPointToLatLng([(size.x + leftInset(map)) / 2, size.y / 2]);
     const bounds = computeRadiusBounds(center.lat, center.lng, radiusKm);
     // アニメーション時間+余裕(500ms)の間に発生するzoomstartは
     // すべて今回のflyToBoundsに起因するものとして無視する
     programmaticZoomUntilRef.current = Date.now() + RADIUS_FLY_DURATION_SEC * 1000 + 500;
-    map.flyToBounds(bounds, { animate: true, duration: RADIUS_FLY_DURATION_SEC });
+    map.flyToBounds(bounds, { ...insetPadding(map), animate: true, duration: RADIUS_FLY_DURATION_SEC });
     setActiveRadiusKm(radiusKm);
   }
 

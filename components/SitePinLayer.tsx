@@ -9,6 +9,7 @@ import "leaflet.markercluster";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import { Marker, Popup, useMap } from "react-leaflet";
 import type { Pin } from "@/lib/pins";
+import { insetPadding } from "@/lib/mapInset";
 
 const CLUSTER_UNTIL_ZOOM = 16; // このズーム以上では統合しない(同じ座標の重なりを除く)
 const CLUSTER_RADIUS_PX = 50;
@@ -80,7 +81,7 @@ export default function SitePinLayer({ pins, selectedId, icon, selectedIcon, onS
       const bounds = cluster.getBounds();
       const samePlace = bounds.getSouthWest().distanceTo(bounds.getNorthEast()) < 2;
       if (samePlace || map.getZoom() >= CLUSTER_UNTIL_ZOOM) cluster.spiderfy();
-      else map.fitBounds(bounds, { padding: [60, 60], maxZoom: CLUSTER_UNTIL_ZOOM, animate });
+      else map.fitBounds(bounds, { ...insetPadding(map, 60), maxZoom: CLUSTER_UNTIL_ZOOM, animate });
     };
     group.on("clusterclick", open);
     // Leaflet は丸の上の Enter をクリックにしないので、ここで扱う
