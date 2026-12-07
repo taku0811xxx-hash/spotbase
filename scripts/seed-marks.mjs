@@ -2,6 +2,17 @@
 export const SEED_ORG_IDS = ["seed-org-a", "seed-org-b"];
 export const SEED_EMAIL_DOMAIN = "@seed.example.com";
 
+// テスト用の組織の中身(seed-realistic.mjs が入れ直す前に削除する)
+export const SEED_CONTENT_COLLECTIONS = [
+  "pins", "pin_revisions", "visit_records", "record_revisions", "site_stats", "site_record_changes", "site_info",
+  "site_info_revisions", "site_proposals", "productions", "site_annotations", "site_overview_cache",
+];
+// delete-seed-data.mjs が削除するすべて
+export const SEED_DELETE_COLLECTIONS = [
+  ...SEED_CONTENT_COLLECTIONS, "ai_usage_logs", "org_settings", "dispatch_records", "field_records", "spot_reports",
+  "activity_logs", "incidents", "field_notes", "user_locations", "location_histories", "invites", "users",
+];
+
 export const isSeedEmail = (email) => typeof email === "string" && email.toLowerCase().endsWith(SEED_EMAIL_DOMAIN);
 export const isSeedOrg = (organizationId) => SEED_ORG_IDS.includes(organizationId);
 
