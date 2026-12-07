@@ -361,9 +361,9 @@ test("site_annotations: 更新(編集・確認した)と変更不可フィール
   await assertSucceeds(carolOrg.doc("site_annotations/a1").update({ label: "電源2", updatedBy: "admin", updatedByName: "Admin", updatedAt: TS() }));
   await assertSucceeds(carolOrg.doc("site_annotations/a1").update({ lastConfirmedAt: TS(), updatedBy: "admin", updatedByName: "Admin", updatedAt: TS() }));
   // 古い日付での「確認した」偽装は不可
-  await assertFails(A().doc("site_annotations/a1").update({ lastConfirmedAt: new Date(), updatedBy: "alice", updatedByName: "Alice", updatedAt: TS() }));
+  await assertFails(A().doc("site_annotations/a1").update({ lastConfirmedAt: new Date(2020, 0, 1), updatedBy: "alice", updatedByName: "Alice", updatedAt: TS() }));
   // updatedAt が request.time 以外は不可
-  await assertFails(A().doc("site_annotations/a1").update({ label: "x", updatedBy: "alice", updatedByName: "Alice", updatedAt: new Date() }));
+  await assertFails(A().doc("site_annotations/a1").update({ label: "x", updatedBy: "alice", updatedByName: "Alice", updatedAt: new Date(2020, 0, 1) }));
   // 不変フィールド
   const ok = { updatedBy: "alice", updatedByName: "Alice", updatedAt: TS() };
   await assertFails(A().doc("site_annotations/a1").update({ ...ok, organizationId: "orgB" }));
