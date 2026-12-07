@@ -77,7 +77,7 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
     const cached = cachedRecordList(pin.id) ?? null;
     setList(cached);
     view.current = { list: cached, reading: false };
-    listProductions().then(setProductions).catch(() => {});
+    if (cached) listProductions().then(setProductions).catch(() => {}); // 無ければ check が一緒に取る
     check();
     const own = () => refresh(openRef.current.ids, openRef.current.contacts);
     const timer = setInterval(check, 60_000); // 非表示の間は check が何もしない
