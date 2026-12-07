@@ -9,8 +9,10 @@ import { useAuth } from "@/components/AuthProvider";
 import { createQuickPin, getAllPins, searchPins, type Pin } from "@/lib/pins";
 import { geocodeQuery, reverseGeocode, type GeocodeResult } from "@/lib/geocode";
 import { uploadRecordFile } from "@/lib/orgStorage";
-import { createProduction, createRecord, listProductions, listSiteRecords, updateRecord, type Production, type RecordDetail, type VisitRecord } from "@/lib/records";
-import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, type FieldDef, type RecordKind } from "@/lib/recordKinds";
+import { createProduction, createRecord, fetchRecordDetail, fetchRecordList, listProductions, updateRecord, type Production, type RecordDetail, type RecordTitle } from "@/lib/records";
+import { MAX_COPY_CHOICES } from "@/lib/recordView";
+import RecordDetailView from "./RecordDetailView";
+import { COMMON_FIELDS, kindLabel, RECORD_KINDS, TYPE_FIELDS, type FieldDef, type RecordKind } from "@/lib/recordKinds";
 import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, type Contact, type RecordContent } from "@/lib/recordModel";
 import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
@@ -161,26 +163,37 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
     setRestorable(null);
   }
 
-  // 同じ場所の最新の記録(自分が読めるもの)。写真は引き継がない。秘匿の記録からのコピーは秘匿にする。
-  const [previous, setPrevious] = useState<VisitRecord | null>(null);
+  // コピー元の選択肢: この場所の自分が読める記録(新しい順)。写真は引き継がない。秘匿の記録からのコピーは秘匿にする。
+  const [choices, setChoices] = useState<RecordTitle[]>([]);
+  const [sourceId, setSourceId] = useState("");
+  const [source, setSource] = useState<RecordDetail | null>(null);
+  const wanted = useRef("");
   useEffect(() => {
-    setPrevious(null);
-    if (editing || !pin?.id || !profile || !user) return;
+    setChoices([]);
+    setSourceId("");
+    setSource(null);
+    if (editing || !pin?.id || !user) return;
     let alive = true;
-    listSiteRecords({ organizationId: profile.organizationId, uid: user.uid, isAdmin: profile.accessLevel === "admin" }, pin.id)
-      .then((list) => {
-        const latest = [...list].sort((a, b) =>
-          b.visitDate.localeCompare(a.visitDate) || b.createdAt.toMillis() - a.createdAt.toMillis())[0];
-        if (alive) setPrevious(latest ?? null);
-      })
-      .catch((e) => console.warn("前回の記録の取得に失敗しました", e));
+    fetchRecordList(pin.id)
+      .then((list) => alive && setChoices(list.records.slice(0, MAX_COPY_CHOICES)))
+      .catch((e) => console.warn("過去の記録の取得に失敗しました", e));
     return () => { alive = false; };
-  }, [editing, pin?.id, profile, user]);
+  }, [editing, pin?.id, user]);
 
-  function copyPrevious(from: VisitRecord) {
+  function chooseSource(id: string) {
+    setSourceId(id);
+    setSource(null);
+    wanted.current = id;
+    if (!id) return;
+    fetchRecordDetail(id)
+      .then((r) => wanted.current === id && setSource(r))
+      .catch(() => setError("コピー元の記録を取得できませんでした"));
+  }
+
+  function copyRecord(from: RecordDetail) {
     const typed = [...Object.values(common), ...Object.values(typeFields), ...contacts.flatMap((c) => Object.values(c))]
       .some((v) => v.trim());
-    if (typed && !window.confirm("入力中の項目を、前回の内容で置き換えますか?")) return;
+    if (typed && !window.confirm("入力中の項目を、選んだ記録の内容で置き換えますか?")) return;
     if (from.visibility === "secret" && from.authorUid !== user?.uid) {
       noPersist.current = true;
       clearDraft();
@@ -192,6 +205,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
     setCommon({ ...from.common });
     setContacts((from.contacts ?? []).map((c) => ({ ...c })));
     if (from.kind === kind) setTypeFields({ ...from.typeFields });
+    chooseSource("");
   }
 
   useEffect(() => {
@@ -411,15 +425,34 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
             )}
           </section>
 
-          {previous && (
-            <section className="sb-card space-y-1 p-3">
-              <button type="button" className="sb-btn w-full" onClick={() => copyPrevious(previous)}>
-                前回の記録({previous.visitDate})をコピー
-              </button>
-              <p className="text-ink-sub">
-                共通項目と連絡先、種別が同じ場合は追加項目を写します。写真は引き継ぎません。
-                {previous.visibility === "secret" && "前回は秘匿の記録のため、コピーすると秘匿になります。"}
-              </p>
+          {choices.length > 0 && (
+            <section className="sb-card space-y-2 p-3">
+              <label className="block">
+                <span className="mb-1 block font-bold">過去の記録をコピー</span>
+                <select value={sourceId} onChange={(e) => chooseSource(e.target.value)}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2">
+                  <option value="">選択してください</option>
+                  {choices.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.secret ? "🔒 " : ""}{r.visitDate} / {kindLabel(r.kind)} / {r.productionName || "作品の指定なし"} / {r.authorName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {sourceId && !source && <p className="text-ink-sub">読み込み中...</p>}
+              {source && (
+                <>
+                  <p className="text-ink-sub">
+                    次の内容を写します。写真は引き継ぎません。
+                    {source.kind !== kind && "種別が違うため、種別ごとの項目は写しません。"}
+                    {source.visibility === "secret" && "秘匿の記録のため、コピーすると秘匿になります。"}
+                  </p>
+                  <div className="max-h-72 overflow-y-auto rounded-lg border border-rule p-2">
+                    <RecordDetailView record={source} kind={kind} files={false} />
+                  </div>
+                  <button type="button" className="sb-btn w-full" onClick={() => copyRecord(source)}>この内容をコピー</button>
+                </>
+              )}
             </section>
           )}
 
