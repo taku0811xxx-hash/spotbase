@@ -109,7 +109,7 @@ export default function LandingPage() {
       <SiteHeader onLp />
 
       <main>
-        <section className={`${wrap} flex flex-wrap items-center gap-12 pt-8 pb-20 sm:pt-12 sm:pb-24`}>
+        <section className={`${wrap} flex flex-wrap items-center gap-12 pt-10 pb-20 sm:pt-14 sm:pb-24`}>
           <div className="min-w-0 flex-[1_1_min(420px,100%)]">
             <p className="mb-6 inline-block border border-ink bg-wash px-3.5 py-1 text-sm font-bold">放送・映像制作の現場情報アプリ</p>
             <h1 className="mb-6 font-display text-[36px] font-extrabold leading-[1.3] sm:text-[56px]"><J>ノウハウを、</J><br /><J>組織の資産にする。</J></h1>

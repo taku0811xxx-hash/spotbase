@@ -26,14 +26,17 @@ export default function SiteHeader({ onLp }: { onLp: boolean }) {
   const form = isContactFormEnabled();
   const href = ctaHref(onLp);
   return (
-    <header className={`${wrap} flex flex-wrap items-center justify-between gap-x-7 gap-y-3 py-5`}>
-      <Link href={lp ? "/lp" : "/"} prefetch={false} className="font-display text-[26px] font-extrabold tracking-wide">spotbase</Link>
-      <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium">
-        {(onLp || lp) && NAV.filter(([id]) => form || id !== "#contact").map(([id, label]) => <a key={id} href={`${base}${id}`}>{label}</a>)}
-        {isSurveyOn() && <Link href="/survey" prefetch={false}>アンケート</Link>}
-        <AuthLink />
-        {href && <ContactButton href={href} className="bg-ink px-5 py-2.5 font-bold text-paper" />}
-      </nav>
+    // 背景と下の線は画面の幅いっぱい、中身は最大幅の中。上の余白は globals.css の header の12px + pt-2 で、下と同じ20px
+    <header className="border-b-2 border-ink bg-paper">
+      <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-7 gap-y-3 pt-2 pb-5`}>
+        <Link href={lp ? "/lp" : "/"} prefetch={false} className="font-display text-[26px] font-extrabold tracking-wide">spotbase</Link>
+        <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium">
+          {(onLp || lp) && NAV.filter(([id]) => form || id !== "#contact").map(([id, label]) => <a key={id} href={`${base}${id}`}>{label}</a>)}
+          {isSurveyOn() && <Link href="/survey" prefetch={false}>アンケート</Link>}
+          <AuthLink />
+          {href && <ContactButton href={href} className="bg-ink px-5 py-2.5 font-bold text-paper" />}
+        </nav>
+      </div>
     </header>
   );
 }
