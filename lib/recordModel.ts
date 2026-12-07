@@ -60,6 +60,22 @@ export function parseSchedule(v: unknown): ScheduleRow[] | null {
   return out;
 }
 
+// 入力欄の初期値。以前の文章形式は、1行目にそのまま入れる。
+export function scheduleRows(r?: { schedule?: ScheduleRow[]; common?: Record<string, string> }): ScheduleRow[] {
+  if (r?.schedule?.length) return r.schedule.map((row) => ({ ...row }));
+  return r?.common?.schedule ? [{ time: "", text: r.common.schedule }] : [];
+}
+
+// 保存する形。文章形式を直していなければ、そのまま残す。直していれば表にする(不正な行があれば null)。
+export function scheduleToSave(
+  common: Record<string, string>, rows: ScheduleRow[]
+): { common: Record<string, string>; schedule: ScheduleRow[] } | null {
+  const { schedule: legacy, ...rest } = common;
+  if (legacy && rows.length === 1 && !rows[0].time && rows[0].text === legacy) return { common, schedule: [] };
+  const schedule = parseSchedule(rows);
+  return schedule && { common: rest, schedule };
+}
+
 export type RecordSchema = {
   kinds: readonly string[];
   commonKeys: readonly string[];

@@ -13,13 +13,14 @@ import { createProduction, createRecord, fetchRecordDetail, fetchRecordList, lis
 import { MAX_COPY_CHOICES } from "@/lib/recordView";
 import RecordDetailView from "./RecordDetailView";
 import { COMMON_FIELDS, kindLabel, RECORD_KINDS, TYPE_FIELDS, type FieldDef, type RecordKind } from "@/lib/recordKinds";
-import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, type Contact, type RecordContent } from "@/lib/recordModel";
+import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, scheduleRows, scheduleToSave, type Contact, type RecordContent, type ScheduleRow } from "@/lib/recordModel";
 import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
 
 import { draftKey, readDraft, writeDraft } from "@/lib/recordDraft";
 import { afterCopy, nextSecret } from "@/lib/recordCopy";
 import ContactFields from "./ContactFields";
+import ScheduleFields from "./ScheduleFields";
 import SimilarPlaces from "@/components/places/SimilarPlaces";
 
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false });
@@ -47,7 +48,7 @@ type Props = {
 type Saved = {
   recordId: string; pinId: string; newPlace: boolean; placeName: string; placeAddress: string; position: Pos | null;
   kind: RecordKind; productionId: string; newProduction: string; newProductionSecret: boolean | null;
-  visitDate: string; common: Record<string, string>; typeFields: Record<string, string>; secret: boolean; contacts: Contact[]; fromSecret?: boolean;
+  visitDate: string; common: Record<string, string>; typeFields: Record<string, string>; secret: boolean; contacts: Contact[]; fromSecret?: boolean; schedule?: ScheduleRow[];
 };
 const ALREADY_SAVED = "この記録はすでに保存されています";
 
@@ -99,6 +100,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const [newProductionSecret, setNewProductionSecret] = useState<boolean | null>(null);
   const [visitDate, setVisitDate] = useState(record?.visitDate ?? draft?.visitDate ?? today());
   const [common, setCommon] = useState<Record<string, string>>(record?.common ?? draft?.common ?? {});
+  const [schedule, setSchedule] = useState<ScheduleRow[]>(() => scheduleRows(record ?? draft));
   const [typeFields, setTypeFields] = useState<Record<string, string>>(record?.typeFields ?? {});
   const [photos, setPhotos] = useState<Photo[]>((record?.photos ?? []).map((p) => ({ key: p.path, ...p })));
   const [drawings, setDrawings] = useState(record?.drawings ?? []);
@@ -121,7 +123,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   const initialSnapshot = useRef("");
   const snapshot: Omit<Saved, "recordId" | "pinId"> = {
     newPlace, placeName, placeAddress, position, kind, productionId, newProduction, newProductionSecret,
-    visitDate, common, typeFields, secret, contacts, fromSecret,
+    visitDate, common, typeFields, secret, contacts, fromSecret, schedule,
   };
   const serialized = JSON.stringify([pin?.id ?? "", snapshot]);
   initialSnapshot.current ||= serialized;
@@ -159,6 +161,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
     setNewProductionSecret(v.newProductionSecret); setVisitDate(v.visitDate);
     setCommon(v.common ?? {}); setTypeFields(v.typeFields ?? {}); setSecret(v.secret);
     setContacts(v.contacts ?? []);
+    setSchedule(v.schedule ?? scheduleRows(v));
     setFromSecret(!!v.fromSecret);
     setRestorable(null);
   }
@@ -191,7 +194,8 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   }
 
   function copyRecord(from: RecordDetail) {
-    const typed = [...Object.values(common), ...Object.values(typeFields), ...contacts.flatMap((c) => Object.values(c))]
+    const typed = [...Object.values(common), ...Object.values(typeFields), ...contacts.flatMap((c) => Object.values(c)),
+      ...schedule.flatMap((r) => Object.values(r))]
       .some((v) => v.trim());
     if (typed && !window.confirm("入力中の項目を、選んだ記録の内容で置き換えますか?")) return;
     if (from.visibility === "secret" && from.authorUid !== user?.uid) {
@@ -203,6 +207,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
     // 一度秘匿の内容を写したら、あとで別の記録を写しても確認は残す(種別違いの追加項目などが残りうる)
     setFromSecret((v) => v || next.fromSecret);
     setCommon({ ...from.common });
+    setSchedule(scheduleRows(from));
     setContacts((from.contacts ?? []).map((c) => ({ ...c })));
     if (from.kind === kind) setTypeFields({ ...from.typeFields });
     chooseSource("");
@@ -251,6 +256,11 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
       setError("訪問日を入力してください");
       return;
     }
+    const scheduled = scheduleToSave(common, schedule);
+    if (!scheduled) {
+      setError("スケジュールを確認してください(時刻は「9:00」の形、内容は1行100文字以内)");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -294,7 +304,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
 
       const content: RecordContent = {
         kind, visitDate, visibility: secret ? "secret" : "org", productionId: production || null,
-        common, typeFields, photos: uploadedPhotos, drawings: allDrawings, contacts,
+        ...scheduled, typeFields, photos: uploadedPhotos, drawings: allDrawings, contacts,
       };
       if (editing) await updateRecord(recordId.current, content);
       else {
@@ -464,7 +474,8 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
 
           <section className="space-y-3">
             <h3 className={heading}>共通項目</h3>
-            <Fields defs={COMMON_FIELDS} values={common} onChange={(k, v) => setCommon((c) => ({ ...c, [k]: v }))} />
+            <Fields defs={COMMON_FIELDS.filter((f) => f.key !== "schedule")} values={common} onChange={(k, v) => setCommon((c) => ({ ...c, [k]: v }))} />
+            <ScheduleFields rows={schedule} onChange={setSchedule} />
           </section>
 
           {TYPE_FIELDS[kind].length > 0 && (

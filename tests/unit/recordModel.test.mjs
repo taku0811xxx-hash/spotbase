@@ -1,7 +1,7 @@
 // 現場記録の検証と集計の単体テスト。実行: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canModifyRecord, computeSiteStats, isVisitDate, normalizeTime, parseRecordContent, parseSchedule } from "../../lib/recordModel.ts";
+import { canModifyRecord, computeSiteStats, isVisitDate, normalizeTime, parseRecordContent, parseSchedule, scheduleRows, scheduleToSave } from "../../lib/recordModel.ts";
 import { canMergeProductions, canSeeProduction } from "../../lib/productionModel.ts";
 
 const schema = { kinds: ["news", "other"], commonKeys: ["parking"], typeKeys: (k) => (k === "news" ? ["pressContact"] : []) };
@@ -82,4 +82,14 @@ test("スケジュール: 表があれば文章形式は残さない。送られ
   assert.equal(old.common.schedule, "旧\n2行目");
   assert.equal("schedule" in old, false);
   assert.equal(parseRecordContent({ ...base, schedule: [{ time: "25:00" }] }, s, prefix), null);
+});
+test("スケジュール: 以前の文章は1行目に入り、直さなければそのまま、直せば表になる", () => {
+  const common = { schedule: "9時出発\n" + "長".repeat(200), memo: "m" };
+  const rows = scheduleRows({ common });
+  assert.deepEqual(rows, [{ time: "", text: common.schedule }]);
+  assert.deepEqual(scheduleToSave(common, rows), { common, schedule: [] });
+  assert.equal(scheduleToSave(common, [{ time: "9:00", text: common.schedule }]), null);
+  assert.deepEqual(scheduleToSave(common, [{ time: "900", text: "出発" }]),
+    { common: { memo: "m" }, schedule: [{ time: "09:00", text: "出発" }] });
+  assert.deepEqual(scheduleToSave(common, []), { common: { memo: "m" }, schedule: [] });
 });
