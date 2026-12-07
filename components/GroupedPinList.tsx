@@ -123,7 +123,7 @@ const GroupedPinList = memo(function GroupedPinList({
                             <p className="text-sm text-ink-sub truncate">{pin.address}</p>
                             {renderMeta?.(pin)}
                           </div>
-                          {pin.dispatchCount && pin.dispatchCount > 0 && (
+                          {(pin.dispatchCount ?? 0) > 0 && (
                             <span className="text-sm px-2 py-0.5 bg-ink text-white rounded-full whitespace-nowrap flex-shrink-0 font-semibold">
                               {pin.dispatchCount}
                             </span>
