@@ -18,14 +18,14 @@ export default function SectionHistory({ siteId, section, version }: { siteId: s
       .then((snap) => setEntries(snap.docs.map((d) => d.data() as Entry).sort((a, b) => b.editedAt - a.editedAt)))
       .catch(() => setEntries([]));
   }, [orgId, siteId, section, version]);
-  if (!entries) return <p className="text-sm">読み込み中...</p>;
-  if (entries.length === 0) return <p className="text-sm">履歴はありません</p>;
+  if (!entries) return <p className="text-[13px]">読み込み中...</p>;
+  if (entries.length === 0) return <p className="text-[13px]">履歴はありません</p>;
   return (
-    <ul className="space-y-1 text-sm">
+    <ul className="space-y-1 text-[13px]">
       {entries.map((e, i) => (
         <li key={i}>
           {new Date(e.editedAt).toLocaleString("ja-JP")} {e.editedByName} ・ {LABEL[e.action] ?? e.action}
-          {e.action !== "verify" && <span className="block whitespace-pre-wrap break-words">{e.text || "(空にした)"}</span>}
+          {e.action !== "verify" && <span className="block whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{e.text || "(空にした)"}</span>}
         </li>
       ))}
     </ul>
