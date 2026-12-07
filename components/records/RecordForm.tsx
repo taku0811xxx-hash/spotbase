@@ -302,15 +302,15 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[10000] flex justify-center bg-black/40 sm:p-4">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 sm:p-4">
       <div role="dialog" aria-modal="true" aria-label={editing ? "現場記録を編集" : "現場記録を追加"}
-        className="sb-panel flex h-full w-full max-w-2xl flex-col max-sm:!rounded-none">
+        className="sb-panel flex h-dvh w-full flex-col max-sm:!rounded-none sm:h-[90dvh] sm:max-w-[960px]">
         <div className="flex items-center justify-between gap-2 border-b border-rule px-4 py-3">
           <h2 className={heading}>{editing ? "現場記録を編集" : "現場記録"}</h2>
           <button type="button" onClick={onClose} disabled={busy} className="sb-icon-btn" aria-label="閉じる">✕</button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
           {restorable && (
             <div role="alert" className="sb-card-alert space-y-2 p-3">
               <p className="font-bold">前回の入力を復元しますか?(写真・図面は選び直してください)</p>
