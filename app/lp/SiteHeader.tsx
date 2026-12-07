@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AuthLink from "./AuthLink";
 import { contactHref, isLpPublished } from "@/lib/lpContent";
 import { isContactFormEnabled } from "@/lib/lpContent";
 import { isSurveyOn } from "@/lib/surveyEnabled";
@@ -30,7 +31,7 @@ export default function SiteHeader({ onLp }: { onLp: boolean }) {
       <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium">
         {(onLp || lp) && NAV.filter(([id]) => form || id !== "#contact").map(([id, label]) => <a key={id} href={`${base}${id}`}>{label}</a>)}
         {isSurveyOn() && <Link href="/survey" prefetch={false}>アンケート</Link>}
-        <Link href="/login" prefetch={false}>ログイン</Link>
+        <AuthLink />
         {href && <ContactButton href={href} className="bg-ink px-5 py-2.5 font-bold text-paper" />}
       </nav>
     </header>
