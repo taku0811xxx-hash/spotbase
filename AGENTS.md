@@ -90,7 +90,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 道路検索は `/api/roads`、pro の逆ジオコーディングは `/api/geocode` 経由(ブラウザから直接呼ばない)。
 - 現場(`pins`)、出動記録(`dispatch_records`)。旧 `field_notes` / `field_records` / `spot_reports` / `activity_logs` は廃止(ルールで全拒否)。
 - 出動記録から現場(`pins`)は自動で作らない。出動記録の詳細の「現場記録を下書き」が `/api/dispatch-record-draft` で共通項目を下書きし、本人が記録フォームで保存する。
-- 事前確認: 地図・航空写真・簡易見取り図と、現場メモ(`site_annotations`)。
+- 場所の詳細の「見取り図」タブ: 航空写真・地図と、現場メモ(`site_annotations`: 点・線・範囲、寸法、実測値)。編集はここだけ。
+  長さと面積は `lib/measure.ts`(球面の目安。保存しない)。「事前確認」は簡易見取り図(描き込みは表示のみ)。
 - 見取り図: `app/api/site-overview` が Overpass(本家のみ)から取得し、`site_overview_cache` に
   組織ごとに30日キャッシュ(サーバー専用)。
 - 速報(`breaking_alerts`): Bluesky と RSS を使うコードが `lib/breaking/` にある。定期実行の設定は無い

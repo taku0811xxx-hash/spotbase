@@ -182,11 +182,11 @@ service cloud.firestore {
       // category は親ピンのものを複製して持つ(create 時に親ピンとの一致を検証する。権限には使わない)。
       // 時刻(createdAt / updatedAt / lastConfirmedAt)は request.time のみ許可(確認日の偽装防止)。
       // 名前(createdByName / updatedByName)は users.name との一致を検証する(uid が正、名前は表示用)。
-      // 頂点数は 1(point)/ 3〜50(polygon)。各頂点の中身はルールでは先頭3点までしか検証できない
+      // 頂点数は 1(point)/ 2〜50(line)/ 3〜50(polygon)。各頂点の中身はルールでは先頭3点までしか検証できない
       // (ルール言語にループが無いため)。1ピンあたりの件数上限もルールでは数えられず、クライアント側制限。
       function annKeysOk(d) {
         return d.keys().hasOnly(['organizationId', 'category', 'pinId', 'kind', 'shape', 'points',
-          'label', 'note', 'lastConfirmedAt', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName',
+          'label', 'note', 'measured', 'lastConfirmedAt', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName',
           'createdAt', 'updatedAt']) &&
           d.keys().hasAll(['organizationId', 'category', 'pinId', 'kind', 'shape', 'points',
           'label', 'note', 'lastConfirmedAt', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName',
@@ -197,14 +197,28 @@ service cloud.firestore {
           p.lat is number && p.lng is number &&
           p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;
       }
+      // 実測値(任意)。線は m、範囲は m2。点には付けられない。
+      function annMeasuredOk(d) {
+        return !('measured' in d) ||
+          (d.shape in ['line', 'polygon'] && d.measured is map &&
+           d.measured.keys().hasOnly(['value', 'unit']) && d.measured.keys().hasAll(['value', 'unit']) &&
+           d.measured.value is number && d.measured.value >= 0 && d.measured.value <= 1000000000 &&
+           d.measured.unit == (d.shape == 'line' ? 'm' : 'm2'));
+      }
       function annContentOk(d) {
-        return d.kind in ['parking', 'power', 'entrance', 'line', 'caution', 'memo'] &&
-          d.shape in ['point', 'polygon'] &&
+        return d.kind in ['parking', 'power', 'entrance', 'line', 'caution', 'memo', 'dimension'] &&
+          d.shape in ['point', 'line', 'polygon'] &&
+          // 寸法は線か範囲で、名前が必須
+          (d.kind != 'dimension' || (d.shape != 'point' && d.label.size() > 0)) &&
+          annMeasuredOk(d) &&
           d.label is string && d.label.size() <= 40 &&
           d.note is string && d.note.size() <= 1000 &&
           d.pinId is string && d.pinId.size() > 0 && d.pinId.size() <= 128 &&
           d.points is list &&
           ((d.shape == 'point' && d.points.size() == 1 && annPointOk(d.points[0])) ||
+           (d.shape == 'line' && d.points.size() >= 2 && d.points.size() <= 50 &&
+            annPointOk(d.points[0]) && annPointOk(d.points[1]) &&
+            (d.points.size() < 3 || annPointOk(d.points[2]))) ||
            (d.shape == 'polygon' && d.points.size() >= 3 && d.points.size() <= 50 &&
             annPointOk(d.points[0]) && annPointOk(d.points[1]) && annPointOk(d.points[2])));
       }

@@ -21,6 +21,16 @@ export default function AnnotationSvgLayer({ annotations, proj, selectedId, onSe
         const m = KIND_META[a.kind];
         const sel = a.id === selectedId;
         const common = { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onSelect(a.id); }, style: { cursor: "pointer" } };
+        if (a.shape === "line") {
+          const pts = a.points.map((p) => xy(p).map((n) => n.toFixed(1)).join(",")).join(" ");
+          const [lx, ly] = xy(a.points[0]);
+          return (
+            <g key={a.id} {...common} opacity={stale ? 0.5 : 1}>
+              <polyline points={pts} fill="none" stroke={m.color} strokeWidth={sel ? 6 : 4} strokeDasharray={stale ? "6 5" : undefined} />
+              {a.label && <text x={lx} y={ly - 8} textAnchor="middle" fontSize={20} fontWeight="bold" fill={m.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{a.label}</text>}
+            </g>
+          );
+        }
         if (a.shape === "polygon") {
           const pts = a.points.map((p) => xy(p).map((n) => n.toFixed(1)).join(",")).join(" ");
           const [cx, cy] = a.points.reduce<[number, number]>((s, p) => [s[0] + xy(p)[0] / a.points.length, s[1] + xy(p)[1] / a.points.length], [0, 0]);

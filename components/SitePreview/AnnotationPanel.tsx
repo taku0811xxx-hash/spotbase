@@ -3,8 +3,8 @@
 // 描き込みの操作パネル(ボトムシート。親ダイアログの下端に固定して片手で届くようにする)。
 // ラベル・メモ・作成者名はすべて React のテキストとして描画する(HTML として解釈しない)。
 import {
-  ANNOTATION_KINDS, KIND_META, MAX_LABEL, MAX_NOTE, MAX_POLYGON_POINTS, MIN_POLYGON_POINTS,
-  daysAgo, formatDaysAgo, isStale, type AnnotationKind, type SiteAnnotation,
+  ANNOTATION_KINDS, ANNOTATION_SHAPES, KIND_META, MAX_LABEL, MAX_MEASURED, MAX_NOTE, MAX_POLYGON_POINTS, MIN_POINTS,
+  daysAgo, estimateText, formatDaysAgo, isStale, measureText, type AnnotationKind, type SiteAnnotation,
 } from "@/lib/siteAnnotations";
 import type { DraftState } from "./AnnotationLayer";
 
@@ -35,18 +35,23 @@ export default function AnnotationPanel(p: Props) {
   if (draft) {
     const n = draft.points.length;
     const m = KIND_META[draft.kind];
-    const ready = draft.shape === "point" ? n === 1 : n >= MIN_POLYGON_POINTS;
+    const min = MIN_POINTS[draft.shape];
+    const needsLabel = draft.kind === "dimension" && !draft.label.trim();
+    const measured = Number(draft.measuredText);
+    const badMeasured = draft.measuredText !== "" && !(measured >= 0 && measured <= MAX_MEASURED);
+    const ready = n >= min && !needsLabel && !badMeasured;
+    const value = estimateText(draft);
     return (
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <span className="text-white text-sm font-bold rounded-full px-3 py-1" style={{ background: m.color }}>{m.label}</span>
           <div className="flex gap-2">
-            {(["point", "polygon"] as const).map((s) => (
+            {ANNOTATION_SHAPES.filter((s) => !(draft.kind === "dimension" && s === "point")).map((s) => (
               <button key={s} type="button"
-                onClick={() => p.onChangeDraft({ shape: s, points: s === "point" ? draft.points.slice(0, 1) : draft.points })}
+                onClick={() => s !== draft.shape && p.onChangeDraft({ shape: s, points: s === "point" ? draft.points.slice(0, 1) : draft.points, measuredText: "" })}
                 aria-pressed={draft.shape === s}
                 className="sb-chip">
-                {s === "point" ? "点" : "範囲"}
+                {s === "point" ? "点" : s === "line" ? "線" : "範囲"}
               </button>
             ))}
           </div>
@@ -54,14 +59,26 @@ export default function AnnotationPanel(p: Props) {
         <p className="text-sm text-ink-sub">
           {draft.shape === "point"
             ? (n ? "地図をタップ(長押し)で位置を変更、ドラッグでも動かせます。" : "地図をタップ(または長押し)して点を置いてください。")
-            : `頂点を順にタップしてください(${n}/${MAX_POLYGON_POINTS})。${n < MIN_POLYGON_POINTS ? `あと${MIN_POLYGON_POINTS - n}点以上必要です。` : "ドラッグで微調整できます。"}`}
+            : `${draft.shape === "line" ? "線の点" : "頂点"}を順にタップしてください(${n}/${MAX_POLYGON_POINTS})。${n < min ? `あと${min - n}点以上必要です。` : "ドラッグで微調整できます。"}`}
         </p>
         <input value={draft.label} maxLength={MAX_LABEL} onChange={(e) => p.onChangeDraft({ label: e.target.value })}
-          placeholder={`ラベル(短い名前・${MAX_LABEL}文字まで)`} className="sb-input" />
+          placeholder={draft.kind === "dimension" ? "名前(必須。例: 正面ゲートの道幅)" : `ラベル(短い名前・${MAX_LABEL}文字まで)`}
+          aria-label="名前" aria-required={draft.kind === "dimension"} className="sb-input" />
+        {draft.shape !== "point" && (
+          <>
+            {value && <p className="text-sm font-bold">目安(航空写真): {value}</p>}
+            <label className="flex items-center gap-2 text-sm">
+              <span className="shrink-0">現地で測った値(任意)</span>
+              <input type="number" inputMode="decimal" min={0} step="any" value={draft.measuredText}
+                onChange={(e) => p.onChangeDraft({ measuredText: e.target.value })} className="sb-input min-w-0" />
+              <span className="shrink-0">{draft.shape === "line" ? "m" : "m²"}</span>
+            </label>
+          </>
+        )}
         <textarea value={draft.note} maxLength={MAX_NOTE} rows={3} onChange={(e) => p.onChangeDraft({ note: e.target.value })}
           placeholder={`メモ(${MAX_NOTE}文字まで)`} className="sb-input !rounded-card py-3" />
         <div className="flex gap-2">
-          {draft.shape === "polygon" && (
+          {draft.shape !== "point" && (
             <button type="button" className={btn} disabled={!n || p.busy} onClick={p.onUndo}>1点戻す</button>
           )}
           <button type="button" className={btn} disabled={p.busy} onClick={p.onCancelDraft}>やめる</button>
@@ -86,6 +103,7 @@ export default function AnnotationPanel(p: Props) {
           {stale && <span className="text-sm font-bold sb-card-alert px-2 py-0.5 whitespace-nowrap">▲ 要確認</span>}
           <button type="button" onClick={p.onClose} aria-label="閉じる" className="sb-icon-btn ml-auto">✕</button>
         </div>
+        {measureText(selected) && <p className="text-sm font-bold">{measureText(selected)}</p>}
         {selected.note && <p className="text-sm text-ink-sub whitespace-pre-wrap break-words">{selected.note}</p>}
         <p className="text-sm text-ink-sub">
           最終確認: {fmtDate(selected.lastConfirmedAt)}({formatDaysAgo(d)})

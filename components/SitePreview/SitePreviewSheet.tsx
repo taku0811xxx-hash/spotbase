@@ -1,125 +1,31 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
+// 事前確認: サーバー経由で作る簡易見取り図。描き込みは表示だけ(編集は「見取り図」タブ)。
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { authFetch } from "@/lib/authFetch";
 import { APP_MODE } from "@/lib/config";
 import type { OverviewCollection } from "@/lib/siteOverview/toGeoJson";
-import { useAuth } from "@/components/AuthProvider";
-import {
-  MAX_ANNOTATIONS_PER_PIN, MAX_POLYGON_POINTS, canDeleteAnnotation, confirmAnnotation, createAnnotation,
-  deleteAnnotation, formatDaysAgo, isPermissionError, subscribeAnnotations, updateAnnotation,
-  type AnnotationKind, type LatLng, type SiteAnnotation,
-} from "@/lib/siteAnnotations";
+import { KIND_META, formatDaysAgo, measureText } from "@/lib/siteAnnotations";
 import OverviewCanvas from "./OverviewCanvas";
-import AnnotationPanel from "./AnnotationPanel";
-import type { DraftState } from "./AnnotationLayer";
+import { useSiteAnnotations } from "./useSiteAnnotations";
 
-const SiteMap = dynamic(() => import("./SiteMap"), { ssr: false });
-
-type Mode = "map" | "aerial" | "overview";
 type Overview = { center: { lat: number; lng: number }; radius: number; geojson: OverviewCollection; sparse: boolean; partial?: boolean; fetchedAt?: number; stale?: boolean; refreshFailed?: boolean };
 
-// 国土地理院シームレス空中写真の概ねの提供範囲(日本周辺)
-function inJapanArea(lat: number, lng: number) {
-  return lat >= 20 && lat <= 46.5 && lng >= 122 && lng <= 154.5;
-}
-
 type Props = {
-  lat: number; lng: number; name: string; onClose: () => void;
+  lat: number; lng: number; name: string; onClose: () => void; onOpenSiteMap: () => void;
   pinId: string; organizationId: string; category: string;
 };
 
-const NOT_READY = "描き込み機能は準備中です";
-
-export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organizationId, category }: Props) {
-  const { user, profile } = useAuth();
-  const isAdmin = profile?.accessLevel === "admin";
-  const [annotations, setAnnotations] = useState<SiteAnnotation[]>([]);
-  const [annReady, setAnnReady] = useState(true); // false: ルール未デプロイ等で購読できない
-  const [editMode, setEditMode] = useState(false);
+export default function SitePreviewSheet({ lat, lng, name, onClose, onOpenSiteMap, pinId, organizationId, category }: Props) {
+  const { annotations, ready } = useSiteAnnotations(pinId, organizationId, category);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<DraftState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (APP_MODE !== "pro" || !profile || !pinId) return;
-    return subscribeAnnotations(
-      pinId,
-      { organizationId, category, isAdmin },
-      (list) => { setAnnotations(list); setAnnReady(true); },
-      (e) => {
-        console.error("site_annotations", e);
-        setAnnReady(false);
-        setAnnotations([]);
-      }
-    );
-  }, [pinId, organizationId, category, isAdmin, profile]);
-
-  const selected = useMemo(() => annotations.find((a) => a.id === selectedId) ?? null, [annotations, selectedId]);
-  const actor = user && profile ? { uid: user.uid, name: profile.name ?? "" } : null;
-
-  const fail = (e: unknown) => setMessage(isPermissionError(e) ? NOT_READY : "保存に失敗しました。通信状況を確認してください。");
-
-  const startDraft = (kind: AnnotationKind) => {
-    if (annotations.length >= MAX_ANNOTATIONS_PER_PIN) {
-      setMessage(`この現場の記録は上限(${MAX_ANNOTATIONS_PER_PIN}件)に達しています。不要な記録を削除してください。`);
-      return;
-    }
-    setMessage(null);
-    setSelectedId(null);
-    setDraft({ kind, shape: kind === "parking" || kind === "caution" ? "polygon" : "point", points: [], label: "", note: "" });
-  };
-  const addPoint = (pt: LatLng) =>
-    setDraft((d) => {
-      if (!d) return d;
-      if (d.shape === "point") return { ...d, points: [pt] };
-      return d.points.length >= MAX_POLYGON_POINTS ? d : { ...d, points: [...d.points, pt] };
-    });
-  const movePoint = (i: number, pt: LatLng) =>
-    setDraft((d) => (d ? { ...d, points: d.points.map((q, j) => (j === i ? pt : q)) } : d));
-  const saveDraft = async () => {
-    if (!draft || !actor) return;
-    setBusy(true);
-    setMessage(null);
-    const body = { kind: draft.kind, shape: draft.shape, points: draft.points, label: draft.label.trim(), note: draft.note.trim() };
-    try {
-      if (draft.id) await updateAnnotation(draft.id, actor, body);
-      else await createAnnotation(pinId, { organizationId, category }, actor, body);
-      setDraft(null);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setMessage(null);
-    try { await fn(); } catch (e) { fail(e); } finally { setBusy(false); }
-  };
-  const leaveEdit = () => { setEditMode(false); setDraft(null); setMessage(null); };
-  const lastUpdated = annotations.reduce((m, a) => Math.max(m, a.updatedAt?.toMillis() ?? 0), 0);
-  const [mode, setMode] = useState<Mode>("map");
-  const [notice, setNotice] = useState<string | null>(null);
+  const selected = annotations.find((a) => a.id === selectedId) ?? null;
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tooLarge, setTooLarge] = useState(false);
-
-  const select = (m: Mode) => {
-    if (m === "aerial" && !inJapanArea(lat, lng)) {
-      setNotice("この現場は国土地理院の航空写真の提供範囲外のため、地図を表示しています。");
-      setMode("map");
-      return;
-    }
-    setNotice(null);
-    if (m === "overview") leaveEdit();
-    setMode(m);
-    if (m === "overview") loadOverview();
-  };
+  const lastUpdated = annotations.reduce((m, a) => Math.max(m, a.updatedAt?.toMillis() ?? 0), 0);
 
   // refresh: キャッシュを使わずに取り直す。失敗しても表示中の見取り図は残す
   const loadOverview = (radius = 250, refresh = false) => {
@@ -142,12 +48,6 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
 
   if (APP_MODE !== "pro") return null;
 
-  const tabs: { id: Mode; label: string }[] = [
-    { id: "map", label: "地図" },
-    { id: "aerial", label: "航空写真" },
-    { id: "overview", label: "簡易見取り図" },
-  ];
-
   // body直下に描画する(詳細パネル内だとヘッダーの下に潜るため)
   return createPortal(
     <div className="fixed inset-0 z-[10000] flex items-end md:items-center justify-center bg-ink/50" onClick={onClose}>
@@ -161,63 +61,23 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
           <h2 className="font-display text-xl font-bold truncate min-w-0">事前確認:{name}</h2>
           <button onClick={onClose} aria-label="閉じる" className="sb-icon-btn">✕</button>
         </div>
-        <div role="tablist" className="flex gap-2">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => select(t.id)}
-              role="tab"
-              aria-selected={mode === t.id}
-              className="sb-tab !flex-1 !px-2"
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="sb-card text-sm px-3 py-2 flex items-center gap-2 flex-wrap">
+          <span className="text-ink-sub">
+            {!ready ? "描き込みを読み込めません"
+              : annotations.length > 0 ? `この現場には ${annotations.length} 件の記録があります(最終更新: ${formatDaysAgo(Math.max(0, Math.floor((Date.now() - lastUpdated) / 86400000)))})`
+              : "この現場の記録はまだありません。"}
+          </span>
+          <button type="button" onClick={onOpenSiteMap} className="sb-btn-primary ml-auto shrink-0">見取り図タブで開く</button>
         </div>
-        {notice && <p className="sb-card-alert text-sm font-bold p-3"><span aria-hidden="true">▲ </span>{notice}</p>}
-
-        <div className="sb-card text-sm px-3 py-2 flex items-center gap-2 max-sm:flex-wrap">
-          {!annReady ? (
-            <span className="text-ink-sub">{NOT_READY}</span>
-          ) : annotations.length > 0 ? (
-            <span className="text-ink-sub">この現場には {annotations.length} 件の記録があります(最終更新: {formatDaysAgo(Math.max(0, Math.floor((Date.now() - lastUpdated) / 86400000)))})</span>
-          ) : (
-            <span className="text-ink-sub">この現場の記録はまだありません。駐車位置・電源・出入口などを描き込んでおくと、次回以降の事前確認に役立ちます。</span>
-          )}
-          {annReady && mode !== "overview" && (
-            <button type="button" onClick={() => (editMode ? leaveEdit() : setEditMode(true))}
-              className={`ml-auto shrink-0 ${editMode ? "sb-btn !bg-ink !text-white" : "sb-btn-primary"}`}>
-              {editMode ? "編集を終える" : "編集モード"}
-            </button>
-          )}
-        </div>
-
-        {mode !== "overview" && (
-          <SiteMap
-            key={mode}
-            center={{ lat, lng }}
-            mode={mode}
-            annotations={annotations}
-            selectedId={selectedId}
-            onSelect={(id) => { if (!draft) setSelectedId(id); }}
-            draft={draft}
-            onDraftPoint={addPoint}
-            onDraftMove={movePoint}
-            onAerialError={(r) => {
-              setNotice(`${r}地図に戻しました。`);
-              setMode("map");
-            }}
-          />
+        {!data && !loading && !error && (
+          <button type="button" onClick={() => loadOverview()} className="sb-btn w-full">簡易見取り図を表示</button>
         )}
-
-        {mode === "overview" && (
           <div>
             {loading && (
               <p role="status" className={`text-sm text-ink-sub text-center ${data ? "py-2" : "py-8"}`}>
                 {data ? "見取り図を更新中…" : "見取り図を生成中…"}
                 <br />
-                混雑時は、最大1分ほどかかります。待つ間に「地図」「航空写真」タブへ切り替えられます。
+                混雑時は、最大1分ほどかかります。
               </p>
             )}
             {error && (
@@ -251,13 +111,13 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
                 {data.sparse && (
                   <p className="sb-card-alert text-sm font-bold p-3 mb-2">
                     <span aria-hidden="true">▲ </span>
-                    この地域は地図データが乏しく、見取り図の情報が十分ではありません。「航空写真」タブで周辺をご確認ください。
+                    この地域は地図データが乏しく、見取り図の情報が十分ではありません。「見取り図」タブの航空写真で周辺をご確認ください。
                   </p>
                 )}
                 {data.partial && (
                   <p className="sb-card-alert text-sm font-bold p-3 mb-2">
                     <span aria-hidden="true">▲ </span>
-                    建物や道路が多い地域のため、一部のデータが欠けている可能性があります。「航空写真」タブも併せてご確認ください。
+                    建物や道路が多い地域のため、一部のデータが欠けている可能性があります。「見取り図」タブの航空写真も併せてご確認ください。
                   </p>
                 )}
                 <OverviewCanvas center={data.center} radius={data.radius} geojson={data.geojson}
@@ -269,33 +129,11 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, pinId, organ
               </>
             )}
           </div>
-        )}
-
-        {annReady && (selected || draft || editMode || message) && (
-          <div className="sticky bottom-0 z-[1001] -mx-[var(--sb-modal-pad)] -mb-[var(--sb-modal-pad)] px-[var(--sb-modal-pad)] py-[var(--sb-modal-pad)] bg-paper border-t border-ink shadow-float">
-            <AnnotationPanel
-              editMode={editMode}
-              draft={draft}
-              selected={selected}
-              canDelete={!!user && !!selected && canDeleteAnnotation(selected, { uid: user.uid, isAdmin })}
-              busy={busy}
-              message={message}
-              onStartDraft={startDraft}
-              onChangeDraft={(patch) => setDraft((d) => (d ? { ...d, ...patch } : d))}
-              onUndo={() => setDraft((d) => (d ? { ...d, points: d.points.slice(0, -1) } : d))}
-              onSaveDraft={saveDraft}
-              onCancelDraft={() => { setDraft(null); setMessage(null); }}
-              onConfirm={(a) => actor && run(() => confirmAnnotation(a.id, actor))}
-              onEdit={(a) => {
-                setSelectedId(null);
-                setDraft({ id: a.id, kind: a.kind, shape: a.shape, points: a.points, label: a.label, note: a.note });
-              }}
-              onDelete={(a) => {
-                if (window.confirm("この描き込みを削除しますか?(元に戻せません)"))
-                  run(async () => { await deleteAnnotation(a.id); setSelectedId(null); });
-              }}
-              onClose={() => setSelectedId(null)}
-            />
+        {selected && (
+          <div className="sb-card p-3 text-sm space-y-1">
+            <p className="font-bold break-words">{KIND_META[selected.kind].label}: {selected.label || "(ラベルなし)"}</p>
+            {measureText(selected) && <p>{measureText(selected)}</p>}
+            {selected.note && <p className="whitespace-pre-wrap break-words text-ink-sub">{selected.note}</p>}
           </div>
         )}
       </div>
