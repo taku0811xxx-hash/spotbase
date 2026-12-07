@@ -22,7 +22,7 @@ export default function ScheduleFields({ rows, onChange }: { rows: ScheduleRow[]
         return (
           <div key={i} className="space-y-1">
             <div className="flex flex-wrap items-start gap-2">
-              <input aria-label={`${i + 1}行目の時刻`} aria-invalid={badTime} placeholder="09:00" value={r.time} maxLength={5}
+              <input aria-label={`${i + 1}行目の時刻`} aria-invalid={badTime} placeholder={i === 0 ? "09:00" : undefined} value={r.time} maxLength={5}
                 onChange={(e) => set(i, { time: e.target.value })}
                 onBlur={() => set(i, { time: normalizeTime(r.time) ?? r.time })}
                 className={`${box} w-20 tabular-nums`} />
@@ -30,7 +30,7 @@ export default function ScheduleFields({ rows, onChange }: { rows: ScheduleRow[]
                 <textarea aria-label={`${i + 1}行目の内容`} rows={4} value={r.text} onChange={(e) => set(i, { text: e.target.value })}
                   className={`${box} min-w-40 flex-1`} />
               ) : (
-                <input aria-label={`${i + 1}行目の内容`} placeholder="出発" maxLength={MAX_SCHEDULE_TEXT} value={r.text}
+                <input aria-label={`${i + 1}行目の内容`} placeholder={i === 0 ? "出発" : undefined} maxLength={MAX_SCHEDULE_TEXT} value={r.text}
                   onChange={(e) => set(i, { text: e.target.value })} className={`${box} min-w-40 flex-1`} />
               )}
               <div className="ml-auto flex gap-1">
