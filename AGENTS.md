@@ -80,6 +80,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   項目の定義は `lib/recordKinds.ts`。秘匿(`visibility: "secret"`)は本人と管理者だけが読める。
   秘匿の内容は、組織の全員が読める派生データ(`site_stats`、`pins`、AI要約など)に入れない。
   限界: 秘匿にする前に取得された内容・URL・キャッシュは回収できない。場所の情報は全員に見える。
+- 対応履歴の画面は読み取りAPI(`GET /api/records`、`/api/records/[recordId]`、`/api/records/changes`)を使う。返す項目は `lib/recordView.ts`。
+  変更判定の時刻は `site_record_changes`(サーバー専用)。スケジュールは `schedule: [{time, text}]`(以前の文章形式は `common.schedule`)。
 - 作品マスタの秘匿作品(`secret`)は作成者と管理者だけ。公開の記録に付けた作品名は全員に見える。
   一覧は `GET /api/productions`。
 - 現場情報: `site_info`(人が確定した項目。版番号で競合を検出)/ `site_info_revisions` / `site_proposals`(AIの案)/

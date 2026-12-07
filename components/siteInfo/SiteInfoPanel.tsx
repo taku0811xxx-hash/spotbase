@@ -1,6 +1,6 @@
 "use client";
 
-// pro: 詳細パネルの「現場情報」。上に確定項目、下に訪問の時系列。
+// pro: 詳細パネルの「現場情報」。上に確定項目、下に過去の対応履歴。
 // 本文はすべてテキストとして描画する。AIの提案は別枠に出し、人が反映を選ぶ。
 import { useCallback, useEffect, useState } from "react";
 import type { Pin } from "@/lib/pins";
@@ -24,6 +24,7 @@ function Badge({ children, strong }: { children: React.ReactNode; strong?: boole
 
 function showRecord(id: string) {
   const el = document.getElementById(`record-${id}`);
+  el?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
   el?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -223,7 +224,7 @@ export default function SiteInfoPanel({ pin }: { pin: Pin }) {
         <p className="text-sm text-ink-sub">秘匿でない記録の本文から、AIが項目ごとの案を作ります。</p>
         {message && <p role="status">{message}</p>}
       </div>
-      <h2 className="font-display text-lg font-extrabold">訪問の時系列</h2>
+      <h2 className="font-display text-lg font-extrabold">過去の対応履歴</h2>
       <SiteRecords key={pin.id} pin={pin} />
     </div>
   );

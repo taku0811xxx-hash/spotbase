@@ -2,6 +2,7 @@
 // 組織・権限・職種は認証済みプロフィールから決める(クライアント入力は使わない)。
 import { Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
+import { timed } from "@/lib/perf";
 import type { VerifiedProfile } from "@/lib/auth/verifyRequest";
 import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, TYPE_FIELDS_VERSION, type RecordKind } from "@/lib/recordKinds";
 import { canSeeProduction } from "@/lib/productionModel";
@@ -30,7 +31,7 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
   const ref = db.collection("visit_records").doc(recordId);
   const who = { uid: actor.uid, organizationId, isAdmin: actor.profile.accessLevel === "admin" };
 
-  return db.runTransaction<RecordResult>(async (tx) => {
+  return timed("records.write.transaction", db.runTransaction<RecordResult>(async (tx) => {
     const current = (await tx.get(ref)).data();
     if (change.type === "create") {
       if (current) return "exists";
@@ -40,16 +41,25 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
       if (!canModifyRecord(current as never, who)) return current.visibility === "org" ? "forbidden" : "notfound";
     }
     const siteId: string = change.type === "create" ? change.siteId : current!.siteId;
+    // 互いに依存しない読み取りは、まとめて行う。同じ場所の記録は、統計に使う項目だけを読む。
+    const productionId = change.type !== "delete" ? change.content.productionId : null;
+    const [pinSnap, productionSnap, siteSnap] = await Promise.all([
+      change.type === "create" ? tx.get(db.collection("pins").doc(siteId)) : null,
+      productionId ? tx.get(db.collection("productions").doc(productionId)) : null,
+      timed("records.write.site", tx.get(db.collection("visit_records")
+        .where("organizationId", "==", organizationId).where("siteId", "==", siteId)
+        .select("visibility", "visitDate", "deletedAt")), (q) => q.size),
+    ]);
     if (change.type === "create") {
-      const pin = (await tx.get(db.collection("pins").doc(siteId))).data();
+      const pin = pinSnap!.data();
       if (!pin || pin.organizationId !== organizationId || pin.mergedInto) return "notfound";
     }
 
     // 作品名は作品マスタから取る(統合済みなら統合先)
     let production: { id: string | null; name: string } = { id: null, name: "" };
-    if (change.type !== "delete" && change.content.productionId) {
-      let id = change.content.productionId;
-      let data = (await tx.get(db.collection("productions").doc(id))).data();
+    if (productionId) {
+      let id = productionId;
+      let data = productionSnap!.data();
       if (data?.organizationId === organizationId && data.mergedInto) {
         id = data.mergedInto;
         data = (await tx.get(db.collection("productions").doc(id))).data();
@@ -60,9 +70,6 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
       production = { id, name: data.name };
     }
 
-    const siteSnap = await tx.get(
-      db.collection("visit_records").where("organizationId", "==", organizationId).where("siteId", "==", siteId)
-    );
     const others = siteSnap.docs.filter((d) => d.id !== recordId).map((d) => d.data());
 
     // 公開だった記録が変わると、AIの提案に古い内容が残りうるので提案を捨てる。
@@ -82,7 +89,7 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
         productionId: production.id, productionName: production.name,
         kind: c.kind, visitDate: c.visitDate, visibility: c.visibility,
         common: c.common, typeFields: c.typeFields, typeFieldsVersion: TYPE_FIELDS_VERSION,
-        photos: c.photos, drawings: c.drawings, contacts: c.contacts, updatedAt: now,
+        photos: c.photos, drawings: c.drawings, contacts: c.contacts, ...(c.schedule && { schedule: c.schedule }), updatedAt: now,
       };
       next = change.type === "create"
         ? {
@@ -94,6 +101,11 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
       // 作成者・作成日時・組織・場所は、上の current から引き継ぐだけで書き換えない
     }
     tx.set(ref, next);
+    // 変更判定用の最終更新時刻。公開に関わる変更は openAt、記録者の分は ownAt に持つ(サーバー専用)
+    const open = wasOpen || (change.type !== "delete" && change.content.visibility === "org");
+    tx.set(db.collection("site_record_changes").doc(siteId), {
+      organizationId, ...(open && { openAt: now.toMillis() }), ownAt: { [next.authorUid]: now.toMillis() },
+    }, { merge: true });
     if (wasOpen) tx.delete(db.collection("site_proposals").doc(siteId));
     if (info?.sections) {
       for (const [key, section] of Object.entries(info.sections as Record<string, { sourceRecordIds?: string[] }>)) {
@@ -113,7 +125,7 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
       ...computeSiteStats([...others, next] as unknown as Parameters<typeof computeSiteStats>[0]),
     });
     return "ok";
-  });
+  }));
 }
 
 export const RECORD_ERRORS: Record<Exclude<RecordResult, "ok">, [number, string]> = {

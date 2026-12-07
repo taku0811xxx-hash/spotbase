@@ -15,6 +15,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
+import { timed } from "@/lib/perf";
 
 export type VerifiedProfile = {
   organizationId: string;
@@ -81,7 +82,7 @@ export async function verifyRequest(
 
   let uid: string;
   try {
-    uid = (await getAdminAuth().verifyIdToken(idToken)).uid;
+    uid = (await timed("auth.verifyIdToken", getAdminAuth().verifyIdToken(idToken))).uid;
   } catch (err) {
     console.error("verifyIdToken failed:", err instanceof Error ? err.message : err);
     return fail(401, "認証に失敗しました");
@@ -94,7 +95,7 @@ export async function verifyRequest(
     return { ok: true, uid };
   }
 
-  const snap = await getAdminDb().collection("users").doc(uid).get();
+  const snap = await timed("auth.users", getAdminDb().collection("users").doc(uid).get(), () => 1);
   const data = snap.data();
   // 組織に属さない(organizationId が欠落・空・文字列以外)アカウントは、この共通ヘルパー経由の
   // 全APIで403。「空同士が等しい」比較が起きないよう、ここで必ず弾く。

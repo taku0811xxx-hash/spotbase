@@ -768,3 +768,14 @@ for (const uid of [null, "alice", "admin", "bob"]) {
     await assertFails(db.doc("survey_responses/r1").delete());
   });
 }
+
+test("site_record_changes: 同じ組織でも、他の組織でも、クライアントは読み書きできない", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("site_record_changes/s1").set({ organizationId: "orgA", openAt: 1 });
+  });
+  for (const uid of ["alice", "admin", "bob"]) {
+    const ref = env.authenticatedContext(uid).firestore().doc("site_record_changes/s1");
+    await assertFails(ref.get());
+    await assertFails(ref.set({ organizationId: "orgA", openAt: 2 }));
+  }
+});

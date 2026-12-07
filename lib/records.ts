@@ -1,8 +1,12 @@
 // pro: 現場記録のクライアント側。読み取りは Firestore、書き込みは API(authFetch)だけ。
 import { collection, doc, getDoc, getDocs, query, where, type Timestamp } from "firebase/firestore";
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
 import { authFetch } from "./authFetch";
-import type { RecordContent } from "./recordModel";
+import type { RecordContent, ScheduleRow } from "./recordModel";
+import type { RecordDetail, RecordTitle } from "./recordView";
+import type { ContactEntry } from "./contactModel";
+
+export type { RecordDetail, RecordTitle };
 
 export type VisitRecord = Omit<RecordContent, "kind"> & {
   id: string;
@@ -13,6 +17,7 @@ export type VisitRecord = Omit<RecordContent, "kind"> & {
   authorName: string;
   authorJobType: string;
   productionName: string;
+  schedule?: ScheduleRow[];
   deletedAt: Timestamp | null;
   createdAt: Timestamp;
 };
@@ -23,7 +28,41 @@ export type SiteStats = { publicRecordCount: number; lastPublicVisitAt: string |
 export type RecordScope = { organizationId: string; uid: string; isAdmin: boolean };
 
 export const RECORDS_CHANGED_EVENT = "sb:records-changed";
-const notify = () => window.dispatchEvent(new Event(RECORDS_CHANGED_EVENT));
+const notify = () => {
+  titleCache.clear();
+  detailCache.clear();
+  window.dispatchEvent(new Event(RECORDS_CHANGED_EVENT));
+};
+
+// 画面内のキャッシュ(メモリだけ。利用者ごとに分ける)
+export type RecordList = { version: number; records: RecordTitle[] };
+const titleCache = new Map<string, RecordList>();
+const detailCache = new Map<string, RecordDetail>();
+const mine = (id: string) => `${auth.currentUser?.uid}:${id}`;
+const query_ = (siteId: string) => `siteId=${encodeURIComponent(siteId)}`;
+
+export const cachedRecordList = (siteId: string) => titleCache.get(mine(siteId));
+
+export async function fetchRecordList(siteId: string): Promise<RecordList> {
+  const key = mine(siteId);
+  const list = await send<RecordList>(`/api/records?${query_(siteId)}`, "GET");
+  // 版が変わっていたら、取得済みの詳細は古いので捨てる
+  if (titleCache.get(key)?.version !== list.version) detailCache.clear();
+  titleCache.set(key, list);
+  return list;
+}
+export async function fetchRecordDetail(id: string): Promise<RecordDetail> {
+  const key = mine(id);
+  const cached = detailCache.get(key);
+  if (cached) return cached;
+  const { record } = await send<{ record: RecordDetail }>(`/api/records/${encodeURIComponent(id)}`, "GET");
+  detailCache.set(key, record);
+  return record;
+}
+export const fetchContactHistory = async (siteId: string) =>
+  (await send<{ entries: ContactEntry[] }>(`/api/records?${query_(siteId)}&view=contacts`, "GET")).entries;
+export const fetchRecordVersion = async (siteId: string) =>
+  (await send<{ version: number }>(`/api/records/changes?${query_(siteId)}`, "GET")).version;
 
 // 一般ユーザーは「公開の記録」と「自分の記録」を別々に引いて合わせる(ルールをクエリ条件で満たすため)
 export async function listSiteRecords(scope: RecordScope, siteId: string): Promise<VisitRecord[]> {

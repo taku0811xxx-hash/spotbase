@@ -31,6 +31,51 @@ function parseContacts(v: unknown): Contact[] | null {
   return out;
 }
 
+export const MAX_SCHEDULE_ROWS = 30;
+export const MAX_SCHEDULE_TEXT = 100;
+export type ScheduleRow = { time: string; text: string }; // time は "HH:MM" か ""(未定)
+
+// "9:00" "0900" "900" "9:00" を "09:00" にする。空は ""、時刻でなければ null。
+export function normalizeTime(v: string): string | null {
+  const s = v.normalize("NFKC").trim();
+  if (!s) return "";
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s) ?? /^(\d{1,2})(\d{2})$/.exec(s);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
+}
+
+// 空の行は捨てる。形・長さ・行数が合わなければ null。
+export function parseSchedule(v: unknown): ScheduleRow[] | null {
+  if (v === null) return [];
+  if (!Array.isArray(v) || v.length > MAX_SCHEDULE_ROWS) return null;
+  const out: ScheduleRow[] = [];
+  for (const row of v) {
+    const { time = "", text = "" } = (row ?? {}) as Record<string, unknown>;
+    if (!row || typeof time !== "string" || typeof text !== "string") return null;
+    const t = normalizeTime(time);
+    const body = text.trim();
+    if (t === null || body.length > MAX_SCHEDULE_TEXT) return null;
+    if (t || body) out.push({ time: t, text: body });
+  }
+  return out;
+}
+
+// 入力欄の初期値。以前の文章形式は、1行目にそのまま入れる。
+export function scheduleRows(r?: { schedule?: ScheduleRow[]; common?: Record<string, string> }): ScheduleRow[] {
+  if (r?.schedule?.length) return r.schedule.map((row) => ({ ...row }));
+  return r?.common?.schedule ? [{ time: "", text: r.common.schedule }] : [];
+}
+
+// 保存する形。文章形式を直していなければ、そのまま残す。直していれば表にする(不正な行があれば null)。
+export function scheduleToSave(
+  common: Record<string, string>, rows: ScheduleRow[]
+): { common: Record<string, string>; schedule: ScheduleRow[] } | null {
+  const { schedule: legacy, ...rest } = common;
+  if (legacy && rows.length === 1 && !rows[0].time && rows[0].text === legacy) return { common, schedule: [] };
+  const schedule = parseSchedule(rows);
+  return schedule && { common: rest, schedule };
+}
+
 export type RecordSchema = {
   kinds: readonly string[];
   commonKeys: readonly string[];
@@ -47,6 +92,8 @@ export type RecordContent = {
   photos: { path: string; caption: string }[];
   drawings: { path: string; fileName: string }[];
   contacts: Contact[]; // 記録と同じ公開範囲。AIの入力・site_stats・下見シートには入れない
+  // 時刻と内容の表。以前の文章形式は common.schedule に残る。送られなければ保存済みの値を変えない。
+  schedule?: ScheduleRow[];
 };
 
 export function isVisitDate(v: unknown): v is string {
@@ -85,7 +132,9 @@ export function parseRecordContent(
   const common = textMap(b.common, schema.commonKeys);
   const typeFields = textMap(b.typeFields, schema.typeKeys(b.kind));
   const contacts = parseContacts(b.contacts);
-  if (!common || !typeFields || !contacts) return null;
+  const schedule = b.schedule === undefined ? undefined : parseSchedule(b.schedule);
+  if (!common || !typeFields || !contacts || schedule === null) return null;
+  if (schedule?.length) delete common.schedule; // 表があれば、文章形式は残さない
 
   const inPrefix = (p: unknown): p is string =>
     typeof p === "string" && p.length <= 700 && p.startsWith(pathPrefix) &&
@@ -106,7 +155,7 @@ export function parseRecordContent(
   if (!photos || !drawings) return null;
   return {
     kind: b.kind, visitDate: b.visitDate, visibility: b.visibility, productionId,
-    common, typeFields, photos, drawings, contacts,
+    common, typeFields, photos, drawings, contacts, ...(schedule && { schedule }),
   };
 }
 
@@ -130,21 +179,4 @@ export function canModifyRecord(
 ): boolean {
   return !!actor.organizationId && record.organizationId === actor.organizationId &&
     (actor.isAdmin || record.authorUid === actor.uid);
-}
-
-// 画面用: 同じ作品・同じ日の記録を1つの訪問にまとめる(作品が未選択なら日付でまとめる)。新しい日付順。
-// 呼び出し側は1つの場所の記録だけを渡す。統合された作品は統合先として扱う。
-export function groupVisits<T extends { productionId: string | null; visitDate: string }>(
-  records: readonly T[],
-  mergedInto: (productionId: string) => string | null = () => null
-): { key: string; visitDate: string; productionId: string | null; records: T[] }[] {
-  const groups = new Map<string, { key: string; visitDate: string; productionId: string | null; records: T[] }>();
-  for (const r of records) {
-    const productionId = r.productionId ? mergedInto(r.productionId) ?? r.productionId : null;
-    const key = `${r.visitDate}|${productionId ?? ""}`;
-    const group = groups.get(key) ?? { key, visitDate: r.visitDate, productionId, records: [] };
-    group.records.push(r);
-    groups.set(key, group);
-  }
-  return [...groups.values()].sort((a, b) => b.visitDate.localeCompare(a.visitDate) || a.key.localeCompare(b.key));
 }

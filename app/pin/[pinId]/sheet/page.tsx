@@ -1,7 +1,7 @@
 "use client";
 
 // pro: 下見シート(印刷・PDF保存向け)。app/pin は photo のビルドから外れる。
-// 載せるのは、場所、確定した現場情報、公開の訪問記録の見出しだけ。
+// 載せるのは、場所、確定した現場情報、公開の対応履歴の見出しと、その表形式のスケジュールだけ。
 // 秘匿の記録・AI案・連絡先・記録の本文・写真は載せない。
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -14,6 +14,7 @@ import { sheetVisits } from "@/lib/sheetModel";
 import { EMPTY_SECTION, isStaleSection } from "@/lib/siteInfoModel";
 import { SITE_INFO_SECTIONS, STALE_AFTER_DAYS } from "@/lib/siteInfoConfig";
 import { kindLabel } from "@/lib/recordKinds";
+import { ScheduleTable } from "@/components/records/RecordDetailView";
 
 const date = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleDateString("ja-JP") : "—");
 
@@ -81,8 +82,8 @@ export default function SiteSheetPage() {
       </section>
 
       <section className="space-y-1">
-        <h2 className="text-lg font-bold">直近の訪問</h2>
-        {visits.length === 0 ? <p>公開の訪問記録はありません</p> : (
+        <h2 className="text-lg font-bold">直近の対応履歴</h2>
+        {visits.length === 0 ? <p>公開の対応履歴はありません</p> : (
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>{["日付", "作品", "種別", "記録者", "職種"].map((h) => <th key={h} className="border border-black p-1 text-left">{h}</th>)}</tr>
@@ -98,6 +99,12 @@ export default function SiteSheetPage() {
             </tbody>
           </table>
         )}
+        {visits.filter((r) => r.schedule.length > 0).map((r) => (
+          <div key={r.id} className="break-inside-avoid pt-2 text-sm">
+            <h3 className="font-bold">スケジュール({r.visitDate} {r.productionName})</h3>
+            <ScheduleTable rows={r.schedule} />
+          </div>
+        ))}
       </section>
     </main>
   );
