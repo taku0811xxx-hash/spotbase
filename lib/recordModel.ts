@@ -60,10 +60,18 @@ export function parseSchedule(v: unknown): ScheduleRow[] | null {
   return out;
 }
 
-// 入力欄の初期値。以前の文章形式は、1行目にそのまま入れる。
+export const DEFAULT_SCHEDULE_ROWS = 5;
+
+// 入力欄の初期値。以前の文章形式は、1行目にそのまま入れる。何もなければ空の行(保存時に除く)。
 export function scheduleRows(r?: { schedule?: ScheduleRow[]; common?: Record<string, string> }): ScheduleRow[] {
   if (r?.schedule?.length) return r.schedule.map((row) => ({ ...row }));
-  return r?.common?.schedule ? [{ time: "", text: r.common.schedule }] : [];
+  if (r?.common?.schedule) return [{ time: "", text: r.common.schedule }];
+  return Array.from({ length: DEFAULT_SCHEDULE_ROWS }, () => ({ time: "", text: "" }));
+}
+
+// 下書きの復元。行は保存したまま(足さない)。表のない古い下書きは、初期値にする。
+export function draftScheduleRows(v: { schedule?: ScheduleRow[]; common?: Record<string, string> }): ScheduleRow[] {
+  return v.schedule ?? scheduleRows(v);
 }
 
 // 保存する形。文章形式を直していなければ、そのまま残す。直していれば表にする(不正な行があれば null)。

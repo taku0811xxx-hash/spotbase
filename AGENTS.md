@@ -94,7 +94,7 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - 見取り図: `app/api/site-overview` が Overpass(本家のみ)から取得し、`site_overview_cache` に
   組織ごとに30日キャッシュ(サーバー専用)。
 - 速報(`breaking_alerts`): Bluesky と RSS を使うコードが `lib/breaking/` にある。定期実行の設定は無い
-  (`vercel.json` は `{}`)。画面は `/api/breaking-alerts` を読む。新しい速報が実際に保存されるかは未確認。
+  (`vercel.json` は `{"regions": ["hnd1"]}` だけで、cron の指定は無い)。画面は `/api/breaking-alerts` を読む。新しい速報が実際に保存されるかは未確認。
 
 - LP(`/lp`)と `/privacy`: サーバー側の `LP_ENABLED=true` のときだけ公開(開発サーバーでは常に表示)。
   公開情報の空欄は `lib/lpContent.ts`。残ったまま有効にするとビルドが失敗する。有効な間、未ログインの `/` は `/lp` へ移る。

@@ -1,7 +1,7 @@
 // 現場記録の検証と集計の単体テスト。実行: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canModifyRecord, computeSiteStats, isVisitDate, normalizeTime, parseRecordContent, parseSchedule, scheduleRows, scheduleToSave } from "../../lib/recordModel.ts";
+import { canModifyRecord, computeSiteStats, draftScheduleRows, isVisitDate, normalizeTime, parseRecordContent, parseSchedule, scheduleRows, scheduleToSave } from "../../lib/recordModel.ts";
 import { canMergeProductions, canSeeProduction } from "../../lib/productionModel.ts";
 
 const schema = { kinds: ["news", "other"], commonKeys: ["parking"], typeKeys: (k) => (k === "news" ? ["pressContact"] : []) };
@@ -92,4 +92,26 @@ test("スケジュール: 以前の文章は1行目に入り、直さなけれ�
   assert.deepEqual(scheduleToSave(common, [{ time: "900", text: "出発" }]),
     { common: { memo: "m" }, schedule: [{ time: "09:00", text: "出発" }] });
   assert.deepEqual(scheduleToSave(common, []), { common: { memo: "m" }, schedule: [] });
+});
+
+test("スケジュールの初期値は空の5行。保存済みの行には足さない", () => {
+  const blank = { time: "", text: "" };
+  assert.deepEqual(scheduleRows(), Array(5).fill(blank));
+  assert.deepEqual(scheduleRows({ schedule: [], common: {} }), Array(5).fill(blank));
+  assert.deepEqual(scheduleRows({ schedule: [{ time: "09:00", text: "出発" }] }), [{ time: "09:00", text: "出発" }]);
+});
+
+test("空の行は除いて保存し、全部空なら未設定にする", () => {
+  const rows = scheduleRows();
+  assert.deepEqual(scheduleToSave({}, rows), { common: {}, schedule: [] });
+  rows[1] = { time: "900", text: "" };
+  rows[3] = { time: "", text: "撤収" };
+  assert.deepEqual(scheduleToSave({}, rows).schedule, [{ time: "09:00", text: "" }, { time: "", text: "撤収" }]);
+});
+
+test("下書きを復元しても行が増えない", () => {
+  for (const schedule of [scheduleRows(), [{ time: "09:00", text: "出発" }], []]) {
+    const draft = JSON.parse(JSON.stringify({ schedule, common: {} }));
+    assert.deepEqual(draftScheduleRows(draft), schedule);
+  }
 });

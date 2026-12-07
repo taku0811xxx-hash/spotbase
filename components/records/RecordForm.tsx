@@ -13,7 +13,7 @@ import { createProduction, createRecord, fetchRecordDetail, fetchRecordList, lis
 import { MAX_COPY_CHOICES } from "@/lib/recordView";
 import RecordDetailView from "./RecordDetailView";
 import { COMMON_FIELDS, kindLabel, RECORD_KINDS, TYPE_FIELDS, type FieldDef, type RecordKind } from "@/lib/recordKinds";
-import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, scheduleRows, scheduleToSave, type Contact, type RecordContent, type ScheduleRow } from "@/lib/recordModel";
+import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, draftScheduleRows, scheduleRows, scheduleToSave, type Contact, type RecordContent, type ScheduleRow } from "@/lib/recordModel";
 import { StorageImage } from "@/components/StorageFile";
 import { fileNameFromPath } from "@/lib/storagePath";
 
@@ -161,7 +161,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
     setNewProductionSecret(v.newProductionSecret); setVisitDate(v.visitDate);
     setCommon(v.common ?? {}); setTypeFields(v.typeFields ?? {}); setSecret(v.secret);
     setContacts(v.contacts ?? []);
-    setSchedule(v.schedule ?? scheduleRows(v));
+    setSchedule(draftScheduleRows(v));
     setFromSecret(!!v.fromSecret);
     setRestorable(null);
   }
