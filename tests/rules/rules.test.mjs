@@ -412,6 +412,37 @@ for (const [label, userDoc] of Object.entries(userShapes)) {
   });
 }
 
+test("site_annotations: 線と寸法の検証", async () => {
+  await seedAnn();
+  const line = (over = {}) => annDoc("alice", "Alice", { kind: "dimension", shape: "line", points: poly(2), label: "道幅", ...over });
+  await assertSucceeds(A().doc("site_annotations/l2").set(line()));
+  await assertSucceeds(A().doc("site_annotations/l50").set(line({ points: poly(50) })));
+  await assertSucceeds(A().doc("site_annotations/dp").set(line({ shape: "polygon", points: poly(3) })));
+  const bad = (over) => assertFails(A().doc("site_annotations/x").set(line(over)));
+  await bad({ points: poly(1) });
+  await bad({ points: poly(51) });
+  await bad({ points: [{ lat: 91, lng: 0 }, { lat: 0, lng: 0 }] });
+  await bad({ points: [...poly(2), { lat: "x", lng: 0 }] });
+  await bad({ shape: "point", points: poly(1) });
+  await bad({ label: "" });
+});
+test("site_annotations: 実測値の形式・範囲・単位", async () => {
+  await seedAnn();
+  const doc = (measured, over = {}) => annDoc("alice", "Alice", { shape: "line", points: poly(2), measured, ...over });
+  await assertSucceeds(A().doc("site_annotations/m1").set(doc({ value: 0, unit: "m" })));
+  await assertSucceeds(A().doc("site_annotations/m2").set(doc({ value: 12.5, unit: "m2" }, { shape: "polygon", points: poly(3) })));
+  for (const m of [{ value: -1, unit: "m" }, { value: "1", unit: "m" }, { value: 1000000001, unit: "m" }, { value: NaN, unit: "m" },
+    { value: 1, unit: "m2" }, { value: 1 }, { value: 1, unit: "m", x: 1 }, 5, null])
+    await assertFails(A().doc("site_annotations/x").set(doc(m)));
+  await assertFails(A().doc("site_annotations/x").set(doc({ value: 1, unit: "m" }, { shape: "point", points: poly(1) })));
+  // 実測値の削除と、他組織からの読み書きの拒否
+  await assertSucceeds(A().doc("site_annotations/m1").update({ measured: firebase.firestore.FieldValue.delete(), updatedBy: "alice", updatedByName: "Alice", updatedAt: TS() }));
+  const bob = env.authenticatedContext("bob").firestore();
+  await assertFails(bob.doc("site_annotations/m2").get());
+  await assertFails(bob.doc("site_annotations/m2").update({ measured: { value: 1, unit: "m2" }, updatedBy: "bob", updatedByName: "Bob", updatedAt: TS() }));
+  await assertFails(bob.doc("site_annotations/m2").delete());
+});
+
 // ================= site_overview_cache(サーバー専用) =================
 for (const uid of [null, "alice", "admin", "bob"]) {
   test(`site_overview_cache: ${uid ?? "未ログイン"}は読み取り・一覧・作成・更新・削除すべて不可`, async () => {

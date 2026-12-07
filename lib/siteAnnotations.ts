@@ -1,11 +1,14 @@
 import {
-  addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, serverTimestamp,
+  addDoc, collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, query, serverTimestamp,
   Timestamp, updateDoc, where, type Unsubscribe,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { ANNOTATION_KINDS, MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, parseAnnotationData } from "./siteAnnotationParse";
+import {
+  ANNOTATION_KINDS, ANNOTATION_SHAPES, MAX_MEASURED, MAX_POLYGON_POINTS, MIN_POINTS, measuredUnit, parseAnnotationData,
+} from "./siteAnnotationParse";
+import { areaM2, formatArea, formatLength, lengthM } from "./measure";
 
-export { ANNOTATION_KINDS, MAX_POLYGON_POINTS, MIN_POLYGON_POINTS };
+export { ANNOTATION_KINDS, ANNOTATION_SHAPES, MAX_MEASURED, MAX_POLYGON_POINTS, MIN_POINTS, measuredUnit };
 
 // SpotBase本体(pro)専用: 事前確認の「現場メモ」(地図への描き込み)。
 // トップレベルの site_annotations に置き、organizationId / category(親ピンのものを複製)で
@@ -14,7 +17,8 @@ export { ANNOTATION_KINDS, MAX_POLYGON_POINTS, MIN_POLYGON_POINTS };
 // ルールは users.name との一致を検証するが、後から users.name が変わっても過去の名前は更新されない。
 
 export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
-export type AnnotationShape = "point" | "polygon";
+export type AnnotationShape = (typeof ANNOTATION_SHAPES)[number];
+export type Measured = { value: number; unit: "m" | "m2" };
 export type LatLng = { lat: number; lng: number };
 
 export const KIND_META: Record<AnnotationKind, { label: string; icon: string; color: string; hint: string }> = {
@@ -24,6 +28,7 @@ export const KIND_META: Record<AnnotationKind, { label: string; icon: string; co
   line: { label: "回線", icon: "≋", color: "#7c3aed", hint: "電波・有線・Wi-Fi の状況" },
   caution: { label: "注意", icon: "!", color: "#dc2626", hint: "立入禁止・許可が必要など" },
   memo: { label: "メモ", icon: "✎", color: "#4b5563", hint: "その他" },
+  dimension: { label: "寸法", icon: "↔", color: "#0f766e", hint: "道幅・広さなどの測定" },
 };
 
 export const MAX_LABEL = 40;
@@ -42,6 +47,7 @@ export type SiteAnnotation = {
   points: LatLng[];
   label: string;
   note: string;
+  measured?: Measured | null;
   lastConfirmedAt: Timestamp | null;
   createdBy: string;
   createdByName: string;
@@ -55,9 +61,24 @@ export type AnnotationScope = { organizationId: string; category: string; isAdmi
 export type AnnotationActor = { uid: string; name: string };
 export type AnnotationDraft = {
   kind: AnnotationKind; shape: AnnotationShape; points: LatLng[]; label: string; note: string;
+  measured: Measured | null;
 };
 
 const COL = "site_annotations";
+
+// 航空写真上の目安の値。点は値なし(null)。
+export function estimateText(a: { shape: AnnotationShape; points: LatLng[] }): string | null {
+  if (a.shape === "line") return a.points.length >= 2 ? formatLength(lengthM(a.points)) : null;
+  if (a.shape === "polygon") return a.points.length >= 3 ? formatArea(areaM2(a.points)) : null;
+  return null;
+}
+
+export function measureText(a: { shape: AnnotationShape; points: LatLng[]; measured?: Measured | null }): string | null {
+  const estimate = estimateText(a);
+  if (!estimate) return null;
+  const m = a.measured;
+  return `目安(航空写真): ${estimate}${m ? ` / 実測: ${m.value} ${m.unit === "m" ? "m" : "m²"}` : ""}`;
+}
 
 export function isStale(a: Pick<SiteAnnotation, "lastConfirmedAt">, now = Date.now()): boolean {
   if (!a.lastConfirmedAt) return false; // 書き込み直後(サーバー時刻の確定前)は新しい扱い
@@ -117,6 +138,7 @@ export async function createAnnotation(
   await addDoc(collection(db, COL), {
     organizationId: pin.organizationId, category: pin.category, pinId,
     kind: d.kind, shape: d.shape, points: d.points, label: d.label, note: d.note,
+    ...(d.measured && { measured: d.measured }),
     lastConfirmedAt: serverTimestamp(),
     createdBy: actor.uid, createdByName: actor.name, updatedBy: actor.uid, updatedByName: actor.name,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
@@ -127,6 +149,7 @@ export async function createAnnotation(
 export async function updateAnnotation(id: string, actor: AnnotationActor, d: AnnotationDraft) {
   await updateDoc(doc(db, COL, id), {
     kind: d.kind, shape: d.shape, points: d.points, label: d.label, note: d.note,
+    measured: d.measured ?? deleteField(),
     updatedBy: actor.uid, updatedByName: actor.name, updatedAt: serverTimestamp(),
   });
 }

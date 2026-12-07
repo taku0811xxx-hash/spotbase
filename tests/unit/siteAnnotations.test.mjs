@@ -34,3 +34,13 @@ test("名前が文字列でなければ空文字にし、座標の余分なキ�
   assert.equal(r.createdByName, "");
   assert.deepEqual(r.points, [{ lat: 1, lng: 2 }]);
 });
+test("線・寸法・実測値", () => {
+  const line = { ...ok, kind: "dimension", shape: "line", points: p(2), measured: { value: 6.8, unit: "m" } };
+  assert.deepEqual(parseAnnotationData(line).measured, { value: 6.8, unit: "m" });
+  assert.ok(parseAnnotationData({ ...line, points: p(50) }));
+  for (const over of [{ points: p(1) }, { points: p(51) }, { shape: "point", points: p(1) }, { label: "" }])
+    assert.equal(parseAnnotationData({ ...line, ...over }), null, JSON.stringify(over));
+  // 実測値だけが壊れていれば、値だけを捨てる
+  for (const measured of [{ value: -1, unit: "m" }, { value: "1", unit: "m" }, { value: 1, unit: "m2" }, { value: NaN, unit: "m" }, 5])
+    assert.equal(parseAnnotationData({ ...line, measured }).measured, null, JSON.stringify(measured));
+});
