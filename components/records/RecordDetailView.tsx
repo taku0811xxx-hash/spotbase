@@ -16,7 +16,7 @@ export function ScheduleTable({ rows }: { rows: ScheduleRow[] }) {
         {rows.map((r, i) => (
           <tr key={i} className="border-t border-rule align-top">
             <td className="w-16 py-0.5 pr-2 tabular-nums">{r.time || "—"}</td>
-            <td className="py-0.5 break-words">{r.text}</td>
+            <td className="py-0.5 [overflow-wrap:anywhere]">{r.text}</td>
           </tr>
         ))}
       </tbody>
