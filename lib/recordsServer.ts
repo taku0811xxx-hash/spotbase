@@ -82,7 +82,7 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
         productionId: production.id, productionName: production.name,
         kind: c.kind, visitDate: c.visitDate, visibility: c.visibility,
         common: c.common, typeFields: c.typeFields, typeFieldsVersion: TYPE_FIELDS_VERSION,
-        photos: c.photos, drawings: c.drawings, contacts: c.contacts, updatedAt: now,
+        photos: c.photos, drawings: c.drawings, contacts: c.contacts, ...(c.schedule && { schedule: c.schedule }), updatedAt: now,
       };
       next = change.type === "create"
         ? {
