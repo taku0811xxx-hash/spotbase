@@ -16,7 +16,7 @@ export default function SurveyPage() {
   return (
     <div className="w-full bg-ground text-base leading-[1.8] text-ink">
       <SiteHeader onLp={false} />
-      <main className="mx-auto w-full max-w-[760px] px-5 pt-6 pb-20 sm:px-8">
+      <main className="mx-auto w-full max-w-[760px] px-5 pt-10 pb-20 sm:px-8">
         <h1 className="mb-4 font-display text-[26px] font-extrabold leading-snug sm:text-4xl"><J>{SURVEY_TITLE}</J></h1>
         {SURVEY_INTRO.map((t) => <p key={t} className="mb-2 text-ink-sub"><J>{t}</J></p>)}
         <div className="mt-10"><SurveyForm retention={SURVEY_BLANKS.retention} /></div>
