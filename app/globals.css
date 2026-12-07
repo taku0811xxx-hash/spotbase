@@ -383,6 +383,29 @@ body.sb-pro {
     text-align: left;
   }
   .sb-menu-item:hover { background: var(--color-wash); }
+
+  /* 現場情報カードの小さいボタン。タッチでは40px以上、PCは下で詰める */
+  .sb-info-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--color-chip-line);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .sb-info-btn:hover { background: var(--color-wash); }
+  .sb-info-strong { border: 1.5px solid var(--color-accent-dark); color: var(--color-accent-dark); font-weight: 700; }
+  .sb-info-source { font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: 3px; }
+  @media (pointer: fine) and (min-width: 768px) {
+    .sb-info-btn { min-height: 28px; min-width: 28px; }
+  }
 }
 
 .sb-pro :focus-visible {

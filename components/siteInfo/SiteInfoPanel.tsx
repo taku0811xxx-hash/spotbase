@@ -2,9 +2,11 @@
 
 // pro: 詳細パネルの「現場情報」。上に確定項目、下に過去の対応履歴。
 // 本文はすべてテキストとして描画する。AIの提案は別枠に出し、人が反映を選ぶ。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Pin } from "@/lib/pins";
-import { RECORDS_CHANGED_EVENT } from "@/lib/records";
+import { useAuth } from "@/components/AuthProvider";
+import { fetchRecordList, RECORDS_CHANGED_EVENT } from "@/lib/records";
+import { shortDate, shortName } from "@/lib/siteInfoDisplay";
 import { changeSection, getSiteInfo, updateSummary, type SectionAction, type SiteInfo } from "@/lib/siteInfo";
 import { SITE_INFO_SECTIONS, STALE_AFTER_DAYS } from "@/lib/siteInfoConfig";
 import { EMPTY_SECTION, isStaleSection, MAX_SECTION_TEXT, type Section } from "@/lib/siteInfoModel";
@@ -12,37 +14,51 @@ import type { Proposal } from "@/lib/siteSummaryModel";
 import SiteRecords from "@/components/records/SiteRecords";
 import SectionHistory from "./SectionHistory";
 
-const date = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("ja-JP") : "");
+const MAX_SOURCE_CHIPS = 3;
 
-function Badge({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
-  return (
-    <span className={`rounded-full border px-2 text-sm ${strong ? "border-ink font-bold" : "border-chip-line bg-wash"}`}>
-      {children}
-    </span>
-  );
+function Chip({ children, tone }: { children: React.ReactNode; tone?: "ai" | "stale" }) {
+  const color = tone === "stale" ? "border-alert-line bg-alert-bg font-bold text-alert-strong"
+    : tone === "ai" ? "border-accent-dark bg-paper font-bold text-accent-dark"
+    : "border-chip-line bg-wash text-ink";
+  return <span className={`shrink-0 rounded-full border px-2 text-[13px] ${color}`}>{children}</span>;
 }
 
-function showRecord(id: string) {
-  const el = document.getElementById(`record-${id}`);
-  el?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
-  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+// 同じパネル内の対応履歴を開く(詳細パネルが複数描画されていても、表示中の側を使う)
+function showRecord(from: HTMLElement, id: string) {
+  const el = from.closest("[data-site-info]")?.querySelector<HTMLElement>(`#${CSS.escape(`record-${id}`)}`);
+  if (!el) return;
+  el.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+  el.style.scrollMarginTop = "64px"; // 固定のタブに隠れないように
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function Sources({ ids }: { ids: string[] }) {
+// 根拠のチップ。表示は記録の訪問日。多いときは「+N」で省略し、押すと全部出す。
+function Sources({ ids, dates }: { ids: string[]; dates: Record<string, string> }) {
+  const [all, setAll] = useState(false);
   if (ids.length === 0) return null;
+  const shown = all ? ids : ids.slice(0, MAX_SOURCE_CHIPS);
   return (
-    <span className="flex flex-wrap gap-x-2 text-sm">
-      根拠:
-      {ids.map((id, i) => (
-        <button key={id} type="button" className="underline" onClick={() => showRecord(id)}>記録{i + 1}</button>
+    <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
+      {shown.map((id) => (
+        <button key={id} type="button" className="sb-info-btn sb-info-source" title="根拠の記録を開く"
+          onClick={(e) => showRecord(e.currentTarget, id)}>
+          {shortDate(dates[id]) || "記録"}
+        </button>
       ))}
+      {shown.length < ids.length && (
+        <button type="button" className="sb-info-btn sb-info-source" title="残りの根拠を表示" onClick={() => setAll(true)}>
+          +{ids.length - shown.length}
+        </button>
+      )}
     </span>
   );
 }
 
-function SectionCard({ siteId, sectionKey, label, section, proposal, reload }: {
-  siteId: string; sectionKey: string; label: string; section: Section; proposal?: Proposal; reload: () => Promise<void>;
+function SectionCard({ siteId, sectionKey, label, section, proposal, dates, reload }: {
+  siteId: string; sectionKey: string; label: string; section: Section; proposal?: Proposal;
+  dates: Record<string, string>; reload: () => Promise<void>;
 }) {
+  const orgName = useAuth().profile?.organizationName;
   const [draft, setDraft] = useState<{ text: string; baseVersion: number } | null>(null);
   const [conflict, setConflict] = useState<{ current: Section | null; mine: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,6 +66,8 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, reload }: {
   const [history, setHistory] = useState(false);
   const stale = isStaleSection(section, STALE_AFTER_DAYS);
   const alert = sectionKey === "cautions" && !!section.text;
+  const confirmed = section.status === "confirmed";
+  const empty = !section.text && !proposal && !draft && !conflict && !section.sourceWithdrawn;
 
   async function send(action: SectionAction, baseVersion: number, text?: string) {
     setBusy(true);
@@ -75,38 +93,76 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, reload }: {
   }
 
   const latest = conflict?.current ?? EMPTY_SECTION;
-  return (
-    <section className={`space-y-2 p-3 ${alert ? "sb-card-alert" : "sb-card"}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-display font-extrabold">{label}</h3>
-        {section.status === "confirmed" ? <Badge>確定</Badge> : proposal ? <Badge strong>AI案</Badge> : <Badge>未確認</Badge>}
-        {stale && <Badge strong>要再確認</Badge>}
-      </div>
-      {section.text && <p className="whitespace-pre-wrap break-words">{section.text}</p>}
-      {section.status === "confirmed" && (
-        <p className="text-sm">
-          最終確認 {date(section.lastVerifiedAt)}({section.verifiedByName}) ・ 確定 {section.confirmedByName}
-        </p>
-      )}
-      {section.sourceWithdrawn && (
-        <p role="alert" className="text-sm font-bold">根拠の記録が非公開か削除になりました。内容を確認してください。</p>
-      )}
-      <Sources ids={section.sourceWithdrawn ? [] : section.sourceRecordIds} />
+  const edit = () => setDraft({ text: section.text, baseVersion: section.version });
+  const historyButton = section.version > 0 && (
+    <button type="button" className="sb-info-btn" aria-expanded={history} onClick={() => setHistory((v) => !v)}>履歴</button>
+  );
+  const extra = (
+    <>
+      {history && <SectionHistory siteId={siteId} section={sectionKey} version={section.version} />}
+      {error && <p role="alert" className="text-[13px] font-bold">{error}</p>}
+    </>
+  );
 
-      {proposal && !draft && !conflict && (
-        <div className="space-y-1 rounded-lg border border-dashed border-chip-line bg-paper p-2 text-ink">
-          <p className="text-sm font-bold">
-            {section.status === "confirmed" ? "更新の提案" : "AI案(未確認)"} ・ 最新の根拠 {proposal.latestVisitDate}
-          </p>
-          <p className="whitespace-pre-wrap break-words">{proposal.text}</p>
-          {proposal.note && <p className="whitespace-pre-wrap break-words text-sm">{proposal.note}</p>}
-          <Sources ids={proposal.sourceRecordIds} />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="sb-btn" disabled={busy} onClick={() => send("apply", section.version, proposal.text)}>
-              {section.status === "confirmed" ? "反映" : "確認して確定"}
-            </button>
-            <button type="button" className="sb-btn-quiet" disabled={busy} onClick={() => send("dismiss", section.version)}>無視</button>
-          </div>
+  // 空の項目は1行にたたむ
+  if (empty) {
+    return (
+      <section className="sb-card space-y-1 px-3 py-1">
+        <div className="flex items-center gap-2">
+          <h3 className="font-display font-extrabold">{label}</h3>
+          <span className="min-w-0 flex-1 text-[13px] text-ink-sub">未記入</span>
+          <button type="button" className="sb-info-btn" onClick={edit}>追加</button>
+          {historyButton}
+        </div>
+        {extra}
+      </section>
+    );
+  }
+
+  const actions = !draft && !conflict && (
+    <div className="flex flex-wrap justify-end gap-1.5">
+      {confirmed && (
+        <button type="button" className="sb-info-btn sb-info-strong" disabled={busy} onClick={() => send("verify", section.version)}>確認しました</button>
+      )}
+      <button type="button" className="sb-info-btn" onClick={edit}>編集</button>
+      {historyButton}
+    </div>
+  );
+  // AI案の帯。確定した内容があればカードの下端に、なければ本文の位置に出す。
+  const band = proposal && !draft && !conflict && (
+    <div className={`-mx-3 space-y-1 bg-wash px-3 py-2 text-ink ${confirmed ? "-mb-3 rounded-b-[15px]" : ""}`}>
+      <div className="flex flex-wrap items-start gap-2">
+        {confirmed && <Chip tone="ai">AI案</Chip>}
+        <p className="min-w-0 flex-1 basis-48 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{proposal.text}</p>
+        <Sources ids={proposal.sourceRecordIds} dates={dates} />
+      </div>
+      {proposal.note && <p className="whitespace-pre-wrap break-words text-[13px] text-ink-sub">{proposal.note}</p>}
+      <div className="flex justify-end gap-1.5">
+        <button type="button" className="sb-info-btn sb-info-strong" disabled={busy} onClick={() => send("apply", section.version, proposal.text)}>確定</button>
+        <button type="button" className="sb-info-btn" disabled={busy} onClick={() => send("dismiss", section.version)}>無視</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <section className={`space-y-1.5 p-3 ${alert ? "sb-card-alert" : "sb-card"}`}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <h3 className="mr-auto font-display font-extrabold">{label}</h3>
+        {confirmed ? <Chip>確定</Chip> : proposal ? <Chip tone="ai">AI案</Chip> : <Chip>未確認</Chip>}
+        {stale && <Chip tone="stale">要再確認</Chip>}
+      </div>
+      {section.text && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{section.text}</p>}
+      {section.sourceWithdrawn && (
+        <p role="alert" className="text-[13px] font-bold">根拠の記録が非公開か削除になりました。内容を確認してください。</p>
+      )}
+      {(confirmed || (!section.sourceWithdrawn && section.sourceRecordIds.length > 0)) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {confirmed && (
+            <p className={`min-w-0 flex-1 basis-48 break-words text-[13px] ${alert ? "" : "text-ink-sub"}`}>
+              最終確認 {shortDate(section.lastVerifiedAt)} {shortName(section.verifiedByName, orgName)}・確定 {shortName(section.confirmedByName, orgName)}
+            </p>
+          )}
+          <Sources ids={section.sourceWithdrawn ? [] : section.sourceRecordIds} dates={dates} />
         </div>
       )}
 
@@ -115,25 +171,25 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, reload }: {
           <p role="alert" className="font-bold">他の人が更新しました。保存していません。</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="sb-card p-2">
-              <p className="text-sm font-bold">最新の内容({latest.confirmedByName || "空"})</p>
+              <p className="text-[13px] font-bold">最新の内容({latest.confirmedByName || "空"})</p>
               <p className="whitespace-pre-wrap break-words">{latest.text}</p>
             </div>
             <div className="sb-card p-2">
-              <p className="text-sm font-bold">あなたの入力</p>
+              <p className="text-[13px] font-bold">あなたの入力</p>
               <p className="whitespace-pre-wrap break-words">{conflict.mine}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             {conflict.mine && (
-              <button type="button" className="sb-btn" disabled={busy} onClick={() => send("save", latest.version, conflict.mine)}>
+              <button type="button" className="sb-info-btn" disabled={busy} onClick={() => send("save", latest.version, conflict.mine)}>
                 自分の内容で上書き
               </button>
             )}
-            <button type="button" className="sb-btn" onClick={() => { setConflict(null); setDraft(null); setError(""); }}>
+            <button type="button" className="sb-info-btn" onClick={() => { setConflict(null); setDraft(null); setError(""); }}>
               最新を採用
             </button>
             {conflict.mine && (
-              <button type="button" className="sb-btn" onClick={() => {
+              <button type="button" className="sb-info-btn" onClick={() => {
                 setDraft({ text: [latest.text, conflict.mine].filter(Boolean).join("\n").slice(0, MAX_SECTION_TEXT), baseVersion: latest.version });
                 setConflict(null);
               }}>
@@ -147,29 +203,53 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, reload }: {
           <textarea aria-label={`${label}の内容`} rows={4} maxLength={MAX_SECTION_TEXT} value={draft.text}
             onChange={(e) => setDraft({ ...draft, text: e.target.value })}
             className="w-full rounded-lg border border-gray-300 bg-paper px-3 py-2 text-ink" />
-          <div className="flex gap-2">
-            <button type="button" className="sb-btn" disabled={busy} onClick={() => send("save", draft.baseVersion, draft.text)}>
+          <div className="flex justify-end gap-1.5">
+            <button type="button" className="sb-info-btn sb-info-strong" disabled={busy} onClick={() => send("save", draft.baseVersion, draft.text)}>
               保存して確定
             </button>
-            <button type="button" className="sb-btn-quiet" onClick={() => setDraft(null)}>やめる</button>
+            <button type="button" className="sb-info-btn" onClick={() => setDraft(null)}>やめる</button>
           </div>
         </div>
+      ) : null}
+
+      {confirmed ? (
+        <>
+          {actions}
+          {extra}
+          {band}
+        </>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {section.status === "confirmed" && (
-            <button type="button" className="sb-btn" disabled={busy} onClick={() => send("verify", section.version)}>確認しました</button>
-          )}
-          <button type="button" className="sb-btn-quiet" onClick={() => setDraft({ text: section.text, baseVersion: section.version })}>
-            編集
-          </button>
-          {section.version > 0 && (
-            <button type="button" className="sb-btn-quiet" aria-expanded={history} onClick={() => setHistory((v) => !v)}>履歴</button>
-          )}
-        </div>
+        <>
+          {band}
+          {actions}
+          {extra}
+        </>
       )}
-      {history && <SectionHistory siteId={siteId} section={sectionKey} version={section.version} />}
-      {error && <p role="alert" className="text-sm font-bold">{error}</p>}
     </section>
+  );
+}
+
+// 基本情報の注意事項。2行まで表示し、はみ出すときは押すと全文を出す。
+function HazardBanner({ text }: { text: string }) {
+  const body = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  useEffect(() => {
+    const el = body.current;
+    if (!el || open) return;
+    const observer = new ResizeObserver(() => setClipped(el.scrollHeight > el.clientHeight + 1));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, text]);
+  return (
+    <button type="button" className="sb-card-alert flex min-h-10 w-full items-end gap-2 px-3 py-2 text-left"
+      aria-expanded={open} disabled={!clipped && !open} onClick={() => setOpen((v) => !v)}>
+      <span ref={body} className={`min-w-0 flex-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${open ? "" : "line-clamp-2"}`}>
+        <strong className="mr-2 text-[13px]">▲ 基本情報の危険箇所・注意事項</strong>
+        {text}
+      </span>
+      {(clipped || open) && <span className="shrink-0 text-[13px] font-bold underline">{open ? "閉じる" : "全文"}</span>}
+    </button>
   );
 }
 
@@ -178,7 +258,15 @@ export default function SiteInfoPanel({ pin }: { pin: Pin }) {
   const [updating, setUpdating] = useState(false);
   const [message, setMessage] = useState("");
 
-  const reload = useCallback(async () => setInfo(await getSiteInfo(pin.id)), [pin.id]);
+  const [dates, setDates] = useState<Record<string, string>>({}); // 記録ID → 訪問日
+
+  const reload = useCallback(async () => {
+    // 根拠チップの日付。取れなくても本文は出す。
+    fetchRecordList(pin.id)
+      .then((list) => setDates(Object.fromEntries(list.records.map((r) => [r.id, r.visitDate]))))
+      .catch(() => {});
+    setInfo(await getSiteInfo(pin.id));
+  }, [pin.id]);
   useEffect(() => {
     reload();
     window.addEventListener(RECORDS_CHANGED_EVENT, reload);
@@ -201,22 +289,19 @@ export default function SiteInfoPanel({ pin }: { pin: Pin }) {
   }
 
   return (
-    <div className="space-y-3">
-      {/* 場所の基本情報に手入力された注意事項(従来の欄)も、開いてすぐ見えるようにする */}
-      {pin.hazards && (
-        <div className="sb-card-alert p-3">
-          <p className="text-sm font-bold">基本情報の危険箇所・注意事項</p>
-          <p className="whitespace-pre-wrap break-words">{pin.hazards}</p>
-        </div>
-      )}
-      {info === null ? (
-        <p className="text-ink-sub">読み込み中...</p>
-      ) : (
-        SITE_INFO_SECTIONS.map((s) => (
-          <SectionCard key={`${pin.id}-${s.key}`} siteId={pin.id} sectionKey={s.key} label={s.label}
-            section={info.sections[s.key] ?? EMPTY_SECTION} proposal={info.proposals[s.key]} reload={reload} />
-        ))
-      )}
+    <div className="space-y-3" data-site-info>
+      <div className="space-y-2">
+        {/* 場所の基本情報に手入力された注意事項(従来の欄)も、開いてすぐ見えるようにする */}
+        {pin.hazards && <HazardBanner text={pin.hazards} />}
+        {info === null ? (
+          <p className="text-ink-sub">読み込み中...</p>
+        ) : (
+          SITE_INFO_SECTIONS.map((s) => (
+            <SectionCard key={`${pin.id}-${s.key}`} siteId={pin.id} sectionKey={s.key} label={s.label}
+              section={info.sections[s.key] ?? EMPTY_SECTION} proposal={info.proposals[s.key]} dates={dates} reload={reload} />
+          ))
+        )}
+      </div>
       <div className="space-y-1">
         <button type="button" className="sb-btn w-full" onClick={summarize} disabled={updating}>
           {updating ? "要約を作成中..." : "要約を更新"}
