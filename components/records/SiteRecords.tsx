@@ -1,152 +1,137 @@
 "use client";
 
-// pro: 詳細パネルの「訪問記録」。同じ作品・日の記録を1つの訪問にまとめ、新しい順に表示する。
+// pro: 詳細パネルの「過去の対応履歴」。一覧はタイトル行だけで、詳細は開いたときに1件ずつ取得する。
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import type { Pin } from "@/lib/pins";
 import {
-  deleteRecord, listProductions, listSiteRecords, RECORDS_CHANGED_EVENT, type Production, type VisitRecord,
+  cachedRecordList, deleteRecord, fetchContactHistory, fetchRecordDetail, fetchRecordList, listProductions,
+  RECORDS_CHANGED_EVENT, type Production, type RecordDetail, type RecordList, type RecordTitle,
 } from "@/lib/records";
-import { COMMON_FIELDS, kindLabel, TYPE_FIELDS, type RecordKind } from "@/lib/recordKinds";
-import { canModifyRecord, groupVisits } from "@/lib/recordModel";
-import { StorageFileLink, StorageImage } from "@/components/StorageFile";
+import type { ContactEntry } from "@/lib/contactModel";
+import { kindLabel } from "@/lib/recordKinds";
+import { canModifyRecord } from "@/lib/recordModel";
 import RecordForm from "./RecordForm";
+import RecordDetailView from "./RecordDetailView";
 import ContactHistory from "./ContactHistory";
-
-const ALERT_KEYS = ["cautions", "nearMiss"];
-
-function Entry({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-sm font-bold text-ink-sub">{label}</p>
-      <p className="whitespace-pre-wrap break-words">{value}</p>
-    </div>
-  );
-}
-
-function RecordCard({ record, canModify, onEdit, onDelete }: {
-  record: VisitRecord; canModify: boolean; onEdit: () => void; onDelete: () => void;
-}) {
-  const alerts = COMMON_FIELDS.filter((f) => ALERT_KEYS.includes(f.key) && record.common?.[f.key]);
-  const details = [
-    ...COMMON_FIELDS.filter((f) => !ALERT_KEYS.includes(f.key)).map((f) => ({ ...f, value: record.common?.[f.key] })),
-    ...(TYPE_FIELDS[record.kind as RecordKind] ?? []).map((f) => ({ ...f, value: record.typeFields?.[f.key] })),
-  ].filter((f) => f.value);
-  const photos = record.photos ?? [];
-  const drawings = record.drawings ?? [];
-  return (
-    <article id={`record-${record.id}`} className="sb-card space-y-2 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-bold break-words">{record.authorName}</span>
-        {record.authorJobType && <span className="rounded-full border border-chip-line bg-wash px-2 text-sm">{record.authorJobType}</span>}
-        <span className="text-sm text-ink-sub">{kindLabel(record.kind)}</span>
-        {record.visibility === "secret" && <span className="rounded-full bg-ink px-2 text-sm font-bold text-white">秘匿</span>}
-      </div>
-      {alerts.map((f) => (
-        <div key={f.key} className="sb-card-alert px-3 py-2">
-          <p className="text-sm font-bold">{f.label}</p>
-          <p className="whitespace-pre-wrap break-words">{record.common[f.key]}</p>
-        </div>
-      ))}
-      {(details.length > 0 || photos.length > 0 || drawings.length > 0) && (
-        <details>
-          <summary className="cursor-pointer font-bold">
-            詳しく見る{photos.length > 0 && `(写真${photos.length}枚)`}
-          </summary>
-          <div className="mt-2 space-y-2">
-            {details.map((f) => <Entry key={f.key} label={f.label} value={f.value!} />)}
-            {photos.map((p) => (
-              <figure key={p.path}>
-                <StorageImage path={p.path} alt={p.caption || "記録の写真"} className="max-h-72 w-full rounded object-contain" />
-                {p.caption && <figcaption className="text-sm break-words">{p.caption}</figcaption>}
-              </figure>
-            ))}
-            {drawings.map((d) => (
-              <StorageFileLink key={d.path} path={d.path} className="sb-btn max-w-full break-all !whitespace-normal">
-                {d.fileName}
-              </StorageFileLink>
-            ))}
-          </div>
-        </details>
-      )}
-      {canModify && (
-        <div className="flex gap-2">
-          <button type="button" className="sb-btn" onClick={onEdit}>編集</button>
-          <button type="button" className="sb-btn-quiet" onClick={onDelete}>削除</button>
-        </div>
-      )}
-    </article>
-  );
-}
 
 export default function SiteRecords({ pin }: { pin: Pin }) {
   const { user, profile } = useAuth();
-  const [records, setRecords] = useState<VisitRecord[] | null>(null);
+  const [list, setList] = useState<RecordList | null>(null);
   const [productions, setProductions] = useState<Production[]>([]);
   const [error, setError] = useState("");
-  const [form, setForm] = useState<{ record?: VisitRecord } | null>(null);
+  const [form, setForm] = useState<{ record?: RecordDetail } | null>(null);
+  const [opened, setOpened] = useState<Record<string, RecordDetail | null>>({}); // null は取得中
+  const [contacts, setContacts] = useState<{ entries: ContactEntry[] | null } | null>(null);
 
   const load = useCallback(async () => {
-    if (!user || !profile) return;
+    if (!user) return;
     try {
-      const scope = { organizationId: profile.organizationId, uid: user.uid, isAdmin: profile.accessLevel === "admin" };
-      const [r, p] = await Promise.all([listSiteRecords(scope, pin.id), listProductions()]);
-      setRecords(r);
+      const [next, p] = await Promise.all([fetchRecordList(pin.id), listProductions()]);
+      setList(next);
       setProductions(p);
       setError("");
     } catch (err) {
-      console.warn("訪問記録の取得に失敗しました", err);
-      setRecords([]);
-      setError("訪問記録を取得できませんでした");
+      console.warn("対応履歴の取得に失敗しました", err);
+      setError("過去の対応履歴を取得できませんでした");
     }
-  }, [user, profile, pin.id]);
+  }, [user, pin.id]);
 
   useEffect(() => {
-    setRecords(null);
+    if (!user) return;
+    setList(cachedRecordList(pin.id) ?? null);
     load();
     window.addEventListener(RECORDS_CHANGED_EVENT, load);
     return () => window.removeEventListener(RECORDS_CHANGED_EVENT, load);
-  }, [load]);
+  }, [load, user, pin.id]);
 
-  const byId = new Map(productions.map((p) => [p.id, p]));
-  const visits = groupVisits(records ?? [], (id) => byId.get(id)?.mergedInto ?? null);
+  const drop = (id: string) => setOpened((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== id)));
 
-  async function remove(record: VisitRecord) {
+  async function toggle(id: string) {
+    if (id in opened) return drop(id);
+    setOpened((o) => ({ ...o, [id]: null }));
+    try {
+      const detail = await fetchRecordDetail(id);
+      setOpened((o) => (id in o ? { ...o, [id]: detail } : o));
+    } catch {
+      drop(id);
+      setError("記録の詳細を取得できませんでした");
+    }
+  }
+
+  async function toggleContacts() {
+    if (contacts) return setContacts(null);
+    setContacts({ entries: null });
+    try {
+      const entries = await fetchContactHistory(pin.id);
+      setContacts((c) => c && { entries });
+    } catch {
+      setContacts(null);
+      setError("連絡先履歴を取得できませんでした");
+    }
+  }
+
+  async function remove(id: string) {
     if (!window.confirm("この記録を削除しますか?")) return;
     try {
-      await deleteRecord(record.id);
+      await deleteRecord(id);
+      drop(id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "削除に失敗しました");
     }
   }
 
+  const byId = new Map(productions.map((p) => [p.id, p]));
+  // 統合された作品は、統合先の名前で出す
+  const productionName = (r: RecordTitle) => {
+    const own = r.productionId ? byId.get(r.productionId) : undefined;
+    return (own?.mergedInto ? byId.get(own.mergedInto)?.name : own?.name) || r.productionName || "作品の指定なし";
+  };
+  const canModify = (r: RecordDetail) => !!user && !!profile && canModifyRecord(
+    { organizationId: profile.organizationId, authorUid: r.authorUid },
+    { uid: user.uid, organizationId: profile.organizationId, isAdmin: profile.accessLevel === "admin" });
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <button type="button" className="sb-btn w-full" onClick={() => setForm({})}>＋ この場所に記録を追加</button>
       {error && <p role="alert" className="text-red-700">{error}</p>}
-      {records === null && <p className="text-ink-sub">読み込み中...</p>}
-      <ContactHistory records={records ?? []} />
-      {records !== null && !error && visits.length === 0 && <p className="text-ink-sub">訪問記録はまだありません</p>}
-      {visits.map((visit) => (
-        <section key={visit.key} className="space-y-2">
-          <h3 className="font-bold break-words">
-            {visit.visitDate}
-            <span className="ml-2">
-              {(visit.productionId && byId.get(visit.productionId)?.name) || visit.records[0].productionName || "作品の指定なし"}
-            </span>
-          </h3>
-          {visit.records.map((r) => (
-            <RecordCard key={r.id} record={r}
-              canModify={!!user && !!profile && canModifyRecord(r, {
-                uid: user.uid, organizationId: profile.organizationId, isAdmin: profile.accessLevel === "admin",
-              })}
-              onEdit={() => setForm({ record: r })} onDelete={() => remove(r)} />
-          ))}
-        </section>
-      ))}
+      {list === null && !error && <p className="text-ink-sub">読み込み中...</p>}
+      <ContactHistory open={!!contacts} entries={contacts?.entries ?? null} onToggle={toggleContacts} />
+      {list?.records.length === 0 && <p className="text-ink-sub">対応履歴はまだありません</p>}
+      {list?.records.map((r) => {
+        const detail = opened[r.id];
+        const open = r.id in opened;
+        return (
+          <article key={r.id} id={`record-${r.id}`} className="sb-card space-y-2 p-3">
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 break-words">
+                {r.secret && <span role="img" aria-label="秘匿" title="秘匿" className="mr-1">🔒</span>}
+                <span className="font-bold tabular-nums">{r.visitDate}</span>
+                {" / "}{kindLabel(r.kind)}{" / "}{productionName(r)}{" / "}
+                {r.authorName}{r.authorJobType && `(${r.authorJobType})`}
+              </p>
+              <button type="button" className="sb-btn shrink-0" aria-expanded={open} onClick={() => toggle(r.id)}>
+                {open ? "閉じる" : "詳細"}
+              </button>
+            </div>
+            {open && !detail && <p className="text-ink-sub">読み込み中...</p>}
+            {detail && (
+              <>
+                <RecordDetailView record={detail} />
+                {canModify(detail) && (
+                  <div className="flex gap-2">
+                    <button type="button" className="sb-btn" onClick={() => setForm({ record: detail })}>編集</button>
+                    <button type="button" className="sb-btn-quiet" onClick={() => remove(r.id)}>削除</button>
+                  </div>
+                )}
+              </>
+            )}
+          </article>
+        );
+      })}
       {form && (
         <RecordForm pins={[pin]} initialPin={pin} record={form.record}
-          onClose={() => setForm(null)} onSaved={() => setForm(null)} />
+          onClose={() => setForm(null)} onSaved={() => { setForm(null); setOpened({}); setContacts(null); }} />
       )}
     </div>
   );

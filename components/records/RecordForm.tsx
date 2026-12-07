@@ -9,7 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { createQuickPin, getAllPins, searchPins, type Pin } from "@/lib/pins";
 import { geocodeQuery, reverseGeocode, type GeocodeResult } from "@/lib/geocode";
 import { uploadRecordFile } from "@/lib/orgStorage";
-import { createProduction, createRecord, listProductions, listSiteRecords, updateRecord, type Production, type VisitRecord } from "@/lib/records";
+import { createProduction, createRecord, listProductions, listSiteRecords, updateRecord, type Production, type RecordDetail, type VisitRecord } from "@/lib/records";
 import { COMMON_FIELDS, RECORD_KINDS, TYPE_FIELDS, type FieldDef, type RecordKind } from "@/lib/recordKinds";
 import { MAX_CAPTION, MAX_RECORD_DRAWINGS, MAX_RECORD_PHOTOS, MAX_RECORD_TEXT, type Contact, type RecordContent } from "@/lib/recordModel";
 import { StorageImage } from "@/components/StorageFile";
@@ -36,7 +36,7 @@ type Props = {
   draft?: RecordDraft;
   pins?: Pin[]; // 渡さなければ一覧を読み込む
   initialPin?: Pin | null;
-  record?: VisitRecord; // 指定すると編集(場所は変えられない)
+  record?: RecordDetail; // 指定すると編集(場所は変えられない)
   onClose: () => void;
   onSaved: (pin: Pin | null, createdPin: boolean) => void;
 };

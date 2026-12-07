@@ -1,7 +1,7 @@
 "use client";
 
 // pro: 下見シート(印刷・PDF保存向け)。app/pin は photo のビルドから外れる。
-// 載せるのは、場所、確定した現場情報、公開の訪問記録の見出しだけ。
+// 載せるのは、場所、確定した現場情報、公開の対応履歴の見出しだけ。
 // 秘匿の記録・AI案・連絡先・記録の本文・写真は載せない。
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -81,8 +81,8 @@ export default function SiteSheetPage() {
       </section>
 
       <section className="space-y-1">
-        <h2 className="text-lg font-bold">直近の訪問</h2>
-        {visits.length === 0 ? <p>公開の訪問記録はありません</p> : (
+        <h2 className="text-lg font-bold">直近の対応履歴</h2>
+        {visits.length === 0 ? <p>公開の対応履歴はありません</p> : (
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>{["日付", "作品", "種別", "記録者", "職種"].map((h) => <th key={h} className="border border-black p-1 text-left">{h}</th>)}</tr>

@@ -94,6 +94,11 @@ export async function writeRecord(actor: Actor, recordId: string, change: Change
       // 作成者・作成日時・組織・場所は、上の current から引き継ぐだけで書き換えない
     }
     tx.set(ref, next);
+    // 変更判定用の最終更新時刻。公開に関わる変更は openAt、記録者の分は ownAt に持つ(サーバー専用)
+    const open = wasOpen || (change.type !== "delete" && change.content.visibility === "org");
+    tx.set(db.collection("site_record_changes").doc(siteId), {
+      organizationId, ...(open && { openAt: now.toMillis() }), ownAt: { [next.authorUid]: now.toMillis() },
+    }, { merge: true });
     if (wasOpen) tx.delete(db.collection("site_proposals").doc(siteId));
     if (info?.sections) {
       for (const [key, section] of Object.entries(info.sections as Record<string, { sourceRecordIds?: string[] }>)) {

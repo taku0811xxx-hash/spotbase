@@ -122,6 +122,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 場所ごとの記録の最終更新時刻。秘匿の記録の更新時刻を含むため、サーバー専用。
+    match /site_record_changes/{siteId} {
+      allow read, write: if false;
+    }
+
     // LPのお問い合わせと、その送信回数の制限用カウンタ。サーバー専用(閲覧は運営者向けAPI経由)。
     match /contact_inquiries/{inquiryId} {
       allow read, write: if false;

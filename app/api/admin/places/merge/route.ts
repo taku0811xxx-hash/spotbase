@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       confirmedSections: Object.values(info?.sections ?? {}).filter((s) => (s as { status?: string }).status === "confirmed").length,
     };
     if (dryRun) return NextResponse.json({ dryRun: true, counts });
-    if (sourceRecords.length * 2 + annotations.length + chained.length + 8 > MAX_WRITES) {
+    if (sourceRecords.length * 2 + annotations.length + chained.length + 10 > MAX_WRITES) {
       return fail(400, "記録が多すぎるため、画面からは統合できません");
     }
 
@@ -69,6 +69,8 @@ export async function POST(req: NextRequest) {
         organizationId, ...computeSiteStats(all as unknown as Parameters<typeof computeSiteStats>[0]),
       });
     }
+    tx.set(db.collection("site_record_changes").doc(targetId), { organizationId, openAt: now.getTime() }, { merge: true });
+    tx.delete(db.collection("site_record_changes").doc(sourceId));
     tx.delete(db.collection("site_stats").doc(sourceId));
     tx.delete(db.collection("site_proposals").doc(sourceId));
     tx.delete(db.collection("site_proposals").doc(targetId));
