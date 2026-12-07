@@ -282,7 +282,12 @@ const SiteStatsBadges =
     ? dynamic(() => import("@/components/records/SiteStatsBadges"), { ssr: false })
     : null;
 
-type FixedTab = "info" | "basic" | "drawings";
+const SiteMapTab =
+  process.env.NEXT_PUBLIC_APP_MODE !== "photo" && process.env.NEXT_PUBLIC_APP_MODE !== "walk"
+    ? dynamic(() => import("@/components/SitePreview/SiteMapTab"), { ssr: false })
+    : null;
+
+type FixedTab = "info" | "basic" | "sitemap" | "drawings";
 const DYNAMIC_FIELD_PREFIX = "field:";
 
 // pro のタブに出す短い名前。正式名称は title と aria-label に残す。
@@ -297,6 +302,7 @@ const SHORT_TAB_LABELS: Record<string, string> = {
 const FIXED_TABS: { id: FixedTab; label: string }[] = [
   { id: "info", label: "現場情報" },
   { id: "basic", label: "基本情報・注意事項" },
+  { id: "sitemap", label: "見取り図" },
   { id: "drawings", label: "図面管理" },
 ];
 
@@ -363,7 +369,8 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
 
       {APP_MODE === "pro" && previewOpen && (
         <SitePreviewSheet lat={pin.lat} lng={pin.lng} name={pin.name} pinId={pin.id}
-          organizationId={pin.organizationId} category={pin.category} onClose={() => setPreviewOpen(false)} />
+          organizationId={pin.organizationId} category={pin.category} onClose={() => setPreviewOpen(false)}
+          onOpenSiteMap={() => { setPreviewOpen(false); setTab("sitemap"); }} />
       )}
 
       <div className="flex items-start gap-3">
@@ -458,6 +465,10 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
       <div className="min-w-0">
           {tab === "basic" && <BasicInfoTab pin={pin} isPhotoMode={isPhotoMode} />}
           {tab === "info" && SiteInfoPanel && !isPhotoMode && <SiteInfoPanel key={pin.id} pin={pin} />}
+          {tab === "sitemap" && SiteMapTab && !isPhotoMode && (
+            <SiteMapTab key={pin.id} lat={pin.lat} lng={pin.lng} name={pin.name} pinId={pin.id}
+              organizationId={pin.organizationId} category={pin.category} />
+          )}
           {tab === "drawings" && <DrawingsTab drawings={pin.drawings} />}
           {tab.startsWith(DYNAMIC_FIELD_PREFIX) &&
             (() => {

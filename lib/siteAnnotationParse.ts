@@ -10,7 +10,7 @@ export const MIN_LINE_POINTS = 2;
 export const MAX_MEASURED = 1_000_000_000;
 export const MIN_POINTS = { point: 1, line: MIN_LINE_POINTS, polygon: MIN_POLYGON_POINTS } as const;
 // 実測値の単位は形で決まる(点には入力できない)
-export const measuredUnit = (shape: unknown) => (shape === "line" ? "m" : shape === "polygon" ? "m2" : null);
+export const measuredUnit = (shape: unknown): "m" | "m2" | null => (shape === "line" ? "m" : shape === "polygon" ? "m2" : null);
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
