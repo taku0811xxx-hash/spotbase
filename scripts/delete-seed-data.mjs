@@ -1,4 +1,4 @@
-// seed-records-test.mjs で作ったテスト用の組織・アカウント・データ・ファイルを削除する。
+// seed-records-test.mjs / seed-realistic.mjs で作ったテスト用の組織・アカウント・データ・ファイルを削除する。
 //
 // 使い方:
 //   確認(読み取りだけ。件数と対象を表示): node scripts/delete-seed-data.mjs
@@ -13,15 +13,9 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { SEED_ORG_IDS, isSeedDocument, isSeedEmail, unmarkedUsers } from "./seed-marks.mjs";
+import { SEED_DELETE_COLLECTIONS, SEED_ORG_IDS, isSeedDocument, isSeedEmail, unmarkedUsers } from "./seed-marks.mjs";
 
 const execute = process.argv.includes("--execute");
-const COLLECTIONS = [
-  "pins", "pin_revisions", "visit_records", "record_revisions", "site_stats", "site_info", "site_info_revisions",
-  "site_proposals", "ai_usage_logs", "productions", "org_settings", "site_annotations", "site_overview_cache",
-  "dispatch_records", "field_records", "spot_reports", "activity_logs", "incidents", "field_notes",
-  "user_locations", "location_histories", "invites", "users",
-];
 
 for (const line of readFileSync(new URL("../.env.local", import.meta.url), "utf8").split("\n")) {
   const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
@@ -38,7 +32,7 @@ initializeApp({
 const db = getFirestore();
 
 const docs = [];
-for (const name of COLLECTIONS) {
+for (const name of SEED_DELETE_COLLECTIONS) {
   const snap = await db.collection(name).where("organizationId", "in", SEED_ORG_IDS).get();
   docs.push(...snap.docs.filter((d) => isSeedDocument(name, d.data())));
 }
