@@ -1,7 +1,7 @@
 "use client";
 
 import Icon from "@/components/icons/Icon";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -64,6 +64,11 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
   }, [isOpen]);
 
   const pathname = usePathname();
+  // 開いたら閉じるボタンへ移し、キーボードでそのまま項目を選べるようにする
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (visible) closeRef.current?.focus();
+  }, [visible]);
 
   // ハイドレーション完了まで何も表示しない
   if (!mounted) {
@@ -103,6 +108,7 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
         <div className="border-b border-rule px-4 py-4">
           <div className="text-right">
             <button
+              ref={closeRef}
               onClick={onClose}
               className="sb-icon-btn"
               aria-label="メニューを閉じる"
