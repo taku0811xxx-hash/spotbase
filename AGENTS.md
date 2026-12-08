@@ -69,7 +69,7 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 ## 4. 主な機能とデータ(pro)
 - 認証: メールアドレス+パスワード。ユーザーは `users`(組織・分類・権限)。書き込みは Admin SDK だけ。
   メンバーの追加は招待だけ。管理者が `/admin/users` でメール・職種・権限を入力し(`invitations`。サーバー専用。期限7日)、
-  Auth の標準のパスワード再設定メールを送る(使用中のアカウントには送らない)。本人はログイン後、`ProProfileGate` で
+  Auth の標準のパスワード再設定メールを送る。送るのは招待で作った未確認のアカウント(クレーム `sbInvited`)だけ。本人はログイン後、`ProProfileGate` で
   名前を入力して参加する(`/api/join/invitations`、`/api/join/accept`。メール確認済みが必須)。1人1組織。
   ロジックは `lib/invites.ts`。旧 `invites`(招待リンク)は廃止。
   最初の組織と管理者は `scripts/bootstrap-admin.mjs`。状態管理は `components/AuthProvider.tsx`。

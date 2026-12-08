@@ -58,9 +58,11 @@ test("再送の間隔と、パスワードのメールを送る相手", () => {
   assert.equal(canSendNow(undefined, NOW), true);
   assert.equal(canSendNow(NOW, NOW + RESEND_INTERVAL_MS - 1), false);
   assert.equal(canSendNow(NOW, NOW + RESEND_INTERVAL_MS), true);
-  assert.equal(needsPasswordMail({ lastSignInTime: null }), true);
-  assert.equal(needsPasswordMail({ lastSignInTime: "Mon, 01 Jan 2026 00:00:00 GMT" }), false);
-  assert.equal(needsPasswordMail({ disabled: true }), false);
+  const ours = { customClaims: { sbInvited: true }, emailVerified: false };
+  assert.equal(needsPasswordMail(ours), true);
+  assert.equal(needsPasswordMail({ ...ours, emailVerified: true }), false); // 設定済み
+  assert.equal(needsPasswordMail({ ...ours, disabled: true }), false);
+  assert.equal(needsPasswordMail({ emailVerified: false }), false); // 本人が作ったアカウント
 });
 
 test("参加の判定: 一致する場合だけ通す", () => {

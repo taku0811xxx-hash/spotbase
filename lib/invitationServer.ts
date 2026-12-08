@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { UserRecord } from "firebase-admin/auth";
 import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
-import { needsPasswordMail } from "@/lib/invites";
+import { needsPasswordMail, INVITE_ACCOUNT_CLAIM } from "@/lib/invites";
 
 export const INVITATIONS = "invitations";
 
@@ -43,24 +43,33 @@ async function sendPasswordSetupMail(email: string, continueUrl: string): Promis
   }
 }
 
+async function createInvitedAccount(email: string): Promise<UserRecord> {
+  const auth = getAdminAuth();
+  let uid: string;
+  try {
+    // パスワードは誰にも見せない使い捨ての値。本人がメールから設定する。
+    uid = (await auth.createUser({ email, password: randomBytes(32).toString("base64url") })).uid;
+  } catch (err) {
+    if ((err as { code?: string }).code !== "auth/email-already-exists") throw err;
+    return auth.getUserByEmail(email);
+  }
+  try {
+    await auth.setCustomUserClaims(uid, { [INVITE_ACCOUNT_CLAIM]: true });
+  } catch (err) {
+    // 目印が無いと再送できなくなるため、作ったアカウントを消してやり直せるようにする
+    await auth.deleteUser(uid);
+    throw err;
+  }
+  return auth.getUser(uid);
+}
+
 export type DeliveryResult = "sent" | "existing" | "failed";
 
 // アカウントが無ければ作ってパスワード設定メールを送る。使われているアカウントには何もしない。
 export async function deliverInvitation(email: string, continueUrl: string): Promise<DeliveryResult> {
   try {
-    let account = await findAccount(email);
-    if (!account) {
-      try {
-        // パスワードは誰にも見せない使い捨ての値。本人がメールから設定する。
-        account = await getAdminAuth().createUser({ email, password: randomBytes(32).toString("base64url") });
-      } catch (err) {
-        if ((err as { code?: string }).code !== "auth/email-already-exists") throw err;
-        account = await getAdminAuth().getUserByEmail(email);
-      }
-    }
-    if (!needsPasswordMail({ lastSignInTime: account.metadata.lastSignInTime, disabled: account.disabled })) {
-      return "existing";
-    }
+    const account = (await findAccount(email)) ?? (await createInvitedAccount(email));
+    if (!needsPasswordMail(account)) return "existing";
     await sendPasswordSetupMail(email, continueUrl);
     return "sent";
   } catch (err) {

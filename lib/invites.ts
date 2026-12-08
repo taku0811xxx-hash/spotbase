@@ -99,9 +99,18 @@ export function canSendNow(lastAttemptAtMs: number | undefined, nowMs: number): 
   return !lastAttemptAtMs || nowMs - lastAttemptAtMs >= RESEND_INTERVAL_MS;
 }
 
-// 一度もログインしていないアカウント(招待で作ったもの)にだけ、パスワード設定のメールを送る。
-export function needsPasswordMail(account: { lastSignInTime?: string | null; disabled?: boolean }): boolean {
-  return !account.disabled && !account.lastSignInTime;
+// 招待で作ったアカウントに付ける目印(Auth のカスタムクレーム)。
+// 最終ログイン日時は作成しただけで入ることがあるため、判定に使わない。
+export const INVITE_ACCOUNT_CLAIM = "sbInvited";
+
+// 招待で作り、まだメールの確認(=パスワードの設定)が済んでいないアカウントにだけ送る。
+// 本人が自分で作ったアカウント(ここトレ！など)には送らない。
+export function needsPasswordMail(account: {
+  customClaims?: Record<string, unknown>;
+  emailVerified?: boolean;
+  disabled?: boolean;
+}): boolean {
+  return !account.disabled && !account.emailVerified && account.customClaims?.[INVITE_ACCOUNT_CLAIM] === true;
 }
 
 // ---- 招待の組み立て ----
