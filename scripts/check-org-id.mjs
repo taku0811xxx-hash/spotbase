@@ -50,7 +50,7 @@ const COLLECTIONS = [
   "incidents",
   "user_locations",
   "location_histories",
-  "site_annotations", "org_settings", "pin_revisions", "productions", "visit_records", "record_revisions", "site_stats", "site_info", "site_info_revisions", "site_proposals", "ai_usage_logs",
+  "site_annotations", "org_settings", "pin_revisions", "productions", "visit_records", "record_revisions", "site_stats", "site_info", "site_info_revisions", "site_proposals", "ai_usage_logs", "member_changes", "record_reactions",
 ];
 // site_overview_cache は含めない: サーバーだけが書く派生データ(取り直せるキャッシュ)で、
 // バックアップ対象でもないため。

@@ -5,6 +5,7 @@ import { authFetch } from "./authFetch";
 import type { RecordContent, ScheduleRow } from "./recordModel";
 import type { RecordDetail, RecordTitle } from "./recordView";
 import type { ContactEntry } from "./contactModel";
+import type { ReactionList, ReactionSummary, ReactionType } from "./reactionModel";
 
 export type { RecordDetail, RecordTitle };
 
@@ -64,6 +65,18 @@ export const fetchContactHistory = async (siteId: string) =>
   (await send<{ entries: ContactEntry[] }>(`/api/records?${query_(siteId)}&view=contacts`, "GET")).entries;
 export const fetchRecordVersion = async (siteId: string) =>
   (await send<{ version: number }>(`/api/records/changes?${query_(siteId)}`, "GET")).version;
+
+const reactionsUrl = (id: string) => `/api/records/${encodeURIComponent(id)}/reactions`;
+export const fetchReactions = (id: string) => send<ReactionList>(reactionsUrl(id), "GET");
+export const sendReaction = (id: string, type: ReactionType, on: boolean, note = "") =>
+  send<ReactionList>(reactionsUrl(id), "PUT", { type, on, note });
+export const dismissOutdated = (id: string, uid: string) =>
+  send<ReactionList>(`${reactionsUrl(id)}?uid=${encodeURIComponent(uid)}`, "DELETE");
+// 保存済みの一覧にも反映する(開き直したときに古い数を出さない)
+export function cacheReactions(siteId: string, recordId: string, reactions: ReactionSummary) {
+  const list = titleCache.get(mine(siteId));
+  if (list) titleCache.set(mine(siteId), { ...list, records: list.records.map((r) => (r.id === recordId ? { ...r, reactions } : r)) });
+}
 
 // 一般ユーザーは「公開の記録」と「自分の記録」を別々に引いて合わせる(ルールをクエリ条件で満たすため)
 export async function listSiteRecords(scope: RecordScope, siteId: string): Promise<VisitRecord[]> {

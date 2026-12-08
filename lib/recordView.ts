@@ -1,6 +1,7 @@
 // 記録の読み取りAPIが返す形(外部依存なし)。返す項目はここで列挙したものだけ。
 // 読める条件は firestore.rules の visit_records と同じにする。
 import type { Contact, ScheduleRow } from "./recordModel";
+import type { ReactionSummary } from "./reactionModel";
 
 export type Viewer = { uid: string; organizationId: string; isAdmin: boolean };
 type Data = Record<string, unknown>;
@@ -14,6 +15,7 @@ export function canReadRecord(r: Data, who: Viewer): boolean {
 export type RecordTitle = {
   id: string; visitDate: string; kind: string; productionId: string | null; productionName: string;
   authorName: string; authorJobType: string; secret: boolean;
+  mine: boolean; reactions?: ReactionSummary; // 集計は一覧の取得時に付ける
 };
 export const TITLE_SOURCE_FIELDS = [
   "organizationId", "authorUid", "visibility", "deletedAt", "createdAt",
@@ -34,6 +36,7 @@ export function recordTitles(docs: readonly { id: string; data: Data }[], who: V
       productionId: text(data.productionId) || null, productionName: text(data.productionName),
       authorName: text(data.authorName), authorJobType: text(data.authorJobType),
       secret: data.visibility !== "org",
+      mine: data.authorUid === who.uid,
     }));
 }
 
