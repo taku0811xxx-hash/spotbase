@@ -1,52 +1,46 @@
-// 招待による組織への参加(pro専用)の純粋ロジック。
+// メンバー招待(pro専用)の純粋ロジック。
 // Firebase・node:crypto に依存しない(クライアントからも import でき、単体テストを node --test で直接実行できる)。
-// トークン生成・ハッシュ化は lib/inviteToken.ts(サーバー専用)。
 
-// 招待に付ける職種(users.category の初期値)。選べる値は会社ごと(lib/jobTypes.ts)。
-export type InviteCategory = string;
-
-// 発行時に選べる有効期限(日)
-export const INVITE_EXPIRY_DAYS = [1, 3, 7, 14, 30] as const;
-export const DEFAULT_INVITE_EXPIRY_DAYS = 7;
-
-// アカウント登録(/register)のパスワード長
-export const INVITE_PASSWORD_MIN = 8;
-export const INVITE_PASSWORD_MAX = 128;
+export const INVITATION_DAYS = 7;
 export const INVITE_NAME_MAX = 50;
+// 同じ招待への送信は、この間隔を空ける(連打・大量送信の防止)
+export const RESEND_INTERVAL_MS = 60_000;
+// 招待の作成と再送の合計の上限(管理者ごと・1時間)
+export const INVITE_SEND_LIMIT = { key: "invite-send", limit: 20, windowMs: 60 * 60_000 };
+
+export const ACCESS_LEVELS = ["member", "admin"] as const;
+export type InviteAccessLevel = (typeof ACCESS_LEVELS)[number];
 
 // 保存される状態。"expired" は保存せず、時刻から導出する。
-export type StoredInviteStatus = "pending" | "used" | "revoked";
+export type StoredInviteStatus = "pending" | "accepted" | "revoked";
 export type InviteStatus = StoredInviteStatus | "expired";
 
-export type InviteDoc = {
-  tokenHash: string;
-  email: string; // 招待先(小文字化して保存)
+export type InvitationDoc = {
+  email: string; // 小文字に正規化して保存
   organizationId: string;
   organizationName: string;
-  category: InviteCategory;
-  accessLevel: "member"; // 招待で作れるのは member のみ
-  status: StoredInviteStatus;
+  category: string;
+  accessLevel: InviteAccessLevel;
+  invitedBy: string; // 招待した管理者のuid
   createdAtMs: number;
-  createdBy: string; // 発行した管理者のuid
   expiresAtMs: number;
-  usedAtMs?: number;
-  usedBy?: string;
+  status: StoredInviteStatus;
+  lastAttemptAtMs: number; // 最後に招待・再送を受け付けた時刻(間隔の制限用)
+  lastSentAtMs: number | null; // 最後にメールを送った時刻(送っていなければ null)
+  sendCount: number;
+  acceptedAtMs?: number;
+  acceptedBy?: string;
   revokedAtMs?: number;
 };
-
-const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
-export function isValidTokenFormat(token: unknown): token is string {
-  return typeof token === "string" && TOKEN_RE.test(token);
-}
 
 // ---- メールアドレス ----
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function isValidEmail(v: unknown): v is string {
-  return typeof v === "string" && v.length <= 254 && EMAIL_RE.test(v.trim());
+  return typeof v === "string" && v.trim().length <= 254 && EMAIL_RE.test(v.trim());
 }
 
-// 比較用の正規化: 前後の空白を除き、小文字化するだけ(Gmailのドット等の正規化はしない)。
+// 前後の空白を除き、小文字化するだけ(Gmailのドット等の正規化はしない)。
 export function normalizeEmail(v: string): string {
   return v.trim().toLowerCase();
 }
@@ -54,145 +48,137 @@ export function normalizeEmail(v: string): string {
 export function emailsMatch(a: unknown, b: unknown): boolean {
   if (typeof a !== "string" || typeof b !== "string") return false;
   const x = normalizeEmail(a);
-  const y = normalizeEmail(b);
-  return x.length > 0 && x === y;
+  return x.length > 0 && x === normalizeEmail(b);
 }
 
-// 招待先の一部を伏せたヒント(例: a***@gmail.com)
-export function maskEmail(email: string): string {
-  const at = email.lastIndexOf("@");
-  if (at < 1) return "***";
-  return `${email[0]}***${email.slice(at)}`;
+// ---- 入力の検証 ----
+export function validateInvitationInput(
+  body: { email?: unknown; category?: unknown; accessLevel?: unknown },
+  jobTypes: readonly string[]
+): { ok: true; email: string; category: string; accessLevel: InviteAccessLevel } | { ok: false; error: string } {
+  if (!isValidEmail(body.email)) return { ok: false, error: "メールアドレスが正しくありません" };
+  if (typeof body.category !== "string" || !jobTypes.includes(body.category)) {
+    return { ok: false, error: "職種が正しくありません" };
+  }
+  if (!(ACCESS_LEVELS as readonly unknown[]).includes(body.accessLevel)) {
+    return { ok: false, error: "権限が正しくありません" };
+  }
+  return {
+    ok: true,
+    email: normalizeEmail(body.email),
+    category: body.category,
+    accessLevel: body.accessLevel as InviteAccessLevel,
+  };
+}
+
+export function parseMemberName(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const name = v.trim();
+  return name.length > 0 && name.length <= INVITE_NAME_MAX ? name : null;
 }
 
 // ---- 状態 ----
-// 優先順: revoked > used > expired > pending。想定外の保存値は安全側(使えない)に倒す。
-export function effectiveStatus(inv: InviteDoc, nowMs: number): InviteStatus {
-  if (inv.status === "revoked") return "revoked";
-  if (inv.status === "used") return "used";
+// 想定外の保存値は安全側(使えない)に倒す。
+export function effectiveStatus(inv: InvitationDoc, nowMs: number): InviteStatus {
+  if (inv.status === "accepted") return "accepted";
   if (inv.status !== "pending") return "revoked";
-  if (nowMs >= inv.expiresAtMs) return "expired";
-  return "pending";
+  return nowMs < inv.expiresAtMs ? "pending" : "expired";
 }
 
-export function canClaim(inv: InviteDoc, nowMs: number): boolean {
-  return effectiveStatus(inv, nowMs) === "pending";
-}
-
-// 管理者が操作(一覧・取り消し)できるのは自組織の招待のみ
+// 管理者が操作できるのは自組織の招待のみ
 export function belongsToOrg(inv: { organizationId?: unknown }, organizationId: string): boolean {
-  return (
-    typeof organizationId === "string" &&
-    organizationId.length > 0 &&
-    inv.organizationId === organizationId
-  );
+  return typeof organizationId === "string" && organizationId.length > 0 && inv.organizationId === organizationId;
 }
 
-export function parseExpiryDays(v: unknown): number | null {
-  if (v === undefined || v === null) return DEFAULT_INVITE_EXPIRY_DAYS;
-  return (INVITE_EXPIRY_DAYS as readonly number[]).includes(v as number) ? (v as number) : null;
+// その組織のメンバーなら招待できない(別の組織の所属はここでは拒否しない=管理者に知らせない)
+export function isAlreadyMember(userDoc: { organizationId?: unknown } | undefined, organizationId: string): boolean {
+  return !!userDoc && belongsToOrg(userDoc, organizationId);
 }
 
-export function isInviteCategory(v: unknown, jobTypes: readonly string[]): v is InviteCategory {
-  return typeof v === "string" && jobTypes.includes(v);
+export function canSendNow(lastAttemptAtMs: number | undefined, nowMs: number): boolean {
+  return !lastAttemptAtMs || nowMs - lastAttemptAtMs >= RESEND_INTERVAL_MS;
 }
 
-// 画面表示用(登録フォームのクライアント検証)
-export function passwordProblem(password: string): string | null {
-  if (password.length < INVITE_PASSWORD_MIN) return `パスワードは${INVITE_PASSWORD_MIN}文字以上にしてください`;
-  if (password.length > INVITE_PASSWORD_MAX) return `パスワードは${INVITE_PASSWORD_MAX}文字以内にしてください`;
-  return null;
+// 一度もログインしていないアカウント(招待で作ったもの)にだけ、パスワード設定のメールを送る。
+export function needsPasswordMail(account: { lastSignInTime?: string | null; disabled?: boolean }): boolean {
+  return !account.disabled && !account.lastSignInTime;
 }
 
 // ---- 招待の組み立て ----
-// 組織・権限・発行者はサーバー側の値だけから決める(クライアント入力は category / email / 期限のみ)。
-export function buildInviteDoc(args: {
-  tokenHash: string;
+// 組織・招待した人はサーバー側の値だけから決める。同じ組織・メールの招待は1件で、保留中なら更新する。
+export function buildInvitation(args: {
   email: string;
+  category: string;
+  accessLevel: InviteAccessLevel;
   organizationId: string;
   organizationName: string;
-  category: InviteCategory;
-  createdBy: string;
+  invitedBy: string;
   nowMs: number;
-  expiryDays: number;
-}): InviteDoc {
-  if (!args.createdBy) throw new Error("createdBy is required");
-  if (!isValidEmail(args.email)) throw new Error("invalid email");
+  existing?: InvitationDoc;
+}): InvitationDoc {
+  if (!args.invitedBy || !args.organizationId) throw new Error("invitedBy and organizationId are required");
+  const keep = args.existing?.status === "pending" ? args.existing : undefined;
   return {
-    tokenHash: args.tokenHash,
     email: normalizeEmail(args.email),
     organizationId: args.organizationId,
     organizationName: args.organizationName,
     category: args.category,
-    accessLevel: "member",
+    accessLevel: args.accessLevel,
+    invitedBy: args.invitedBy,
+    createdAtMs: keep?.createdAtMs ?? args.nowMs,
+    expiresAtMs: args.nowMs + INVITATION_DAYS * 86_400_000,
     status: "pending",
-    createdAtMs: args.nowMs,
-    createdBy: args.createdBy,
-    expiresAtMs: args.nowMs + args.expiryDays * 24 * 60 * 60 * 1000,
+    lastAttemptAtMs: args.nowMs,
+    lastSentAtMs: keep?.lastSentAtMs ?? null,
+    sendCount: keep?.sendCount ?? 0,
   };
 }
 
-// ---- 参加(accept)の判定 ----
+// ---- 参加の判定 ----
 export type AcceptContext = {
-  invite: InviteDoc | undefined;
-  accountEmail: string | undefined | null; // 認証済みアカウントのメール(Admin SDK getUser)
-  emailVerified: boolean; // Admin SDK getUser の emailVerified(トークンの古い値は使わない)
-  userDocExists: boolean; // すでに users/{uid} がある=組織に属している
+  invitation: InvitationDoc | undefined;
+  accountEmail: string | undefined | null; // Admin SDK getUser のメール
+  emailVerified: boolean; // Admin SDK getUser の値(トークンの古い値は使わない)
+  userDocExists: boolean; // すでに users/{uid} がある=組織に属している(1人1組織)
   nowMs: number;
 };
 
-// 失敗の理由は呼び出し側に返さない(汎用メッセージにするため、真偽だけ)。
 export function canAccept(ctx: AcceptContext): boolean {
-  const { invite } = ctx;
-  if (!invite) return false;
-  if (!ctx.emailVerified) return false;
-  if (ctx.userDocExists) return false;
-  if (!canClaim(invite, ctx.nowMs)) return false;
-  if (!emailsMatch(ctx.accountEmail, invite.email)) return false;
-  if (invite.accessLevel !== "member") return false;
-  if (typeof invite.organizationId !== "string" || invite.organizationId.trim() === "") return false;
-  return true;
+  const inv = ctx.invitation;
+  if (!inv || !ctx.emailVerified || ctx.userDocExists) return false;
+  if (effectiveStatus(inv, ctx.nowMs) !== "pending") return false;
+  if (!emailsMatch(ctx.accountEmail, inv.email)) return false;
+  if (!(ACCESS_LEVELS as readonly string[]).includes(inv.accessLevel)) return false;
+  return typeof inv.organizationId === "string" && inv.organizationId.trim() !== "";
 }
 
-// 参加で作る users ドキュメント。組織・分類・権限・発行者は招待から決め、
-// 表示名とメールは認証済みアカウントから取る。リクエストの入力は一切受け取らない。
-export function buildInvitedUserDoc(
-  inv: Pick<InviteDoc, "organizationId" | "organizationName" | "category" | "createdBy">,
-  account: { displayName?: string | null; email: string },
-  now: Date
-) {
-  const fallback = account.email.split("@")[0] || "メンバー";
-  const name = (account.displayName ?? "").trim().slice(0, INVITE_NAME_MAX) || fallback.slice(0, INVITE_NAME_MAX);
+// 参加で作る users ドキュメント。組織・職種・権限は招待の値だけ。本人の入力は名前だけ。
+export function buildInvitedUserDoc(inv: InvitationDoc, name: string, email: string, now: Date) {
   return {
     name,
-    email: account.email,
+    email,
     organizationId: inv.organizationId,
     organizationName: inv.organizationName,
     category: inv.category,
-    accessLevel: "member" as const,
+    accessLevel: inv.accessLevel,
     createdAt: now,
-    createdBy: inv.createdBy, // 招待を発行した管理者のuid
+    createdBy: inv.invitedBy,
   };
 }
 
-// ---- 戻り先・貼り付けURLの検証(外部サイトへ移動させない) ----
-// 登録・ログイン後の戻り先は、このサイト内の /join/<トークン> だけを許可する。
-export function isSafeJoinReturnPath(p: unknown): p is string {
-  return typeof p === "string" && /^\/join\/[A-Za-z0-9_-]{43}$/.test(p);
-}
-
-// 待機画面の貼り付け欄: 「/join/<トークン> のURL」または「トークンそのもの」からトークンを取り出す。
-// URLのホストは見ず(取り出すのはトークンだけ)、移動先は呼び出し側が常にサイト内の /join/<トークン> に組み立てる。
-export function extractInviteToken(input: string): string | null {
-  const s = input.trim();
-  if (isValidTokenFormat(s)) return s;
-  let url: URL;
-  try {
-    url = new URL(s);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  const m = /^\/join\/([A-Za-z0-9_-]{43})\/?$/.exec(url.pathname);
-  return m ? m[1] : null;
+// 管理者がコピーして本人に送る案内文。秘密の値(パスワード・トークン)は含めない。
+export function invitationGuide(appUrl: string, email: string): string {
+  return [
+    "SpotBase に招待しました。",
+    "",
+    `アプリ: ${appUrl}/login`,
+    `ログインに使うメールアドレス: ${email}`,
+    "",
+    "手順:",
+    "1. 初めての方は、届いたメールのリンクからパスワードを設定してください。",
+    "2. 上のアドレスを開いて、このメールアドレスでログインしてください。",
+    "3. 「招待が届いています」の画面で名前を入力し、「参加する」を押してください。",
+    "",
+    "メールが届かない場合や、パスワードが分からない場合は、ログイン画面の「パスワードをお忘れの方はこちら」から、このメールアドレスでパスワードを再設定してください(迷惑メールフォルダもご確認ください)。",
+  ].join("\n");
 }
