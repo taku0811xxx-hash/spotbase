@@ -4,6 +4,7 @@ import type { VerifiedProfile } from "@/lib/auth/verifyRequest";
 import { timed } from "@/lib/perf";
 import { contactHistory } from "@/lib/contactModel";
 import { isLiveSite } from "@/lib/trashModel";
+import { reactionSummaries } from "@/lib/reactionServer";
 import {
   canReadRecord, changeVersion, recordDetail, recordTitles, TITLE_SOURCE_FIELDS, type Viewer,
 } from "@/lib/recordView";
@@ -29,7 +30,9 @@ export async function readTitles(who: Viewer, siteId: string) {
   const version = await readVersion(who, siteId);
   if (!(await liveSite(who, siteId))) return { version, records: [] };
   const snap = await timed("records.titles", siteQuery(who, siteId).select(...TITLE_SOURCE_FIELDS).get(), (s) => s.size);
-  return { version, records: recordTitles(snap.docs.map((d) => ({ id: d.id, data: d.data() })), who) };
+  const records = recordTitles(snap.docs.map((d) => ({ id: d.id, data: d.data() })), who);
+  const reactions = await timed("records.reactions", reactionSummaries(who, records.map((r) => r.id)), (m) => m.size);
+  return { version, records: records.map((r) => ({ ...r, reactions: reactions.get(r.id) })) };
 }
 
 export async function readContactHistory(who: Viewer, siteId: string) {

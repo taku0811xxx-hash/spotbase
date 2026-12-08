@@ -61,6 +61,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 対応履歴へのアクション(pro専用)。秘匿の記録の分を含むため、クライアントからの読み書きは全面禁止。
+    // 記録を読めるかを確かめる API だけが扱う。
+    match /record_reactions/{reactionId} {
+      allow read, write: if false;
+    }
+
     function isAdmin() {
       return requesterProfile().accessLevel == "admin";
     }

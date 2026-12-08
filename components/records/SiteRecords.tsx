@@ -9,7 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import type { Pin } from "@/lib/pins";
 import {
   cachedRecordList, deleteRecord, fetchContactHistory, fetchRecordDetail, fetchRecordList, fetchRecordVersion, listProductions,
-  RECORDS_CHANGED_EVENT, type Production, type RecordDetail, type RecordList, type RecordTitle,
+  RECORDS_CHANGED_EVENT, cacheReactions, sendReaction, type Production, type RecordDetail, type RecordList, type RecordTitle,
 } from "@/lib/records";
 import type { ContactEntry } from "@/lib/contactModel";
 import { kindLabel } from "@/lib/recordKinds";
@@ -18,6 +18,9 @@ import RecordForm from "./RecordForm";
 import RecordDetailView from "./RecordDetailView";
 import ContactHistory from "./ContactHistory";
 import { offerUndo } from "@/lib/trash";
+import RecordReactions from "./RecordReactions";
+import Toast, { type ToastState } from "@/components/Toast";
+import { applyReaction, NO_REACTIONS, summarizeReactions, type ReactionSummary, type ReactionType } from "@/lib/reactionModel";
 
 export default function SiteRecords({ pin }: { pin: Pin }) {
   const { user, profile } = useAuth();
@@ -28,6 +31,9 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
   const [opened, setOpened] = useState<Record<string, RecordDetail | null>>({}); // null は取得中
   const [contacts, setContacts] = useState<{ entries: ContactEntry[] | null } | null>(null);
 
+  const [toast, setToast] = useState<ToastState>(null);
+  const [pending, setPending] = useState<Record<string, boolean>>({}); // 反応を送信中の記録
+  const [ticks, setTicks] = useState<Record<string, number>>({}); // 反応の一覧を取り直す合図
   const [stale, setStale] = useState(false); // 開いている詳細があるので、差し替えを待っている
   // 非同期の処理から、今の表示内容を参照する
   const view = useRef({ list, reading: false });
@@ -79,8 +85,7 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
     const cached = cachedRecordList(pin.id) ?? null;
     setList(cached);
     view.current = { list: cached, reading: false };
-    if (cached) listProductions().then(setProductions).catch(() => {}); // 無ければ check が一緒に取る
-    check();
+    load(false); // 版が同じでも、反応の数は変わりうるので取り直す
     const own = () => refresh(openRef.current.ids, openRef.current.contacts);
     const timer = setInterval(check, 60_000); // 非表示の間は check が何もしない
     window.addEventListener("focus", check);
@@ -92,7 +97,32 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener(RECORDS_CHANGED_EVENT, own);
     };
-  }, [user, pin.id, check, refresh]);
+  }, [user, pin.id, check, refresh, load]);
+
+  const setSummary = (id: string, reactions: ReactionSummary) => {
+    cacheReactions(pin.id, id, reactions);
+    setList((l) => l && { ...l, records: l.records.map((r) => (r.id === id ? { ...r, reactions } : r)) });
+  };
+
+  // 先に画面へ反映し、失敗したら元に戻す
+  async function react(r: RecordTitle, type: ReactionType, on: boolean, note = "") {
+    if (!user || pending[r.id]) return false;
+    const before = r.reactions ?? NO_REACTIONS;
+    setPending((p) => ({ ...p, [r.id]: true }));
+    setSummary(r.id, applyReaction(before, type, on));
+    try {
+      const next = await sendReaction(r.id, type, on, note);
+      setSummary(r.id, summarizeReactions(next.entries, user.uid));
+      setTicks((t) => ({ ...t, [r.id]: (t[r.id] ?? 0) + 1 }));
+      return true;
+    } catch (err) {
+      setSummary(r.id, before);
+      setToast({ type: "error", message: err instanceof Error ? err.message : "反映できませんでした" });
+      return false;
+    } finally {
+      setPending((p) => ({ ...p, [r.id]: false }));
+    }
+  }
 
   const drop = (id: string) => setOpened((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== id)));
 
@@ -144,6 +174,7 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
   return (
     <div className="space-y-3">
       <button type="button" className="sb-btn w-full" onClick={() => setForm({})}>＋ この場所に記録を追加</button>
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {list === null && !error && <p className="text-ink-sub">読み込み中...</p>}
       {stale && (
@@ -157,6 +188,8 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
       {list?.records.map((r) => {
         const detail = opened[r.id];
         const open = r.id in opened;
+        const reactions = r.reactions ?? NO_REACTIONS;
+        const own = r.mine;
         return (
           <article key={r.id} id={`record-${r.id}`} className="sb-card space-y-2 p-3">
             <div className="flex items-center gap-2">
@@ -165,7 +198,19 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
                 <span className="font-bold tabular-nums">{r.visitDate}</span>
                 {" / "}{kindLabel(r.kind)}{" / "}{productionName(r)}{" / "}
                 {r.authorName}{r.authorJobType && `(${r.authorJobType})`}
+                {reactions.outdated > 0 && (
+                  <span className={`ml-2 inline-flex items-center gap-1 rounded-full border px-2 text-sm font-bold ${
+                    reactions.myOutdated ? "border-alert-line bg-alert-line text-white" : "border-alert-line bg-alert-bg text-alert-text"}`}>
+                    <Icon name="warning" />指摘あり
+                  </span>
+                )}
               </p>
+              <button type="button" disabled={own || pending[r.id]} aria-pressed={reactions.myHelpful}
+                aria-label={`役に立った ${reactions.helpful}件`} title={own ? "自分の記録には押せません" : "役に立った"}
+                className={`sb-btn shrink-0 gap-1 !px-3 tabular-nums ${reactions.myHelpful ? "!bg-accent !text-white" : ""}`}
+                onClick={() => react(r, "helpful", !reactions.myHelpful)}>
+                <Icon name="thumb_up" />{reactions.helpful}
+              </button>
               <button type="button" className="sb-btn shrink-0" aria-expanded={open} onClick={() => toggle(r.id)}>
                 {open ? "閉じる" : "詳細"}
               </button>
@@ -174,6 +219,9 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
             {detail && (
               <>
                 <RecordDetailView record={detail} />
+                <RecordReactions recordId={r.id} uid={user?.uid ?? ""} summary={reactions} tick={ticks[r.id] ?? 0}
+                  pending={!!pending[r.id]} onSummary={(s) => setSummary(r.id, s)}
+                  onOutdated={(on, note) => react(r, "outdated", on, note)} />
                 {canModify(detail) && (
                   <div className="flex gap-2">
                     <button type="button" className="sb-btn" onClick={() => setForm({ record: detail })}>編集</button>

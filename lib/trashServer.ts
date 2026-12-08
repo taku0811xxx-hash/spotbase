@@ -64,11 +64,15 @@ export async function purgeItem(organizationId: string, type: TrashType, id: str
     snap.docs.forEach((d) => children.push({ ref: d.ref, data: { ...d.data(), ...d.data().before } }));
   if (type === "record") {
     add(await own("record_revisions", "recordId", id));
+    add(await own("record_reactions", "recordId", id));
   } else if (type === "pin") {
     const sources = (await own("pins", "mergedInto", id)).docs;
     for (const siteId of [id, ...sources.map((d) => d.id)]) {
       const records = await own("visit_records", "siteId", siteId);
-      for (const r of records.docs) add(await own("record_revisions", "recordId", r.id));
+      for (const r of records.docs) {
+        add(await own("record_revisions", "recordId", r.id));
+        add(await own("record_reactions", "recordId", r.id));
+      }
       add(records);
       add(await own("site_annotations", "pinId", siteId));
       add(await own("pin_revisions", "pinId", siteId));

@@ -17,7 +17,7 @@ const doc = (id, over = {}) => ({ id, data: {
 test("一覧: タイトル行の項目だけを返し、詳細の項目は返さない", () => {
   const [row] = recordTitles([doc("1")], member);
   assert.deepEqual(Object.keys(row).sort(),
-    ["authorJobType", "authorName", "id", "kind", "productionId", "productionName", "secret", "visitDate"]);
+    ["authorJobType", "authorName", "id", "kind", "mine", "productionId", "productionName", "secret", "visitDate"]);
   assert.equal(JSON.stringify(row).includes("の秘密"), false);
 });
 test("コピーの選択肢: 秘匿は本人と管理者だけ。削除と他組織は出ない。新しい順", () => {
