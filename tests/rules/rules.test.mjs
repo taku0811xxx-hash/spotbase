@@ -564,12 +564,17 @@ test("pins: 同じ組織なら職種が違っても読める・一覧できる�
   await assertFails(bob.collection("pins").where("organizationId", "==", "orgA").get());
   await assertFails(bob.doc("pins/p1").update({ dispatchCount: 1 }));
 });
-test("pins: 削除は管理者のみ", async () => {
-  await seedPin();
-  for (const uid of ["alice", "carol", "bob"]) {
-    await assertFails(env.authenticatedContext(uid).firestore().doc("pins/p1").delete());
+test("pins: クライアントからは管理者も削除できず、削除の項目も書けない(サーバーだけ)", async () => {
+  await env.withSecurityRulesDisabled((ctx) =>
+    ctx.firestore().doc("pins/p1").set({ organizationId: "orgA", category: "記者", name: "n", lat: 35, lng: 139 }));
+  for (const uid of ["alice", "admin", "bob"]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(db.doc("pins/p1").delete());
+    for (const key of ["deletedAt", "deletedBy", "deletedByName", "purgeStartedAt"]) {
+      await assertFails(db.doc("pins/p1").update({ [key]: "x" }));
+    }
+    await assertFails(db.doc("pins/trashed-new").set({ organizationId: "orgA", deletedAt: "x" }));
   }
-  await assertSucceeds(env.authenticatedContext("admin").firestore().doc("pins/p1").delete());
 });
 test("pins: 基本情報はクライアントから直接は書き換えられない(サーバーが履歴を残して更新する)", async () => {
   await seedPin();
@@ -808,5 +813,33 @@ test("site_record_changes: 同じ組織でも、他の組織でも、クライ�
     const ref = env.authenticatedContext(uid).firestore().doc("site_record_changes/s1");
     await assertFails(ref.get());
     await assertFails(ref.set({ organizationId: "orgA", openAt: 2 }));
+  }
+});
+
+// ================= ゴミ箱と統合の控え =================
+test("ゴミ箱: 削除済みの記録は本人と管理者だけ。秘匿のまま。他の組織は読めず、誰も書けない", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const base = { organizationId: "orgA", siteId: "p1", authorUid: "alice", deletedAt: new Date(), deletedBy: "alice" };
+    await ctx.firestore().doc("visit_records/trashed-open").set({ ...base, visibility: "org" });
+    await ctx.firestore().doc("visit_records/trashed-secret").set({ ...base, visibility: "secret" });
+  });
+  for (const id of ["trashed-open", "trashed-secret"]) {
+    const ref = (uid) => env.authenticatedContext(uid).firestore().doc(`visit_records/${id}`);
+    await assertSucceeds(ref("alice").get());
+    await assertSucceeds(ref("admin").get());
+    await assertFails(ref("carol").get());
+    await assertFails(ref("bob").get());
+    await assertFails(ref("alice").update({ deletedAt: null }));
+    await assertFails(ref("admin").delete());
+  }
+});
+test("merge_logs: 管理者を含め、クライアントは読み書きできない", async () => {
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc("merge_logs/m1").set({ organizationId: "orgA" }));
+  for (const uid of ["alice", "admin", "bob"]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(db.doc("merge_logs/m1").get());
+    await assertFails(db.collection("merge_logs").where("organizationId", "==", "orgA").get());
+    await assertFails(db.doc("merge_logs/m2").set({ organizationId: "orgA" }));
+    await assertFails(db.doc("merge_logs/m1").delete());
   }
 });

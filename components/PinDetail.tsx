@@ -5,11 +5,11 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
-import { deleteAnnotationsForPin } from "@/lib/siteAnnotations";
 import { deletePin, type Pin, type PinDrawing, type PinExif } from "@/lib/pins";
 import { APP_MODE } from "@/lib/config";
 import { StorageFileLink, StorageImage } from "./StorageFile";
 import ConfirmDialog from "./ConfirmDialog";
+import { offerUndo } from "@/lib/trash";
 const SitePreviewSheet = dynamic(() => import("./SitePreview/SitePreviewSheet"), { ssr: false });
 import Toast, { type ToastState } from "./Toast";
 
@@ -332,15 +332,8 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
   async function handleDelete() {
     setDeleting(true);
     try {
-      // 描き込みの後始末はピン削除より先に(削除後は親ピンの確認ができず権限判定が通らないため)。ベストエフォート。
-      if (APP_MODE === "pro" && user && profile && pin.organizationId) {
-        await deleteAnnotationsForPin(
-          pin.id,
-          { organizationId: pin.organizationId, category: pin.category, isAdmin: profile.accessLevel === "admin" },
-          { uid: user.uid }
-        );
-      }
       await deletePin(pin.id);
+      offerUndo("pin", pin.id);
       if (onDeleted) {
         onDeleted();
       } else {
@@ -359,7 +352,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       <ConfirmDialog
         open={deleteConfirmOpen}
-        title="この現場情報を削除しますか?"
+        title="この現場情報を削除しますか?(ゴミ箱に移ります)"
         summary={[{ label: "現場名", value: pin.name }]}
         confirmLabel="削除する"
         submitting={deleting}

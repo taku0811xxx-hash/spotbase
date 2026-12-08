@@ -168,21 +168,3 @@ export async function deleteAnnotation(id: string) {
 export function canDeleteAnnotation(a: SiteAnnotation, actor: { uid: string; isAdmin: boolean }) {
   return actor.isAdmin || a.createdBy === actor.uid;
 }
-
-// ピン削除時の後始末(ベストエフォート)。削除できるのは作成者か管理者のみのため、
-// 他人の描き込みが残る場合は孤立したまま残す。孤立した描き込みは pinId で引くため、
-// どの画面・集計にも現れない(バックアップには残る)。
-export async function deleteAnnotationsForPin(
-  pinId: string, scope: AnnotationScope, actor: { uid: string }
-): Promise<void> {
-  try {
-    const snap = await getDocs(buildQuery(pinId, scope, !scope.isAdmin));
-    await Promise.allSettled(
-      snap.docs
-        .filter((d) => scope.isAdmin || d.data().createdBy === actor.uid)
-        .map((d) => deleteDoc(d.ref))
-    );
-  } catch {
-    // ルール未デプロイ等でも、ピン削除自体は妨げない
-  }
-}

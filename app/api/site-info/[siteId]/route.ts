@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ siteId: s
     const pin = (await tx.get(db.collection("pins").doc(siteId))).data();
     const info = (await tx.get(infoRef)).data();
     const proposal = (await tx.get(proposalRef)).data();
-    if (!pin || pin.organizationId !== organizationId || pin.mergedInto) return fail(404, "現場が見つかりません");
+    if (!pin || pin.organizationId !== organizationId || pin.mergedInto || pin.deletedAt) return fail(404, "現場が見つかりません");
     const suggested = proposal?.organizationId === organizationId ? proposal.sections?.[section] : undefined;
 
     const dropProposal = () => {

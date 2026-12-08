@@ -25,6 +25,7 @@ const ORG_SCOPED_COLLECTIONS = [
   "site_proposals",
   "ai_usage_logs",
 ];
+// merge_logs は含めない: 統合の取り消しに使う30日間の控えで、復元先のデータがあってこそ意味を持つため。
 // survey_responses も同じ理由で含めない(運営者あてのアンケート回答。組織のデータではない)。
 // contact_inquiries / contact_rate_limits は含めない: 組織のデータではなく運営者あての問い合わせで、
 // 各社の管理者がダウンロードするバックアップに入れてはいけないため。

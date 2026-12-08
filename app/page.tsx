@@ -24,6 +24,7 @@ import { geocodeQuery } from "@/lib/geocode";
 import { findWideRoadsNear, findStoppableRoadsNear, type RoadSuggestion } from "@/lib/roads";
 import SearchBar from "@/components/SearchBar";
 import PinDetail from "@/components/PinDetail";
+import { DATA_CHANGED_EVENT } from "@/lib/trash";
 import SearchLocationPanel from "@/components/SearchLocationPanel";
 import Logo from "@/components/Logo";
 import HeaderNav from "@/components/HeaderNav";
@@ -757,6 +758,14 @@ export default function Home() {
     };
   }, [authLoading, user, profile, gpsTracking]);
 
+  // 削除の取り消しなどの後に、場所を取り直す(pro)
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    const reload = () => setReloadKey((k) => k + 1);
+    window.addEventListener(DATA_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, reload);
+  }, []);
+
   useEffect(() => {
     if (authLoading) return;
     // photoモード("ここトレ！")では、pro向けの"pins"コレクションには一切アクセスしない
@@ -833,7 +842,7 @@ export default function Home() {
         setLoading(false);
       })
       .finally(() => setLoading(false));
-  }, [authLoading, user, profile, router]);
+  }, [authLoading, user, profile, router, reloadKey]);
 
   // 「ここトレ！」(photoモード)専用: "photo_spots"コレクションのみを取得する。
   // pro向けの上のuseEffect("pins"コレクション)とは完全に独立しており、互いのデータには触れない。

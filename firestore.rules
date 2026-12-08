@@ -54,20 +54,21 @@ service cloud.firestore {
       return requesterProfile().accessLevel == "admin";
     }
 
-    // 場所: 閲覧は同じ組織の全員(職種は権限に使わない)。削除は管理者のみ。
+    // 場所: 閲覧は同じ組織の全員(職種は権限に使わない)。削除はサーバー経由で管理者のみ。
     // 基本情報はクライアントから直接書き換えられない(PATCH /api/pins/[pinId] が履歴を残して更新する。
     // 一覧は lib/pinFields.ts と合わせる)。AI提案のキャッシュ等はクライアントから更新できる。
     match /pins/{pinId} {
       allow read: if sameOrg(resource.data);
       allow create: if isSignedIn() && sameOrg(request.resource.data) &&
-        !request.resource.data.keys().hasAny(['aliases', 'mergedInto']);
+        !request.resource.data.keys().hasAny(['aliases', 'mergedInto', 'deletedAt', 'deletedBy', 'deletedByName', 'purgeStartedAt']);
       allow update: if sameOrg(resource.data) && keepsOrg() &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'parentLocation', 'name', 'address', 'lat', 'lng', 'parkingInfo', 'shootingSpots',
           'ipTransmissionInfo', 'fpuInfo', 'hazards', 'photoPaths', 'parkingPhotoPaths',
           'shootingPhotoPaths', 'hazardPhotoPaths', 'drawings', 'category', 'recordedBy', 'recordedAt',
-          'aliases', 'mergedInto', 'mergedAt', 'mergedBy']);
-      allow delete: if sameOrg(resource.data) && isAdmin();
+          'aliases', 'mergedInto', 'mergedAt', 'mergedBy', 'deletedAt', 'deletedBy', 'deletedByName', 'purgeStartedAt']);
+      // 削除はゴミ箱への移動(DELETE /api/pins/[pinId])だけ。完全削除もサーバーが行う。
+      allow delete: if false;
     }
 
     // 場所の基本情報の変更履歴。書き込みはサーバーだけ。
@@ -124,6 +125,11 @@ service cloud.firestore {
 
     // 場所ごとの記録の最終更新時刻。秘匿の記録の更新時刻を含むため、サーバー専用。
     match /site_record_changes/{siteId} {
+      allow read, write: if false;
+    }
+
+    // 場所の統合の控え(取り消し用)。サーバー専用。
+    match /merge_logs/{logId} {
       allow read, write: if false;
     }
 

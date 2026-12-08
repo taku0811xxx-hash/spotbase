@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
+import UndoToast from "@/components/UndoToast";
 import ProProfileGate from "@/components/ProProfileGate";
 import PhotoAuthErrorToast from "@/components/PhotoAuthErrorToast";
 import { APP_MODE, APP_MODE_META } from "@/lib/config";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           {APP_MODE === "photo" && <PhotoAuthErrorToast />}
           <ProProfileGate />
+          {APP_MODE === "pro" && <UndoToast />}
         </AuthProvider>
       </body>
     </html>

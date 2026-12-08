@@ -1,6 +1,5 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -13,6 +12,8 @@ import {
 import { db } from "./firebase";
 import { prefetchSiteOverview } from "./siteOverview/prefetch";
 import { shouldPrefetch, type PinSaveRoute } from "./siteOverview/prefetchPolicy";
+import { APP_MODE } from "./config";
+import { isListedPlace } from "./trashModel";
 import { authFetch } from "./authFetch";
 import { uploadSiteFile } from "./orgStorage";
 
@@ -113,6 +114,7 @@ export type Pin = {
   aiProposal?: AiProposal; // AI生成提案のキャッシュ
   aliases?: string[]; // 統合した場所の名前・住所(検索用)
   mergedInto?: string; // 統合先。値があれば一覧に出さない(論理削除)
+  deletedAt?: Timestamp | null; // ゴミ箱。値があれば一覧に出さない(書き込みは API だけ)
 };
 
 const PINS_COLLECTION = "pins";
@@ -348,10 +350,11 @@ export async function updatePin(pinId: string, input: UpdatePinInput, route?: Pi
   }
 }
 
+// ゴミ箱に移す(管理者のみ)。写真・記録・現場メモは消さない。
 export async function deletePin(pinId: string) {
-  // 写真本体(Storage)は残るが、MVP段階では削除処理は省略している。
-  // 運用が本格化したらStorage側のクリーンアップも検討すること。
-  await deleteDoc(doc(db, PINS_COLLECTION, pinId));
+  if (APP_MODE !== "pro") throw new Error("この操作はできません"); // photo は API を持たない
+  const res = await authFetch(`/api/pins/${encodeURIComponent(pinId)}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("削除に失敗しました");
 }
 
 // 一覧取得: 同じ組織の全員が全件を読める。ルールの反映前(分類一致が必要な旧ルール)でも
@@ -371,13 +374,15 @@ export async function getAllPins(scope: {
   }
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<Pin, "id">) }))
-    .filter((p) => !p.mergedInto);
+    .filter(isListedPlace);
 }
 
 export async function getPin(id: string): Promise<Pin | null> {
   const snap = await getDoc(doc(db, PINS_COLLECTION, id));
   if (!snap.exists()) return null;
-  return { id: snap.id, ...(snap.data() as Omit<Pin, "id">) };
+  const pin = { id: snap.id, ...(snap.data() as Omit<Pin, "id">) };
+  // 削除済みは無いものとして扱う。統合した場所は、統合先へ案内するために返す
+  return pin.deletedAt && !pin.mergedInto ? null : pin;
 }
 
 // 地名・住所・現場名でのシンプルな部分一致検索(クライアント側フィルタ)

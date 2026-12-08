@@ -72,7 +72,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   メンバーは管理者画面(`/admin/users`)から発行、または招待リンク(`invites`、`/join/[token]`)。
   最初の組織と管理者は `scripts/bootstrap-admin.mjs`。状態管理は `components/AuthProvider.tsx`。
 - 閲覧範囲: 他組織は見えない。`pins` / `site_annotations` は同じ組織の全員(職種は権限に使わない)。
-  場所の削除は管理者のみ。基本情報の編集は `PATCH /api/pins/[pinId]` 経由(`pin_revisions` に履歴)。
+  場所の削除は管理者のみ。削除(記録・場所・作品)はゴミ箱への移動(`deletedAt`。API だけが書く)で、読む側は必ず除外する
+  (`lib/trashModel.ts`)。復元と完全削除は `lib/trashServer.ts`。基本情報の編集は `PATCH /api/pins/[pinId]` 経由(`pin_revisions` に履歴)。
   `dispatch_records` は従来の分類一致のまま。
   正確な条件は `firestore.rules`。
 - `users.category` は「職種」。会社ごとの一覧は `org_settings`(サーバー専用)で管理者が編集する。
@@ -86,7 +87,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   一覧は `GET /api/productions`。
 - 現場情報: `site_info`(人が確定した項目。版番号で競合を検出)/ `site_info_revisions` / `site_proposals`(AIの案)/
   `ai_usage_logs`。AI要約は手動(`/api/site-summary/[siteId]`)。公開の記録だけを使い、座標は送らない。
-- 場所の統合は管理者の `/api/admin/places/merge`。元の場所は `mergedInto` で論理削除(Storage は動かさない)。
+- 場所の統合は管理者の `/api/admin/places/merge`。元の場所は `mergedInto` と `deletedAt` で論理削除(Storage は動かさない)。
+  30日以内は取り消せる(控えは `merge_logs`。サーバー専用)。
 - 道路検索は `/api/roads`、pro の逆ジオコーディングは `/api/geocode` 経由(ブラウザから直接呼ばない)。
 - 現場(`pins`)、出動記録(`dispatch_records`)。旧 `field_notes` / `field_records` / `spot_reports` / `activity_logs` は廃止(ルールで全拒否)。
 - 出動記録から現場(`pins`)は自動で作らない。出動記録の詳細の「現場記録を下書き」が `/api/dispatch-record-draft` で共通項目を下書きし、本人が記録フォームで保存する。

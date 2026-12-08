@@ -1,5 +1,5 @@
 // 場所の名寄せと統合(外部依存なし。しきい値は呼び出し側が lib/placeConfig.ts から渡す)。
-type Place = { id: string; name: string; lat: number; lng: number; aliases?: string[]; mergedInto?: string | null };
+type Place = { id: string; name: string; lat: number; lng: number; aliases?: string[]; mergedInto?: string | null; deletedAt?: unknown };
 
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180;
@@ -27,7 +27,7 @@ export function findSimilarPlaces<T extends Place>(
   opts: { meters: number; similarity: number }
 ): { place: T; meters: number | null }[] {
   return places
-    .filter((p) => p.id !== target.id && !p.mergedInto)
+    .filter((p) => p.id !== target.id && !p.mergedInto && !p.deletedAt)
     .map((p) => ({
       place: p,
       meters: target.position ? Math.round(distanceMeters(p, target.position)) : null,
@@ -71,7 +71,7 @@ export const EMPTY_MERGE_SELECTION: MergeSelection = { target: "", source: "", a
 export type MergeOption<T> = { place: T; meters: number | null; reasons: ("距離" | "名前")[] };
 
 export const mergeablePlaces = <T extends MergePlace>(places: readonly T[], organizationId: string): T[] =>
-  places.filter((p) => p.organizationId === organizationId && !p.mergedInto)
+  places.filter((p) => p.organizationId === organizationId && !p.mergedInto && !p.deletedAt)
     .sort((a, b) => a.name.localeCompare(b.name, "ja"));
 
 // 候補の条件は findSimilarPlaces のまま。別名はどちらの側にあっても比べる(両方向で判定する)。
@@ -81,7 +81,7 @@ export function relatedPlaces<T extends MergePlace>(places: readonly T[], select
   const forward = new Set(search(selected, places).map((c) => c.place.id));
   const named = (a: T, b: T) => [b.name, ...(b.aliases ?? [])].some((n) => nameSimilarity(n, a.name) >= opts.similarity);
   return places
-    .filter((p) => p.id !== selected.id && !p.mergedInto && (forward.has(p.id) || search(p, [selected]).length > 0))
+    .filter((p) => p.id !== selected.id && !p.mergedInto && !p.deletedAt && (forward.has(p.id) || search(p, [selected]).length > 0))
     .map((place) => {
       const meters = Math.round(distanceMeters(place, selected));
       const reasons: MergeOption<T>["reasons"] = [];
