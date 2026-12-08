@@ -382,7 +382,10 @@ body.sb-pro {
     color: var(--color-ink);
     text-align: left;
   }
-  .sb-menu-item:hover { background: var(--color-wash); }
+  .sb-menu-item { gap: 12px; }
+  .sb-menu-item:hover, .sb-menu-item:focus-visible { background: var(--color-wash); }
+  .sb-menu-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  .sb-menu-item[aria-current="page"] { background: var(--color-wash); box-shadow: inset 4px 0 0 var(--color-accent); font-weight: 700; }
 
   /* 現場情報カードの小さいボタン。タッチでは40px以上、PCは下で詰める */
   .sb-info-btn {
