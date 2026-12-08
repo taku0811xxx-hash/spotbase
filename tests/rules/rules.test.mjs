@@ -70,6 +70,21 @@ for (const uid of [null, "alice", "admin", "bob"]) {
     await assertFails(db.doc("invites/i1").delete());
   });
 }
+for (const uid of [null, "alice", "admin", "bob", "noorg-nodoc"]) {
+  test(`invitations: ${uid ?? "未ログイン"}は読み書きすべて不可(同組織・他組織・招待された本人も含む)`, async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("invitations/v1").set({ organizationId: "orgA", email: "alice@example.com", status: "pending" });
+    });
+    const db = (uid ? env.authenticatedContext(uid, { email: "alice@example.com", email_verified: true }) : env.unauthenticatedContext()).firestore();
+    await assertFails(db.doc("invitations/v1").get());
+    await assertFails(db.collection("invitations").get());
+    await assertFails(db.collection("invitations").where("organizationId", "==", "orgA").get());
+    await assertFails(db.collection("invitations").where("email", "==", "alice@example.com").get());
+    await assertFails(db.doc("invitations/v2").set({ organizationId: "orgA", email: "alice@example.com" }));
+    await assertFails(db.doc("invitations/v1").update({ accessLevel: "admin" }));
+    await assertFails(db.doc("invitations/v1").delete());
+  });
+}
 test("回帰: users は本人/同組織のみ読める・書込不可", async () => {
   const a = env.authenticatedContext("alice").firestore();
   await assertSucceeds(a.doc("users/alice").get());
@@ -395,12 +410,11 @@ test("site_annotations: 作成者でも一般ユーザーが他人の描き込�
 });
 
 // users ドキュメントを、実際の作成経路と同じ形で用意して描き込みを作成できることを確認する。
-const invite = { organizationId: "orgA", organizationName: "A", category: "記者", createdBy: "admin" };
+const invite = { organizationId: "orgA", organizationName: "A", category: "記者", accessLevel: "member", invitedBy: "admin" };
 const userShapes = {
-  "招待で参加(表示名あり)": buildInvitedUserDoc(invite, { displayName: " 招待 太郎 ", email: "i@example.com" }, new Date()),
-  "招待で参加(表示名なし)": buildInvitedUserDoc(invite, { displayName: null, email: "noname@example.com" }, new Date()),
-  // app/api/admin/create-user/route.ts が書く形
-  "create-userで作成": { name: "作成 花子", email: "c@example.com", organizationId: "orgA", organizationName: "A", category: "記者", accessLevel: "member", createdAt: new Date() },
+  "招待で参加": buildInvitedUserDoc(invite, "招待 太郎", "i@example.com", new Date()),
+  // scripts/bootstrap-admin.mjs などが書く形(createdBy なし)
+  "管理スクリプトで作成": { name: "作成 花子", email: "c@example.com", organizationId: "orgA", organizationName: "A", category: "記者", accessLevel: "member", createdAt: new Date() },
 };
 for (const [label, userDoc] of Object.entries(userShapes)) {
   test(`site_annotations: ${label}のユーザーは作成・確認できる`, async () => {

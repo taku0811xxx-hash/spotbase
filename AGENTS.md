@@ -20,18 +20,17 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 - `walk`: 型と設定だけがある(`lib/config.ts`)。製品としての実装状況は未確認。
 - **同じリポジトリと同じ Firebase プロジェクトを共有する。** ルールや共有コードの変更は両方に影響する。
 - 分岐は `NEXT_PUBLIC_APP_MODE`(ビルド時固定。`APP_MODE` / `getAppMode()`。未設定・不正値は `pro`)。
-- `scripts/build-photo.mjs` はビルド中だけ `app/api`, `app/pin`, `app/dispatch`, `app/admin`, `app/join`,
-  `app/register`, `app/tools` を退避し、`next.config.photo.ts` に差し替える。
+- `scripts/build-photo.mjs` はビルド中だけ `app/api`, `app/pin`, `app/dispatch`, `app/admin`, `app/tools` を退避し、`next.config.photo.ts` に差し替える。
   iOS 同期(`--sync`)時はバックグラウンド位置情報プラグインも外す。
 - photo では API ルート・Server Actions・Node 専用ライブラリを使わない(詳細は CLAUDE.md)。
 
 ## 2. セキュリティの規約(必ず守ること)
 - 新しい API ルートは、必ず `lib/auth/verifyRequest.ts` で保護する。組織なしを許可する
   `allowNoOrg: true` は、参加用の API だけ。
-  - 既存の例外: `join/verify`(参加前。IP レート制限)、`cron/fetch-alerts`(`CRON_SECRET`)、
+  - 既存の例外: `cron/fetch-alerts`(`CRON_SECRET`)、
     `breaking-alerts`(公開情報)、`contact`(LPのお問い合わせ。罠欄・最短時間・Firestore の回数制限)、
     `survey`(アンケート。同じ仕組み。`SURVEY_ENABLED=true` のときだけ有効)。例外を増やさない。
-- クライアントからの API 呼び出しは `lib/authFetch.ts` の `authFetch` を使う(参加前の `join/verify`、公開の `breaking-alerts` と `contact` を除く)。
+- クライアントからの API 呼び出しは `lib/authFetch.ts` の `authFetch` を使う(公開の `breaking-alerts` と `contact` を除く)。
   管理者画面などに `fetch` でトークンを手動で付ける古い呼び出しが残っている。新規では使わない。
 - 組織 ID と権限は、クライアントの入力ではなく、認証済みプロフィールから決める。
 - サーバーがユーザー指定の URL を取得する場合は `lib/safeFetch.ts` を使う。
@@ -69,7 +68,10 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 
 ## 4. 主な機能とデータ(pro)
 - 認証: メールアドレス+パスワード。ユーザーは `users`(組織・分類・権限)。書き込みは Admin SDK だけ。
-  メンバーは管理者画面(`/admin/users`)から発行、または招待リンク(`invites`、`/join/[token]`)。
+  メンバーの追加は招待だけ。管理者が `/admin/users` でメール・職種・権限を入力し(`invitations`。サーバー専用。期限7日)、
+  Auth の標準のパスワード再設定メールを送る。送るのは招待で作った未確認のアカウント(クレーム `sbInvited`)だけ。本人はログイン後、`ProProfileGate` で
+  名前を入力して参加する(`/api/join/invitations`、`/api/join/accept`。メール確認済みが必須)。1人1組織。
+  ロジックは `lib/invites.ts`。旧 `invites`(招待リンク)は廃止。
   最初の組織と管理者は `scripts/bootstrap-admin.mjs`。状態管理は `components/AuthProvider.tsx`。
 - 閲覧範囲: 他組織は見えない。`pins` / `site_annotations` は同じ組織の全員(職種は権限に使わない)。
   場所の削除は管理者のみ。削除(記録・場所・作品)はゴミ箱への移動(`deletedAt`。API だけが書く)で、読む側は必ず除外する

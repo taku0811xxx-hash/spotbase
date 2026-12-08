@@ -19,8 +19,6 @@ const excluded = [
   "app/pin",
   "app/dispatch",
   "app/admin",
-  "app/join", // 招待による参加(pro専用・動的ルート)
-  "app/register", // pro専用のアカウント登録(photoは /signup)
   "app/tools",
   "app/lp", // pro専用のランディングページ
   "app/privacy", // pro専用(LPのお問い合わせ用)

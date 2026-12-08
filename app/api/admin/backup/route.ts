@@ -25,6 +25,8 @@ const ORG_SCOPED_COLLECTIONS = [
   "site_proposals",
   "ai_usage_logs",
 ];
+// invitations は含めない: 7日で切れる招待中の状態で、復元すると古い招待が使えるようになるため
+// (参加したメンバーは users に含まれる)。旧方式の invites も同様。
 // merge_logs は含めない: 統合の取り消しに使う30日間の控えで、復元先のデータがあってこそ意味を持つため。
 // survey_responses も同じ理由で含めない(運営者あてのアンケート回答。組織のデータではない)。
 // contact_inquiries / contact_rate_limits は含めない: 組織のデータではなく運営者あての問い合わせで、

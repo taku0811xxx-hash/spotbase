@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { login, requestPasswordReset } from "@/lib/auth";
 import { APP_MODE } from "@/lib/config";
-import { isSafeJoinReturnPath } from "@/lib/invites";
 import Logo from "@/components/Logo";
 import PhotoBottomNav from "@/components/PhotoBottomNav";
 
@@ -25,7 +24,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [nextPath, setNextPath] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // 新規登録画面で「このメールアドレスは既に登録されています」となった場合に
@@ -36,9 +34,6 @@ export default function LoginPage() {
     const q = new URLSearchParams(window.location.search);
     const emailFromQuery = q.get("email");
     if (emailFromQuery) setEmail(emailFromQuery);
-    // 招待リンクから来た場合の戻り先(サイト内の /join/<トークン> だけを許可)
-    const n = q.get("next");
-    if (isSafeJoinReturnPath(n)) setNextPath(n);
   }, []);
 
   const [resetMode, setResetMode] = useState(false);
@@ -58,7 +53,7 @@ export default function LoginPage() {
       // ビューポート縮小状態を引きずってコンテナ幅がズレ、地図が
       // 拡大・はみ出して表示されることがあるための対策。
       (document.activeElement as HTMLElement)?.blur();
-      router.push(nextPath ?? "/");
+      router.push("/");
     } catch (err) {
       console.error(err);
       setError(authErrorMessage(err));
@@ -146,18 +141,11 @@ export default function LoginPage() {
               >
                 パスワードをお忘れの方はこちら
               </button>
-              {/* 自己登録が可能なのは「ここトレ！」のみ。SpotBase本体(pro)は
-                  組織管理者が発行するアカウントのみを使う招待制のため表示しない。 */}
+              {/* 自己登録が可能なのは「ここトレ！」のみ。SpotBase本体(pro)は招待制。 */}
               {APP_MODE === "pro" && (
-                <div className="text-center text-xs text-gray-500 space-y-1">
-                  <p>アカウントをお持ちでない方は、新規登録するか、管理者から届く招待リンクを開いてください。</p>
-                  <Link
-                    href={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : "/register"}
-                    className="inline-block text-blue-600 hover:underline"
-                  >
-                    新規登録はこちら
-                  </Link>
-                </div>
+                <p className="text-center text-xs text-gray-500">
+                  はじめての方は、招待のメールからパスワードを設定してログインしてください。
+                </p>
               )}
               {APP_MODE === "photo" && (
                 <Link

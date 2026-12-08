@@ -50,6 +50,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // メンバー招待(pro専用)。招待先のメールアドレスを持つため、クライアントからの読み書きは全面禁止。
+    // Admin SDK(APIルート)からのみ扱う。
+    match /invitations/{invitationId} {
+      allow read, write: if false;
+    }
+
     function isAdmin() {
       return requesterProfile().accessLevel == "admin";
     }
