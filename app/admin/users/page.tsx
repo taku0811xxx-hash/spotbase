@@ -171,51 +171,43 @@ export default function AdminUsersPage() {
             <p className="text-sm text-gray-500">メンバーがいません</p>
           )}
           {!loadingUsers && users.length > 0 && (
-            <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr className="text-left text-xs text-gray-500 border-b">
-                  <th className="py-1.5 font-medium">名前</th>
-                  <th className="py-1.5 font-medium">ID(メール)</th>
-                  <th className="py-1.5 font-medium">職種</th>
-                  <th className="py-1.5 font-medium">権限</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.uid} className="border-b border-gray-50">
-                    <td className="py-1.5 text-gray-900">{u.name}</td>
-                    <td className="py-1.5 text-gray-600">{u.email}</td>
-                    <td className="py-1.5 text-gray-600">
-                      <select
-                        aria-label={`${u.name}さんの職種`}
-                        value={u.category}
-                        onChange={(e) => changeMemberJobType(u.uid, e.target.value)}
-                        className="border border-gray-300 rounded-lg px-2 py-1"
-                      >
-                        {!jobTypes.includes(u.category) && <option value={u.category}>{u.category}</option>}
-                        {jobTypes.map((j) => (
-                          <option key={j} value={j}>{j}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-1.5 text-gray-600">
-                      <select
-                        aria-label={`${u.name}さんの権限`}
-                        value={u.accessLevel === "admin" ? "admin" : "member"}
-                        onChange={(e) => setRoleChange({ target: u, next: e.target.value as AccessLevel })}
-                        className="border border-gray-300 rounded-lg px-2 py-1"
-                      >
-                        {Object.entries(ACCESS_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>{label}</option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
+            <ul>
+              {users.map((u) => (
+                <li key={u.uid} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-gray-100 py-3 text-sm">
+                  <div className="min-w-[12rem] flex-1 break-all">
+                    <p className="text-gray-900">{u.name}</p>
+                    <p className="text-gray-600">{u.email}</p>
+                  </div>
+                  <label className="flex items-center gap-1 text-xs text-gray-500">
+                    職種
+                    <select
+                      aria-label={`${u.name}さんの職種`}
+                      value={u.category}
+                      onChange={(e) => changeMemberJobType(u.uid, e.target.value)}
+                      className="border border-gray-300 rounded-lg px-2 py-1 text-sm text-gray-900"
+                    >
+                      {!jobTypes.includes(u.category) && <option value={u.category}>{u.category}</option>}
+                      {jobTypes.map((j) => (
+                        <option key={j} value={j}>{j}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1 text-xs text-gray-500">
+                    権限
+                    <select
+                      aria-label={`${u.name}さんの権限`}
+                      value={u.accessLevel === "admin" ? "admin" : "member"}
+                      onChange={(e) => setRoleChange({ target: u, next: e.target.value as AccessLevel })}
+                      className="border border-gray-300 rounded-lg px-2 py-1 text-sm text-gray-900"
+                    >
+                      {Object.entries(ACCESS_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
 
