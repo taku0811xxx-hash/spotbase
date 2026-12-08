@@ -12,6 +12,8 @@ import {
 import { db } from "./firebase";
 import { prefetchSiteOverview } from "./siteOverview/prefetch";
 import { shouldPrefetch, type PinSaveRoute } from "./siteOverview/prefetchPolicy";
+import { APP_MODE } from "./config";
+import { isListedPlace } from "./trashModel";
 import { authFetch } from "./authFetch";
 import { uploadSiteFile } from "./orgStorage";
 
@@ -350,6 +352,7 @@ export async function updatePin(pinId: string, input: UpdatePinInput, route?: Pi
 
 // ゴミ箱に移す(管理者のみ)。写真・記録・現場メモは消さない。
 export async function deletePin(pinId: string) {
+  if (APP_MODE !== "pro") throw new Error("この操作はできません"); // photo は API を持たない
   const res = await authFetch(`/api/pins/${encodeURIComponent(pinId)}`, { method: "DELETE" });
   if (!res.ok) throw new Error("削除に失敗しました");
 }
@@ -371,7 +374,7 @@ export async function getAllPins(scope: {
   }
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<Pin, "id">) }))
-    .filter((p) => !p.mergedInto && !p.deletedAt);
+    .filter(isListedPlace);
 }
 
 export async function getPin(id: string): Promise<Pin | null> {

@@ -3,6 +3,7 @@
 // 管理者画面: 作品マスタの整理(名前の変更・秘匿の既定値・無効化・統合)。
 import { useCallback, useEffect, useState } from "react";
 import { listProductions, updateProduction, type Production } from "@/lib/records";
+import { DATA_CHANGED_EVENT, deleteProduction } from "@/lib/trash";
 import { kindLabel } from "@/lib/recordKinds";
 import type { ToastState } from "@/components/Toast";
 
@@ -17,7 +18,11 @@ export default function ProductionsSection({ onToast }: {
       .then((list) => { setItems(list); setNote(list.length ? "" : "登録された作品はありません"); })
       .catch(() => setNote("作品マスタを取得できませんでした"));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    window.addEventListener(DATA_CHANGED_EVENT, load);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, load);
+  }, [load]);
 
   async function apply(id: string, patch: Parameters<typeof updateProduction>[1]) {
     try {
@@ -61,6 +66,13 @@ export default function ProductionsSection({ onToast }: {
               <button type="button" className="border border-gray-300 rounded-lg px-3 py-1 text-sm"
                 onClick={() => apply(p.id, { disabled: !p.disabled })}>
                 {p.disabled ? "有効にする" : "無効にする"}
+              </button>
+              <button type="button" className="border border-gray-300 rounded-lg px-3 py-1 text-sm text-red-700"
+                onClick={() => {
+                  if (!window.confirm(`「${p.name}」を削除しますか?(ゴミ箱に移ります。記録に付いた作品名は残ります)`)) return;
+                  deleteProduction(p.id).catch((err) => onToast({ type: "error", message: err instanceof Error ? err.message : "削除に失敗しました" }));
+                }}>
+                削除
               </button>
               <label className="flex items-center gap-1 text-sm">
                 <input type="checkbox" checked={p.secret} onChange={(e) => {

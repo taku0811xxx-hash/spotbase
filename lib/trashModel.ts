@@ -10,6 +10,9 @@ export const isDeleted = (d: { deletedAt?: unknown } | null | undefined) => !!d?
 export const isLiveSite = (pin: { organizationId?: unknown; deletedAt?: unknown } | undefined, organizationId: string) =>
   !!organizationId && !!pin && pin.organizationId === organizationId && !pin.deletedAt;
 
+// 一覧・検索・地図に出す場所(削除済みと統合済みは出さない)
+export const isListedPlace = (p: { mergedInto?: unknown; deletedAt?: unknown }) => !p.mergedInto && !p.deletedAt;
+
 export const elapsedDays = (deletedAtMs: number, now: number) => Math.floor((now - deletedAtMs) / DAY);
 export const isExpired = (deletedAtMs: number, now: number) => now - deletedAtMs > TRASH_DAYS * DAY;
 

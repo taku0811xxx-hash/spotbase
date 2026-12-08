@@ -28,6 +28,7 @@ export type SiteStats = { publicRecordCount: number; lastPublicVisitAt: string |
 export type RecordScope = { organizationId: string; uid: string; isAdmin: boolean };
 
 export const RECORDS_CHANGED_EVENT = "sb:records-changed";
+export const notifyRecordsChanged = () => notify();
 const notify = () => {
   titleCache.clear();
   detailCache.clear();

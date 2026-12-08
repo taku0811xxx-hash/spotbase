@@ -16,6 +16,7 @@ import { canModifyRecord } from "@/lib/recordModel";
 import RecordForm from "./RecordForm";
 import RecordDetailView from "./RecordDetailView";
 import ContactHistory from "./ContactHistory";
+import { offerUndo } from "@/lib/trash";
 
 export default function SiteRecords({ pin }: { pin: Pin }) {
   const { user, profile } = useAuth();
@@ -119,10 +120,11 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
   }
 
   async function remove(id: string) {
-    if (!window.confirm("この記録を削除しますか?")) return;
+    if (!window.confirm("この記録を削除しますか?(ゴミ箱に移ります)")) return;
     try {
       await deleteRecord(id);
       drop(id);
+      offerUndo("record", id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "削除に失敗しました");
     }

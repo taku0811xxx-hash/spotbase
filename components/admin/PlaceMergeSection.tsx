@@ -12,6 +12,7 @@ import {
   EMPTY_MERGE_SELECTION, mergeablePlaces, mergeOptions, selectMergePlace, setMergeShowFar,
   type MergeOption, type MergeSide,
 } from "@/lib/placeModel";
+import { DATA_CHANGED_EVENT, listMerges, notifyDataChanged, undoMerge, type RecentMerge } from "@/lib/trash";
 import type { ToastState } from "@/components/Toast";
 
 const THRESHOLDS = { meters: NEARBY_METERS, similarity: NAME_SIMILARITY };
@@ -28,9 +29,11 @@ export default function PlaceMergeSection({ organizationId, onToast }: {
   const [counts, setCounts] = useState<Map<string, number> | null>(null);
   const [selection, setSelection] = useState(EMPTY_MERGE_SELECTION);
   const [busy, setBusy] = useState(false);
+  const [merges, setMerges] = useState<RecentMerge[]>([]);
   const { target: targetId, source: sourceId } = selection;
 
   const load = useCallback(() => {
+    listMerges().then(setMerges).catch((e) => console.warn("最近の統合の取得に失敗しました", e));
     getAllPins({ organizationId, category: "", isAdmin: true })
       .then(setPins)
       .catch((e) => console.warn("場所の取得に失敗しました", e));
@@ -45,7 +48,11 @@ export default function PlaceMergeSection({ organizationId, onToast }: {
       })
       .catch((e) => console.warn("記録の件数の取得に失敗しました", e));
   }, [organizationId]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    window.addEventListener(DATA_CHANGED_EVENT, load);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, load);
+  }, [load]);
 
   const places = useMemo(() => mergeablePlaces(pins, organizationId), [pins, organizationId]);
   const name = (id: string) => places.find((p) => p.id === id)?.name ?? "";
@@ -70,15 +77,33 @@ export default function PlaceMergeSection({ organizationId, onToast }: {
       const ok = window.confirm(
         `「${name(sourceId)}」を「${name(targetId)}」に統合しますか?\n` +
         `移る記録: ${c.records}件 / 現場メモ: ${c.annotations}件\n` +
-        `統合元の確定済みの現場情報 ${c.confirmedSections}項目は移りません。\n元に戻す操作はありません。`
+        `統合元の確定済みの現場情報 ${c.confirmedSections}項目は移りません。\n30日以内なら「最近の統合」から取り消せます。`
       );
       if (!ok) return;
       await send(false);
       onToast({ type: "success", message: "場所を統合しました" });
       setSelection(EMPTY_MERGE_SELECTION);
-      load();
+      notifyDataChanged();
     } catch (err) {
       onToast({ type: "error", message: err instanceof Error ? err.message : "統合に失敗しました" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undo(m: RecentMerge) {
+    const ok = window.confirm(
+      `「${m.sourceName}」の「${m.targetName}」への統合を取り消しますか?\n\n` +
+      `元に戻るもの: 統合元の場所、移した記録(${m.records}件)と現場メモ、追加した別名\n` +
+      `戻らないもの: 統合後に統合先で作った記録(統合先に残ります)、削除したAI案(作り直してください)`
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await undoMerge(m.id);
+      onToast({ type: "success", message: "統合を取り消しました" });
+    } catch (err) {
+      onToast({ type: "error", message: err instanceof Error ? err.message : "取り消しに失敗しました" });
     } finally {
       setBusy(false);
     }
@@ -126,12 +151,33 @@ export default function PlaceMergeSection({ organizationId, onToast }: {
           重複して登録された場所をまとめます。記録と現場メモは統合先に移り、統合元の名前と住所は検索用の別名になります。
         </p>
       </div>
-      <p className="text-sm text-gray-700">統合先に残り、統合元はなくなります。元に戻せません。</p>
+      <p className="text-sm text-gray-700">統合先に残り、統合元はなくなります。30日以内なら取り消せます。</p>
       {SIDES.map(select)}
       <button type="button" onClick={merge} disabled={busy || !sourceId || !targetId || sourceId === targetId}
         className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium disabled:opacity-50">
         {busy ? "確認中..." : "影響を確認して統合"}
       </button>
+      {merges.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">最近の統合(30日以内)</h3>
+          <ul className="space-y-2">
+            {merges.map((m) => (
+              <li key={m.id} className="border border-gray-200 rounded-lg p-3 text-sm space-y-2">
+                <p className="break-words">{m.sourceName} → {m.targetName}</p>
+                <p className="text-xs text-gray-500">{m.mergedByName} / {new Date(m.mergedAt).toLocaleString("ja-JP")} / 記録{m.records}件</p>
+                {m.tooLarge ? (
+                  <p className="text-xs text-gray-500">記録が多すぎるため、画面からは取り消せません</p>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => undo(m)}
+                    className="border border-gray-300 rounded-lg px-3 py-1 text-sm disabled:opacity-50">
+                    統合を取り消す
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
