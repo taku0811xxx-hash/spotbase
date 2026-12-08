@@ -5,11 +5,11 @@ import { verifyRequest, withinRateLimit } from "@/lib/auth/verifyRequest";
 import { callAnthropicWithHaikuFallback } from "@/lib/anthropicModel";
 import { COMMON_FIELDS } from "@/lib/recordKinds";
 import * as config from "@/lib/siteInfoConfig";
-import { buildSummaryPrompt, materialKey, parseSummary, selectMaterials, type SummaryRecord } from "@/lib/siteSummaryModel";
+import {
+  buildSummaryPrompt, materialKey, parseSummary, selectMaterials, SUMMARY_FIELD_KEYS, type SummaryRecord,
+} from "@/lib/siteSummaryModel";
 
 const ENDPOINT = "/api/site-summary";
-// AIに送る項目は共通項目だけ(ここに無いキーは送らない)
-const SUMMARY_FIELD_KEYS = ["cautions", "nearMiss", "parking", "power", "comms", "permit", "logistics", "memo"];
 const FIELD_LABELS = Object.fromEntries(
   COMMON_FIELDS.filter((f) => SUMMARY_FIELD_KEYS.includes(f.key)).map((f) => [f.key, f.label])
 );
