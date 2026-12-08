@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     .where("organizationId", "==", auth.profile.organizationId).get();
   const productions = snap.docs
     .map((d) => ({ id: d.id, data: d.data() }))
-    .filter(({ data }) => canSeeProduction(data, actor))
+    .filter(({ data }) => !data.deletedAt && canSeeProduction(data, actor))
     .map(({ id, data }) => ({
       id, name: data.name, kind: data.kind, secret: data.secret === true,
       defaultSecret: data.defaultSecret === true, disabled: data.disabled === true, mergedInto: data.mergedInto ?? null,
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   // 他人の秘匿作品は、存在も知らせない(新しく登録される)
   const found = same.docs.find((d) => {
     const p = d.data();
-    return p.kind === body.kind && !p.disabled && (p.secret === true) === secret && canSeeProduction(p, actor);
+    return p.kind === body.kind && !p.disabled && !p.deletedAt && (p.secret === true) === secret && canSeeProduction(p, actor);
   });
   if (found) return NextResponse.json({ id: found.id, name });
   const ref = await col.add({

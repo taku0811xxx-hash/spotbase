@@ -123,5 +123,5 @@ export async function canAccessPin(profile: VerifiedProfile, pinId: string): Pro
   const snap = await getAdminDb().collection("pins").doc(pinId).get();
   const pin = snap.data();
   if (!snap.exists || !pin) return false;
-  return pin.organizationId === profile.organizationId;
+  return pin.organizationId === profile.organizationId && !pin.deletedAt;
 }

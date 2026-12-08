@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ siteId: st
 
   const db = getAdminDb();
   const pin = (await db.collection("pins").doc(siteId).get()).data();
-  if (!pin || pin.organizationId !== organizationId || pin.mergedInto) return fail(404, "現場が見つかりません");
+  if (!pin || pin.organizationId !== organizationId || pin.mergedInto || pin.deletedAt) return fail(404, "現場が見つかりません");
   const site = { name: String(pin.name ?? ""), address: String(pin.address ?? "") };
 
   const query = db.collection("visit_records")

@@ -6,6 +6,7 @@ export const SEED_EMAIL_DOMAIN = "@seed.example.com";
 export const SEED_CONTENT_COLLECTIONS = [
   "pins", "pin_revisions", "visit_records", "record_revisions", "site_stats", "site_record_changes", "site_info",
   "site_info_revisions", "site_proposals", "productions", "site_annotations", "site_overview_cache",
+  "merge_logs",
 ];
 // delete-seed-data.mjs が削除するすべて
 export const SEED_DELETE_COLLECTIONS = [

@@ -3,8 +3,7 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 import { verifyRequest } from "@/lib/auth/verifyRequest";
 import { computeSiteStats } from "@/lib/recordModel";
 import { planMerge } from "@/lib/placeModel";
-
-const MAX_WRITES = 450;
+import { MAX_WRITES, mergeWrites, type MergeLog } from "@/lib/trashModel";
 
 // 管理者専用: 場所Bを場所Aに統合する。dryRun は件数だけを返す。実行は1つのトランザクション。
 export async function POST(req: NextRequest) {
@@ -28,7 +27,7 @@ export async function POST(req: NextRequest) {
     const source = (await tx.get(sourceRef)).data();
     const target = (await tx.get(targetRef)).data();
     for (const pin of [source, target]) {
-      if (!pin || pin.organizationId !== organizationId || pin.mergedInto) return fail(404, "場所が見つかりません");
+      if (!pin || pin.organizationId !== organizationId || pin.mergedInto || pin.deletedAt) return fail(404, "場所が見つかりません");
     }
     const sourceRecords = (await tx.get(own("visit_records").where("siteId", "==", sourceId))).docs;
     const targetRecords = (await tx.get(own("visit_records").where("siteId", "==", targetId))).docs;
@@ -42,7 +41,7 @@ export async function POST(req: NextRequest) {
       confirmedSections: Object.values(info?.sections ?? {}).filter((s) => (s as { status?: string }).status === "confirmed").length,
     };
     if (dryRun) return NextResponse.json({ dryRun: true, counts });
-    if (sourceRecords.length * 2 + annotations.length + chained.length + 10 > MAX_WRITES) {
+    if (mergeWrites(sourceRecords.length, annotations.length, chained.length) > MAX_WRITES) {
       return fail(400, "記録が多すぎるため、画面からは統合できません");
     }
 
@@ -62,7 +61,20 @@ export async function POST(req: NextRequest) {
     for (const { id, patch } of plan.annotations) tx.update(db.collection("site_annotations").doc(id), patch);
     for (const d of chained) tx.update(d.ref, { mergedInto: targetId });
     tx.update(targetRef, plan.targetPatch);
-    tx.update(sourceRef, { ...plan.sourcePatch, mergedAt: now, mergedBy: auth.uid });
+    // 統合元はゴミ箱の扱いにする(現場情報は統合元に残る)
+    tx.update(sourceRef, {
+      ...plan.sourcePatch, mergedAt: now, mergedBy: auth.uid,
+      deletedAt: now, deletedBy: auth.uid, deletedByName: auth.profile.name ?? "",
+    });
+    // 取り消し用の控え(サーバー専用)
+    const log: MergeLog = {
+      organizationId, sourceId, targetId, sourceName: String(source!.name ?? ""), targetName: String(target!.name ?? ""),
+      recordIds: sourceRecords.map((d) => d.id), annotationIds: annotations.map((d) => d.id),
+      chainedIds: chained.map((d) => d.id),
+      addedAliases: plan.targetPatch.aliases.filter((a) => !(target!.aliases ?? []).includes(a)),
+      mergedBy: auth.uid, mergedByName: auth.profile.name ?? "", mergedAt: now.getTime(), undoneAt: null,
+    };
+    tx.set(db.collection("merge_logs").doc(), log);
     const all = [...sourceRecords, ...targetRecords].map((d) => d.data());
     if (all.length > 0) {
       tx.set(db.collection("site_stats").doc(targetId), {

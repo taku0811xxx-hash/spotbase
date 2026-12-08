@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { verifyRequest } from "@/lib/auth/verifyRequest";
+import { trashDoc } from "@/lib/trashServer";
 import { MAX_PIN_TEXT, PIN_PHOTO_FIELDS, PIN_TEXT_FIELDS } from "@/lib/pinFields";
 
 // 場所の基本情報の編集(同じ組織の全員)。変更前の値を pin_revisions に残す。
@@ -52,7 +53,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ pinId: st
   const ref = db.collection("pins").doc(pinId);
   const found = await db.runTransaction(async (tx) => {
     const pin = (await tx.get(ref)).data();
-    if (!pin || pin.organizationId !== profile.organizationId || pin.mergedInto) return false;
+    if (!pin || pin.organizationId !== profile.organizationId || pin.mergedInto || pin.deletedAt) return false;
     const now = Timestamp.now();
     const update: Record<string, unknown> = {};
     const before: Record<string, unknown> = {};
@@ -89,4 +90,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ pinId: st
     return true;
   });
   return found ? NextResponse.json({ ok: true }) : notFound();
+}
+
+// 場所の削除(管理者のみ)。データは消さず、ゴミ箱に移す。記録は書き換えない。
+export async function DELETE(req: NextRequest, ctx: { params: Promise<{ pinId: string }> }) {
+  const auth = await verifyRequest(req, { admin: true, rateLimit: { key: "pin-delete", limit: 30 } });
+  if (!auth.ok) return auth.response;
+  const { pinId } = await ctx.params;
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(pinId)) return NextResponse.json({ error: "現場が見つかりません" }, { status: 404 });
+  const result = await trashDoc(auth, "pin", pinId);
+  return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: result.error }, { status: result.status });
 }
