@@ -118,7 +118,7 @@ export default function ProProfileGate() {
         {status && !status.verified && (
           <div className="space-y-2">
             <p className="text-sm text-gray-600">
-              確認メールを送り、届いたリンクを開いてください。確認が済むと、このメールアドレスあての招待を表示します。
+              確認メールのリンクを開いてください(届いていない場合は再送できます)。確認が済むと、このメールアドレスあての招待を表示します。
             </p>
             <button type="button" onClick={handleResend} className="sb-btn-primary w-full">確認メールを再送</button>
             <button type="button" onClick={handleRefresh} className="sb-btn w-full">確認が済んだら更新</button>
