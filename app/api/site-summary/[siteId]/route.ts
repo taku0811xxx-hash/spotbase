@@ -6,7 +6,7 @@ import { callAnthropicWithHaikuFallback } from "@/lib/anthropicModel";
 import { COMMON_FIELDS } from "@/lib/recordKinds";
 import * as config from "@/lib/siteInfoConfig";
 import {
-  buildSummaryPrompt, materialKey, parseSummary, selectMaterials, SUMMARY_FIELD_KEYS, type SummaryRecord,
+  buildSummaryPrompt, countMaterials, materialKey, parseSummary, selectMaterials, SUMMARY_FIELD_KEYS, type SummaryRecord,
 } from "@/lib/siteSummaryModel";
 
 const ENDPOINT = "/api/site-summary";
@@ -32,18 +32,27 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ siteId: st
 
   const query = db.collection("visit_records")
     .where("organizationId", "==", organizationId).where("siteId", "==", siteId);
-  const toMaterials = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) =>
+  const toMaterials = (docs: FirebaseFirestore.QueryDocumentSnapshot[], max: number = config.SUMMARY_MAX_RECORDS) =>
     selectMaterials(
       docs.map((d) => ({ ...d.data(), id: d.id, updatedAtMs: d.data().updatedAt?.toMillis() ?? 0 }) as unknown as SummaryRecord),
-      organizationId, siteId, config.SUMMARY_MAX_RECORDS
+      organizationId, siteId, max
     );
   const hashOf = (materials: SummaryRecord[]) => createHash("sha256").update(materialKey(site, materials)).digest("hex");
 
-  const materials = toMaterials((await query.get()).docs);
+  const docs = (await query.get()).docs;
+  const materials = toMaterials(docs);
+  const publicRecords = toMaterials(docs, docs.length);
   const proposalRef = db.collection("site_proposals").doc(siteId);
   if (materials.length === 0) return fail(400, "要約の材料になる記録がありません(秘匿の記録は使いません)");
   const hash = hashOf(materials);
-  if ((await proposalRef.get()).data()?.materialHash === hash) return NextResponse.json({ unchanged: true });
+  const previous = (await proposalRef.get()).data();
+  if (previous?.materialHash === hash) {
+    if (!previous.counts) return NextResponse.json({ unchanged: true });
+    // 上限より古い記録が増減しても、表示する全体の件数は合わせる
+    const counts = countMaterials(publicRecords, previous.counts.used, FIELD_LABELS);
+    if (counts.total !== previous.counts.total) await proposalRef.update({ counts });
+    return NextResponse.json({ unchanged: true, counts });
+  }
 
   const info = (await db.collection("site_info").doc(siteId).get()).data();
   const confirmed = Object.fromEntries(
@@ -57,6 +66,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ siteId: st
     maxFieldChars: config.SUMMARY_MAX_FIELD_CHARS, maxMaterialChars: config.SUMMARY_MAX_MATERIAL_CHARS,
   });
   if (includedIds.length === 0) return fail(400, "記録に本文がないため、要約できません");
+
+  const counts = countMaterials(publicRecords, includedIds.length, FIELD_LABELS);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return fail(500, "AIの設定がありません。管理者にご連絡ください。");
@@ -83,11 +94,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ siteId: st
   const saved = await db.runTransaction(async (tx) => {
     if (hashOf(toMaterials((await tx.get(query)).docs)) !== hash) return false;
     tx.set(proposalRef, {
-      organizationId, siteId, materialHash: hash, sections,
+      organizationId, siteId, materialHash: hash, sections, counts,
       generatedAt: Date.now(), generatedByName: auth.profile.name ?? "",
     });
     return true;
   });
   if (!saved) return fail(409, "生成中に記録が変わったため、保存しませんでした。もう一度お試しください");
-  return NextResponse.json({ unchanged: false, count: Object.keys(sections).length });
+  return NextResponse.json({ unchanged: false, count: Object.keys(sections).length, counts });
 }

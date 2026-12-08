@@ -4,11 +4,12 @@ import { db } from "./firebase";
 import { authFetch } from "./authFetch";
 import { isStaleSection, type Section } from "./siteInfoModel";
 import { STALE_AFTER_DAYS } from "./siteInfoConfig";
-import type { Proposal } from "./siteSummaryModel";
+import type { MaterialCounts, Proposal } from "./siteSummaryModel";
 
 export type SiteInfo = {
   sections: Record<string, Section>;
   proposals: Record<string, Proposal>;
+  counts?: MaterialCounts; // 提案の材料にした記録の件数
 };
 
 // まだ作られていないドキュメントは、ルール上は権限エラーになるので空として扱う
@@ -22,7 +23,7 @@ async function read(collectionName: string, siteId: string) {
 
 export async function getSiteInfo(siteId: string): Promise<SiteInfo> {
   const [info, proposal] = await Promise.all([read("site_info", siteId), read("site_proposals", siteId)]);
-  return { sections: info?.sections ?? {}, proposals: proposal?.sections ?? {} };
+  return { sections: info?.sections ?? {}, proposals: proposal?.sections ?? {}, counts: proposal?.counts };
 }
 
 // 確定項目のどれかが「要再確認」の場所
@@ -54,7 +55,7 @@ export async function changeSection(
   };
 }
 
-export async function updateSummary(siteId: string): Promise<{ unchanged: boolean; count?: number }> {
+export async function updateSummary(siteId: string): Promise<{ unchanged: boolean; count?: number; counts?: MaterialCounts }> {
   const res = await authFetch(`/api/site-summary/${encodeURIComponent(siteId)}`, { method: "POST" });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "要約を更新できませんでした");

@@ -293,6 +293,11 @@ export default function SiteInfoPanel({ pin }: { pin: Pin }) {
       <div className="space-y-2">
         {/* 場所の基本情報に手入力された注意事項(従来の欄)も、開いてすぐ見えるようにする */}
         {pin.hazards && <HazardBanner text={pin.hazards} />}
+        {info?.counts && info.counts.total > info.counts.used && Object.keys(info.proposals).length > 0 && (
+          <p className="text-[13px] text-ink-sub">
+            AI案は、記録{info.counts.total}件中、最新{info.counts.used}件をもとにしています。
+          </p>
+        )}
         {info === null ? (
           <p className="text-ink-sub">読み込み中...</p>
         ) : (
