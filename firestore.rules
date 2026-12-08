@@ -56,6 +56,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 権限の変更の記録(pro専用)。クライアントからの読み書きは全面禁止。一覧は管理者向けAPIだけ。
+    match /member_changes/{changeId} {
+      allow read, write: if false;
+    }
+
     function isAdmin() {
       return requesterProfile().accessLevel == "admin";
     }

@@ -24,6 +24,7 @@ const ORG_SCOPED_COLLECTIONS = [
   "site_info_revisions",
   "site_proposals",
   "ai_usage_logs",
+  "member_changes",
 ];
 // invitations は含めない: 7日で切れる招待中の状態で、復元すると古い招待が使えるようになるため
 // (参加したメンバーは users に含まれる)。旧方式の invites も同様。

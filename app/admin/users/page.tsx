@@ -12,6 +12,9 @@ import { authFetch } from "@/lib/authFetch";
 import InvitationsSection from "@/components/admin/InvitationsSection";
 import PageHeader from "@/components/PageHeader";
 import Toast, { type ToastState } from "@/components/Toast";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import MemberChangesSection from "@/components/admin/MemberChangesSection";
+import { ACCESS_LABELS, type AccessLevel } from "@/lib/memberModel";
 
 type OrgUser = {
   uid: string;
@@ -33,6 +36,11 @@ export default function AdminUsersPage() {
   const [toast, setToast] = useState<ToastState>(null);
 
   const [jobTypes, setJobTypes] = useState<string[]>([...DEFAULT_JOB_TYPES]);
+
+  const [roleChange, setRoleChange] = useState<{ target: OrgUser; next: AccessLevel } | null>(null);
+  const [roleSaving, setRoleSaving] = useState(false);
+  const [roleError, setRoleError] = useState("");
+  const [changesVersion, setChangesVersion] = useState(0);
 
   useEffect(() => {
     if (authLoading) return;
@@ -89,6 +97,33 @@ export default function AdminUsersPage() {
     setToast({ type: "success", message: "職種を変更しました" });
   }
 
+  async function changeAccessLevel() {
+    if (!roleChange) return;
+    const { target, next } = roleChange;
+    setRoleSaving(true);
+    setRoleError("");
+    try {
+      const res = await authFetch(`/api/admin/users/${encodeURIComponent(target.uid)}/role`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessLevel: next }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "権限の変更に失敗しました");
+      // 自分を下げたときは、この画面を使えなくなるので、読み込み直して移動する
+      if (target.uid === user?.uid && next !== "admin") return window.location.assign("/");
+      setUsers((list) => list.map((u) => (u.uid === target.uid ? { ...u, accessLevel: next } : u)));
+      setChangesVersion((v) => v + 1);
+      setToast({ type: "success", message: "権限を変更しました" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "権限の変更に失敗しました";
+      setRoleError(message);
+      setToast({ type: "error", message });
+    } finally {
+      setRoleSaving(false);
+      setRoleChange(null);
+    }
+  }
+
   useEffect(() => {
     if (profile?.accessLevel === "admin") {
       loadJobTypes();
@@ -127,6 +162,10 @@ export default function AdminUsersPage() {
           <h2 className="font-semibold text-gray-900 mb-3">
             {profile.organizationName}のメンバー
           </h2>
+          <p className="mb-3 text-sm text-gray-500">
+            権限の変更は、操作の制限にはすぐに反映されます。相手が開いている画面の表示は、再読み込みするまで変わりません。管理者は最低1人必要です。
+          </p>
+          {roleError && <p role="alert" className="mb-3 text-sm text-red-700">{roleError}</p>}
           {loadingUsers && <p className="text-sm text-gray-500">読み込み中...</p>}
           {!loadingUsers && users.length === 0 && (
             <p className="text-sm text-gray-500">メンバーがいません</p>
@@ -161,7 +200,16 @@ export default function AdminUsersPage() {
                       </select>
                     </td>
                     <td className="py-1.5 text-gray-600">
-                      {u.accessLevel === "admin" ? "管理者" : "一般ユーザー"}
+                      <select
+                        aria-label={`${u.name}さんの権限`}
+                        value={u.accessLevel === "admin" ? "admin" : "member"}
+                        onChange={(e) => setRoleChange({ target: u, next: e.target.value as AccessLevel })}
+                        className="border border-gray-300 rounded-lg px-2 py-1"
+                      >
+                        {Object.entries(ACCESS_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>{label}</option>
+                        ))}
+                      </select>
                     </td>
                   </tr>
                 ))}
@@ -171,6 +219,8 @@ export default function AdminUsersPage() {
           )}
         </section>
 
+        <MemberChangesSection version={changesVersion} />
+
         <JobTypesSection jobTypes={jobTypes} onSaved={applyJobTypes} onToast={setToast} />
 
         <ProductionsSection onToast={setToast} />
@@ -178,6 +228,19 @@ export default function AdminUsersPage() {
         <PlaceMergeSection organizationId={profile.organizationId} onToast={setToast} />
 
         <TrashSection onToast={setToast} />
+
+        <ConfirmDialog
+          open={!!roleChange}
+          title="権限を変更しますか?"
+          summary={roleChange ? [
+            { label: "対象", value: `${roleChange.target.name}(${roleChange.target.email})${roleChange.target.uid === user?.uid ? " ※あなた自身" : ""}` },
+            { label: "権限", value: `${ACCESS_LABELS[roleChange.target.accessLevel === "admin" ? "admin" : "member"]} → ${ACCESS_LABELS[roleChange.next]}` },
+          ] : []}
+          confirmLabel="権限を変更する"
+          submitting={roleSaving}
+          onCancel={() => setRoleChange(null)}
+          onConfirm={changeAccessLevel}
+        />
       </div>
     </div>
   );
