@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -230,7 +231,7 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
             path={latest.path}
             className="w-full flex items-center justify-between gap-2 text-sm bg-blue-50 border border-blue-100 rounded-lg px-3 py-3 hover:bg-blue-100 transition-colors"
           >
-            <span className="truncate">📄 {latest.fileName}</span>
+            <span className="truncate"><Icon name="description" /> {latest.fileName}</span>
             <span className="text-[11px] text-blue-600 flex-shrink-0">開く / ダウンロード</span>
           </StorageFileLink>
         ) : (
@@ -391,7 +392,7 @@ export default function PinDetail({ pin, onClose, onDeleted }: Props) {
         )}
         {onClose && (
           <button onClick={onClose} className="sb-icon-btn" aria-label="閉じる" title="閉じる">
-            ✕
+            <Icon name="close" size={20} />
           </button>
         )}
       </div>

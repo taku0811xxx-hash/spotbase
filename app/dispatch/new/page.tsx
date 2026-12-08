@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1170,7 +1171,7 @@ function NewDispatchForm() {
                   保存中...
                 </>
               ) : (
-                "💾 下書き保存"
+                <><Icon name="save" /> 下書き保存</>
               )}
             </button>
             <button

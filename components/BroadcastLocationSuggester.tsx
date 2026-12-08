@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { authFetch } from "@/lib/authFetch";
 import { useState } from "react";
 import { suggestBroadcastLocations, type BroadcastLocationCandidate } from "@/lib/suggestBroadcastLocations";
@@ -138,7 +139,7 @@ export default function BroadcastLocationSuggester({
     <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-blue-900 flex items-center gap-2">
-          <span>🎥 中継候補地を提案</span>
+          <span><Icon name="videocam" /> 中継候補地を提案</span>
         </h3>
         {suggestion && (
           <button
@@ -172,7 +173,7 @@ export default function BroadcastLocationSuggester({
           {/* 本命 */}
           <div className="bg-white border border-green-300 rounded-lg p-3 space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🎥</span>
+              <span className="text-lg"><Icon name="videocam" /></span>
               <div className="flex-1">
                 <p className="font-semibold text-gray-800">{suggestion.recommended.name}</p>
                 <p className="text-xs text-gray-600">{suggestion.recommended.reason}</p>
@@ -192,7 +193,7 @@ export default function BroadcastLocationSuggester({
           {/* 対抗 */}
           <div className="bg-white border border-orange-300 rounded-lg p-3 space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🎬</span>
+              <span className="text-lg"><Icon name="movie" /></span>
               <div className="flex-1">
                 <p className="font-semibold text-gray-800">{suggestion.alternative.name}</p>
                 <p className="text-xs text-gray-600">{suggestion.alternative.reason}</p>
@@ -212,7 +213,7 @@ export default function BroadcastLocationSuggester({
           {/* 待機駐車場 */}
           <div className="bg-white border border-blue-300 rounded-lg p-3 space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🅿️</span>
+              <span className="text-lg"><Icon name="local_parking" /></span>
               <div className="flex-1">
                 <p className="font-semibold text-gray-800">{suggestion.parking.name}</p>
                 <p className="text-xs text-gray-600">{suggestion.parking.reason}</p>

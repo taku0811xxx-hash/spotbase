@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import {
   MapContainer,
   TileLayer,
@@ -1142,7 +1143,7 @@ export default function Map({
                     style={{ color: "#1a1a1a" }}
                     className="sb-btn w-full"
                   >
-                    📞 {selfPhone}
+                    <Icon name="call" /> {selfPhone}
                   </a>
                 ) : (
                   <p className="text-center text-sm text-ink-sub bg-wash border border-rule rounded px-2 py-1.5">
@@ -1152,14 +1153,14 @@ export default function Map({
                 {selfPath.length > 1 ? (
                   activeRouteCrewId === SELF_ROUTE_ID ? (
                     <p className="text-center text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1.5 font-medium">
-                      📍 経路表示中(右上のバーから閉じられます)
+                      <Icon name="location_on" /> 経路表示中(右上のバーから閉じられます)
                     </p>
                   ) : (
                     <button
                       onClick={() => setActiveRouteCrewId(SELF_ROUTE_ID)}
                       className="sb-btn w-full"
                     >
-                      📍 自分の移動経路を見る
+                      <Icon name="location_on" /> 自分の移動経路を見る
                     </button>
                   )
                 ) : (
@@ -1193,8 +1194,8 @@ export default function Map({
                   </div>
                   <p className="text-sm text-ink-sub">{crew.role}</p>
                   <div className="text-sm text-ink-sub space-y-0.5">
-                    <p>🚐 {crew.vehicle}</p>
-                    <p>🕒 最終更新: {crew.updatedAt}</p>
+                    <p><Icon name="local_shipping" /> {crew.vehicle}</p>
+                    <p><Icon name="schedule" /> 最終更新: {crew.updatedAt}</p>
                   </div>
                   {/* 電話番号リンク: Leafletのデフォルトスタイル(.leaflet-container a{color:#0078A8})が
                       Tailwindのtext-*クラスより詳細度で勝ってしまい、指定した文字色が
@@ -1206,21 +1207,21 @@ export default function Map({
                     style={{ color: "#1a1a1a" }}
                     className="sb-btn w-full"
                   >
-                    📞 {crew.phone}
+                    <Icon name="call" /> {crew.phone}
                   </a>
                   {crew.locationHistory && crew.locationHistory.path.length > 0 && (
                     activeRouteCrewId === crew.id ? (
                       // 非表示操作は地図右上のインフォメーションバーに集約しているため、
                       // ここには重複するボタンを置かず、状態を示すラベルのみ表示する。
                       <p className="text-center text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1.5 font-medium">
-                        📍 経路表示中(右上のバーから閉じられます)
+                        <Icon name="location_on" /> 経路表示中(右上のバーから閉じられます)
                       </p>
                     ) : (
                       <button
                         onClick={() => setActiveRouteCrewId(crew.id)}
                         className="sb-btn w-full"
                       >
-                        📍 経路を見る
+                        <Icon name="location_on" /> 経路を見る
                       </button>
                     )
                   )}
@@ -1297,16 +1298,16 @@ export default function Map({
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-sm font-bold text-alert-text">
                     {incident.urgency === "high"
-                      ? "🔴 緊急度高"
+                      ? "緊急度高"
                       : incident.urgency === "medium"
-                        ? "🟡 緊急度中"
-                        : "🔵 緊急度低"}
+                        ? "緊急度中"
+                        : "緊急度低"}
                   </span>
                   <h4 className="font-bold text-ink">{incident.title}</h4>
                 </div>
                 <p className="text-sm text-ink-sub">{incident.description}</p>
                 <p className="text-sm text-ink-sub mt-1">
-                  📍 {incident.locationName}
+                  <Icon name="location_on" /> {incident.locationName}
                 </p>
               </div>
               <div className="flex gap-2">
@@ -1315,7 +1316,7 @@ export default function Map({
                   style={{ color: "#ffffff" }}
                   className="sb-btn-primary flex-1 !min-h-[var(--sb-ctl-h)] !text-[length:var(--sb-text-ui)]"
                 >
-                  🎥 出動作成
+                  <Icon name="videocam" /> 出動作成
                 </a>
               </div>
             </div>
@@ -1340,7 +1341,7 @@ export default function Map({
                 </div>
                 <p className="text-sm text-ink-sub">{alert.description}</p>
                 <p className="text-sm text-ink-sub mt-2">
-                  📍 {alert.locationName}
+                  <Icon name="location_on" /> {alert.locationName}
                 </p>
                 <p className="text-sm text-ink-sub mt-1">
                   情報源: {alert.source === "bluesky" ? "Bluesky" : "RSS"}
@@ -1364,7 +1365,7 @@ export default function Map({
                   style={{ color: "#ffffff" }}
                   className="sb-btn-primary flex-1 !min-h-[var(--sb-ctl-h)] !text-[length:var(--sb-text-ui)]"
                 >
-                  🎥 出動作成
+                  <Icon name="videocam" /> 出動作成
                 </a>
               </div>
             </div>

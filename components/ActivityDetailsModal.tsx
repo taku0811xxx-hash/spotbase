@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { type DispatchRecord } from "@/lib/dispatchRecords";
 
 interface Props {
@@ -30,7 +31,7 @@ export default function ActivityDetailsModal({ recordedBy, records, onClose }: P
             onClick={onClose}
             className="text-gray-500 hover:text-gray-700 text-xl font-bold"
           >
-            ✕
+            <Icon name="close" size={20} />
           </button>
         </div>
 

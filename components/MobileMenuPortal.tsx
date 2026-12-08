@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Icon from "@/components/icons/Icon";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { UserProfile } from "@/lib/userProfile";
 
 interface Props {
@@ -61,6 +63,13 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
     return () => clearTimeout(timer);
   }, [isOpen]);
 
+  const pathname = usePathname();
+  // 開いたら閉じるボタンへ移し、キーボードでそのまま項目を選べるようにする
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (visible) closeRef.current?.focus();
+  }, [visible]);
+
   // ハイドレーション完了まで何も表示しない
   if (!mounted) {
     return null;
@@ -99,11 +108,12 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
         <div className="border-b border-rule px-4 py-4">
           <div className="text-right">
             <button
+              ref={closeRef}
               onClick={onClose}
               className="sb-icon-btn"
               aria-label="メニューを閉じる"
             >
-              ✕
+              <Icon name="close" size={20} />
             </button>
           </div>
           {profile && (
@@ -121,46 +131,56 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
           <Link
             href="/dispatch"
             className="sb-menu-item"
+            aria-current={pathname === "/dispatch" ? "page" : undefined}
             onClick={onClose}
           >
-            📋 出動記録
+            <Icon name="assignment" size={20} />
+              <span>出動記録</span>
           </Link>
 
           <Link
             href="/dispatch/import"
             className="sb-menu-item"
+            aria-current={pathname === "/dispatch/import" ? "page" : undefined}
             onClick={onClose}
           >
-            📄 報告書
+            <Icon name="description" size={20} />
+              <span>報告書</span>
           </Link>
 
           {/* 管理者メニュー */}
           {profile?.accessLevel === "admin" && (
             <>
               <div className="border-t border-rule my-2" />
-              <div className="px-4 py-2 text-sm text-ink-sub font-bold">
+              <div className="px-4 py-2 text-[13px] text-ink-sub font-bold">
                 管理者
               </div>
               <Link
                 href="/admin/users"
                 className="sb-menu-item"
+            aria-current={pathname === "/admin/users" ? "page" : undefined}
                 onClick={onClose}
               >
-                👤 システム設定・管理
+                <Icon name="settings" size={20} />
+              <span>システム設定・管理</span>
               </Link>
               <Link
                 href="/admin/activity"
                 className="sb-menu-item"
+            aria-current={pathname === "/admin/activity" ? "page" : undefined}
                 onClick={onClose}
               >
-                📊 クルー別集計
+                <Icon name="bar_chart" size={20} />
+              <span>クルー別集計</span>
               </Link>
               <Link
                 href="/admin/backup"
                 className="sb-menu-item"
+            aria-current={pathname === "/admin/backup" ? "page" : undefined}
                 onClick={onClose}
               >
-                💾 バックアップ
+                <Icon name="cloud_download" size={20} />
+              <span>バックアップ</span>
               </Link>
             </>
           )}
@@ -174,7 +194,8 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
             }}
             className="sb-menu-item"
           >
-            🚪 ログアウト
+            <Icon name="logout" size={20} />
+              <span>ログアウト</span>
           </button>
         </nav>
       </div>

@@ -2,6 +2,7 @@
 
 // 描き込みの操作パネル(ボトムシート。親ダイアログの下端に固定して片手で届くようにする)。
 // ラベル・メモ・作成者名はすべて React のテキストとして描画する(HTML として解釈しない)。
+import Icon from "@/components/icons/Icon";
 import {
   ANNOTATION_KINDS, ANNOTATION_SHAPES, KIND_META, MAX_LABEL, MAX_MEASURED, MAX_NOTE, MAX_POLYGON_POINTS, MIN_POINTS,
   daysAgo, estimateText, formatDaysAgo, isStale, measureText, type AnnotationKind, type SiteAnnotation,
@@ -101,7 +102,7 @@ export default function AnnotationPanel(p: Props) {
           <span className="text-white text-sm font-bold rounded-full px-3 py-1" style={{ background: m.color }}>{m.label}</span>
           <span className="font-bold truncate">{selected.label || "(ラベルなし)"}</span>
           {stale && <span className="text-sm font-bold sb-card-alert px-2 py-0.5 whitespace-nowrap">▲ 要確認</span>}
-          <button type="button" onClick={p.onClose} aria-label="閉じる" className="sb-icon-btn ml-auto">✕</button>
+          <button type="button" onClick={p.onClose} aria-label="閉じる" className="sb-icon-btn ml-auto"><Icon name="close" size={20} /></button>
         </div>
         {measureText(selected) && <p className="text-sm font-bold">{measureText(selected)}</p>}
         {selected.note && <p className="text-sm text-ink-sub whitespace-pre-wrap break-words">{selected.note}</p>}

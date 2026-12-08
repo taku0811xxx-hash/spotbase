@@ -118,7 +118,7 @@ export async function listTrash(organizationId: string): Promise<TrashEntry[]> {
       deletedAt: d.data().deletedAt.toMillis() as number,
     }));
   return [
-    ...entries("record", records, (d) => `${d.visibility === "org" ? "" : "🔒 "}${d.visitDate} ${pinName.get(d.siteId) ?? "(場所なし)"} / ${d.authorName ?? ""}`),
+    ...entries("record", records, (d) => `${d.visibility === "org" ? "" : "【秘匿】"}${d.visitDate} ${pinName.get(d.siteId) ?? "(場所なし)"} / ${d.authorName ?? ""}`),
     ...entries("pin", pins, (d) => String(d.name ?? "")),
     ...entries("production", productions, (d) => String(d.name ?? "")),
   ].sort((a, b) => b.deletedAt - a.deletedAt);

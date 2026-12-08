@@ -3,6 +3,7 @@
 // pro: 詳細パネルの「過去の対応履歴」。一覧はタイトル行だけで、詳細は開いたときに1件ずつ取得する。
 // 保存済みの一覧を先に出し、画面に戻ったとき・表示中の60秒ごと・自分の保存直後に取り直す(リアルタイム通信は使わない)。
 // 詳細を開いている間は差し替えず、知らせるだけ。入力フォームの中身には触らない。
+import Icon from "@/components/icons/Icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import type { Pin } from "@/lib/pins";
@@ -160,7 +161,7 @@ export default function SiteRecords({ pin }: { pin: Pin }) {
           <article key={r.id} id={`record-${r.id}`} className="sb-card space-y-2 p-3">
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 break-words">
-                {r.secret && <span role="img" aria-label="秘匿" title="秘匿" className="mr-1">🔒</span>}
+                {r.secret && <span role="img" aria-label="秘匿" title="秘匿" className="mr-1"><Icon name="lock" /></span>}
                 <span className="font-bold tabular-nums">{r.visitDate}</span>
                 {" / "}{kindLabel(r.kind)}{" / "}{productionName(r)}{" / "}
                 {r.authorName}{r.authorJobType && `(${r.authorJobType})`}

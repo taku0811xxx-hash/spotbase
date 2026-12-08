@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -126,7 +127,7 @@ export default function ActiveDispatchPage() {
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col">
-      <PageHeader title="🚨 現在出動中" />
+      <PageHeader title="現在出動中" />
 
       <div className="flex-1 flex flex-col max-w-4xl w-full mx-auto p-4 sm:p-6 gap-4 sm:gap-6">
         {loading ? (
@@ -172,7 +173,7 @@ export default function ActiveDispatchPage() {
                         <div className="flex-1">
                           <h3 className="font-semibold text-gray-900">{record.incidentType}</h3>
                           <p className="text-sm text-gray-600 mt-1">
-                            📍 {record.locationName} ({record.address})
+                            <Icon name="location_on" /> {record.locationName} ({record.address})
                           </p>
                         </div>
                         <div className={`px-3 py-1.5 rounded-lg font-medium text-sm whitespace-nowrap ${statusConfig.bg} ${statusConfig.text}`}>
