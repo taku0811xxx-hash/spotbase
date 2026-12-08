@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { useBlockedUserIds } from "@/lib/moderation";
 import { useEffect, useState, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
@@ -1253,7 +1254,7 @@ export default function Home() {
                     aria-label="現場一覧を閉じる"
                     aria-expanded={true}
                   >
-                    ✕
+                    <Icon name="close" size={20} />
                   </button>
                 </div>
                 <div className="flex-1 overflow-y-auto">

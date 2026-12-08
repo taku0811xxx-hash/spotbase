@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { authFetch } from "@/lib/authFetch";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -135,7 +136,7 @@ export default function DispatchImportPreview({
       {!checking && duplicateWarning.isDuplicate && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
           <p className="text-sm font-medium text-yellow-900 mb-1">
-            ⚠️ 同じ現場・日時の記録が存在します
+            <Icon name="warning" /> 同じ現場・日時の記録が存在します
           </p>
           <p className="text-xs text-yellow-800">
             場所: {duplicateWarning.locationName} / 日時: {duplicateWarning.date}

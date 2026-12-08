@@ -1,5 +1,6 @@
 "use client";
 
+import Icon, { type IconName } from "@/components/icons/Icon";
 import { StorageImage } from "@/components/StorageFile";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -12,12 +13,12 @@ import PhotoLayoutEditor, {
 
 // セクション別の情報とアイコン定義
 const SECTION_CONFIG = {
-  siteInfo: { label: "現場情報", icon: "📍", color: "blue" },
-  parkingInfo: { label: "駐車場所", icon: "🅿️", color: "green" },
-  shootingSpots: { label: "撮影ポイント", icon: "📷", color: "purple" },
-  ipTransmissionInfo: { label: "携帯回線(IP伝送)", icon: "📡", color: "cyan" },
-  fpuInfo: { label: "FPU伝送", icon: "📶", color: "indigo" },
-  hazards: { label: "危険箇所・注意事項", icon: "⚠️", color: "red" },
+  siteInfo: { label: "現場情報", icon: "location_on", color: "blue" },
+  parkingInfo: { label: "駐車場所", icon: "local_parking", color: "green" },
+  shootingSpots: { label: "撮影ポイント", icon: "photo_camera", color: "purple" },
+  ipTransmissionInfo: { label: "携帯回線(IP伝送)", icon: "cell_tower", color: "cyan" },
+  fpuInfo: { label: "FPU伝送", icon: "network_cell", color: "indigo" },
+  hazards: { label: "危険箇所・注意事項", icon: "warning", color: "red" },
 } as const;
 
 type SectionKey = keyof typeof SECTION_CONFIG;
@@ -85,7 +86,7 @@ export default function DispatchReportPage() {
               onClick={() => window.print()}
               className="bg-blue-600 text-white text-sm font-medium rounded-lg px-4 py-2 shadow-sm hover:bg-blue-700 hover:shadow-md transition-all duration-150"
             >
-              📄 印刷 / PDFで保存
+              <Icon name="print" /> 印刷 / PDFで保存
             </button>
           }
         />
@@ -101,8 +102,8 @@ export default function DispatchReportPage() {
               <h1 className="text-4xl font-bold text-gray-900 mb-2">{reportTitle}</h1>
               {createdAt && (
                 <p className="text-sm text-gray-600">
-                  📅 {createdAt.toLocaleDateString("ja-JP")} /
-                  👤 {record.recordedBy || "不明"}
+                  <Icon name="calendar_today" /> {createdAt.toLocaleDateString("ja-JP")} /
+                  <Icon name="person" /> {record.recordedBy || "不明"}
                 </p>
               )}
             </div>
@@ -141,7 +142,7 @@ export default function DispatchReportPage() {
               record.ipTransmissionInfo || record.fpuInfo || record.hazards) && (
               <div className="space-y-4">
                 <h2 className="text-2xl font-bold text-gray-900 border-b-2 border-gray-300 pb-3">
-                  📋 現場情報
+                  <Icon name="list_alt" /> 現場情報
                 </h2>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -170,7 +171,7 @@ export default function DispatchReportPage() {
                   <div className="mt-6 print-card break-inside-avoid">
                     <div className="bg-gradient-to-r from-red-50 to-orange-50 border-4 border-red-300 rounded-lg p-6">
                       <div className="flex items-start gap-3">
-                        <span className="text-3xl flex-shrink-0">⚠️</span>
+                        <span className="text-3xl flex-shrink-0 text-red-700"><Icon name="warning" /></span>
                         <div className="flex-1">
                           <h3 className="text-xl font-bold text-red-700">危険箇所・注意事項</h3>
                           <p className="text-gray-800 whitespace-pre-wrap mt-2 text-base leading-relaxed">
@@ -204,7 +205,7 @@ export default function DispatchReportPage() {
             {record.checkpoints.length > 0 && (
               <div className="print-page print-card">
                 <h2 className="text-2xl font-bold text-gray-900 border-b-2 border-gray-300 pb-3 mb-4">
-                  ⏱️ チェックポイント記録
+                  <Icon name="timer" /> チェックポイント記録
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -237,7 +238,7 @@ export default function DispatchReportPage() {
             {record.notes && record.notes.length > 0 && (
               <div className="print-page print-card">
                 <h2 className="text-2xl font-bold text-gray-900 border-b-2 border-gray-300 pb-3 mb-4">
-                  📝 記録メモ
+                  <Icon name="description" /> 記録メモ
                 </h2>
                 <div className="space-y-4">
                   {record.notes.map((note, i) => (
@@ -259,7 +260,7 @@ export default function DispatchReportPage() {
             {record.equipmentHeaders && record.equipmentHeaders.length > 0 && (
               <div className="print-page print-card">
                 <h2 className="text-2xl font-bold text-gray-900 border-b-2 border-gray-300 pb-3 mb-4">
-                  🧰 持ち出した機材
+                  <Icon name="build" /> 持ち出した機材
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -290,7 +291,7 @@ export default function DispatchReportPage() {
 
             {/* リアルタイム軌跡情報 */}
             <div className="text-xs text-gray-500 italic pt-4 border-t border-gray-300">
-              📍 リアルタイム軌跡: {record.track.length}件のポイントを記録
+              <Icon name="location_on" /> リアルタイム軌跡: {record.track.length}件のポイントを記録
               <br />
               SpotBase アプリ内の詳細画面で確認できます。
             </div>
@@ -300,7 +301,7 @@ export default function DispatchReportPage() {
           {record.photos && record.photos.length > 0 && (
             <div className="print-page page-break-before">
               <div className="print:hidden mb-4">
-                <h2 className="text-xl font-bold text-gray-900">📸 現場写真の配置</h2>
+                <h2 className="text-xl font-bold text-gray-900"><Icon name="photo_camera" /> 現場写真の配置</h2>
                 <p className="text-xs text-gray-600 mt-2">
                   ドラッグで位置調整、右下の±ボタンでサイズ変更できます。
                   調整完了後に「印刷 / PDFで保存」を押してください。
@@ -330,7 +331,7 @@ function SectionCard({
 }: {
   section: SectionKey;
   label: string;
-  icon: string;
+  icon: IconName;
   content?: string;
   photos?: Array<{ path: string; caption?: string }>;
 }) {
@@ -351,7 +352,7 @@ function SectionCard({
   return (
     <div className={`border-2 rounded-lg p-5 print-card break-inside-avoid ${bgColor}`}>
       <div className="flex items-center gap-2 mb-3">
-        <span className="text-2xl">{icon}</span>
+        <span className="text-2xl"><Icon name={icon} /></span>
         <h3 className="text-lg font-bold text-gray-900">{label}</h3>
       </div>
 

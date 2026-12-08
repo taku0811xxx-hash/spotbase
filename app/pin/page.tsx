@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getAllPins, searchPins, type Pin } from "@/lib/pins";
@@ -151,12 +152,12 @@ export default function PinsListPage() {
                       <div className="space-y-2 text-sm text-gray-700 mb-4 flex-1">
                         {pin.parkingInfo && (
                           <div className="line-clamp-2">
-                            <span className="font-semibold text-gray-800">🅿️ 駐車場所:</span> {pin.parkingInfo}
+                            <span className="font-semibold text-gray-800"><Icon name="local_parking" /> 駐車場所:</span> {pin.parkingInfo}
                           </div>
                         )}
                         {pin.hazards && (
                           <div className="line-clamp-2 text-red-700 bg-red-50 px-3 py-2 rounded">
-                            <span className="font-semibold">⚠️ 危険箇所:</span> {pin.hazards}
+                            <span className="font-semibold"><Icon name="warning" /> 危険箇所:</span> {pin.hazards}
                           </div>
                         )}
                       </div>
@@ -164,7 +165,7 @@ export default function PinsListPage() {
                       {/* メタ情報 */}
                       <div className="text-xs text-gray-500 pt-4 border-t border-gray-200">
                         <p>
-                          📍 {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
+                          <Icon name="location_on" /> {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
                         </p>
                         <p>記録者: {pin.recordedBy}</p>
                         <p>職種: {pin.category}</p>

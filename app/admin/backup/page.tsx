@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { authFetch } from "@/lib/authFetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -75,7 +76,7 @@ export default function BackupPage() {
             <p>✓ タイムスタンプはISO 8601形式に変換されます</p>
             <p>✓ 大規模なデータセットの場合、ダウンロードに時間がかかる場合があります</p>
             <p>
-              ⚠️
+              <Icon name="warning" />
               ダウンロードされたファイルには機密情報が含まれる可能性があります。安全に保管してください。
             </p>
           </div>
@@ -98,7 +99,7 @@ export default function BackupPage() {
 
         {/* 定期バックアップの推奨 */}
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-6">
-          <h3 className="font-bold text-amber-900 mb-2">💡 推奨事項</h3>
+          <h3 className="font-bold text-amber-900 mb-2"><Icon name="lightbulb" /> 推奨事項</h3>
           <ul className="text-sm text-amber-800 space-y-2">
             <li>
               • 定期的に（例：週1回）バックアップを実行してください

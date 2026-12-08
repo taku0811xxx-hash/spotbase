@@ -1,6 +1,7 @@
 "use client";
 
 // 事前確認: サーバー経由で作る簡易見取り図。描き込みは表示だけ(編集は「見取り図」タブ)。
+import Icon from "@/components/icons/Icon";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { authFetch } from "@/lib/authFetch";
@@ -59,7 +60,7 @@ export default function SitePreviewSheet({ lat, lng, name, onClose, onOpenSiteMa
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-xl font-bold truncate min-w-0">事前確認:{name}</h2>
-          <button onClick={onClose} aria-label="閉じる" className="sb-icon-btn">✕</button>
+          <button onClick={onClose} aria-label="閉じる" className="sb-icon-btn"><Icon name="close" size={20} /></button>
         </div>
         <div className="sb-card text-sm px-3 py-2 flex items-center gap-2 flex-wrap">
           <span className="text-ink-sub">

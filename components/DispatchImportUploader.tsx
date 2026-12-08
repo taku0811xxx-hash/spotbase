@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { authFetch } from "@/lib/authFetch";
 import { useState, useRef } from "react";
 import Toast, { type ToastState } from "./Toast";
@@ -176,7 +177,7 @@ export default function DispatchImportUploader({
         {isDuplicate && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4">
             <p className="text-sm font-medium text-red-900 mb-2">
-              ⚠️ 重複ファイル検出
+              <Icon name="warning" /> 重複ファイル検出
             </p>
             <p className="text-sm text-red-800">
               このファイルは既にインポート済みです。
@@ -222,7 +223,7 @@ export default function DispatchImportUploader({
         )}
 
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-900">
-          <p className="font-medium mb-2">📋 使用方法</p>
+          <p className="font-medium mb-2"><Icon name="list_alt" /> 使用方法</p>
           <ol className="space-y-1 text-xs">
             <li>1. 過去の報告書ファイルを選択</li>
             <li>2. Claude AIが自動的に内容を解析</li>

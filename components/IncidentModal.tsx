@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import type { Incident } from "@/lib/incidents";
@@ -10,14 +11,6 @@ interface Props {
   onMapClick?: () => void;
 }
 
-const categoryEmojis: Record<string, string> = {
-  火災: "🔥",
-  事故: "🚗",
-  災害: "⛈️",
-  通信障害: "📡",
-  その他: "⚠️",
-};
-
 const urgencyColors = {
   high: "bg-red-100 text-red-800 border-red-300",
   medium: "bg-yellow-100 text-yellow-800 border-yellow-300",
@@ -25,9 +18,9 @@ const urgencyColors = {
 };
 
 const urgencyLabels = {
-  high: "🔴 緊急",
-  medium: "🟡 中",
-  low: "🔵 低",
+  high: "緊急",
+  medium: "中",
+  low: "低",
 };
 
 export default function IncidentModal({ incident, onClose, onMapClick }: Props) {
@@ -74,7 +67,7 @@ export default function IncidentModal({ incident, onClose, onMapClick }: Props) 
           {/* Header */}
           <div className="sticky top-0 bg-gradient-to-r from-red-50 to-orange-50 border-b border-red-200 p-4 flex items-start justify-between gap-2">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <span className="text-2xl flex-shrink-0 animate-pulse">🚨</span>
+              <span className="text-2xl flex-shrink-0 animate-pulse"><Icon name="siren" /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="font-bold text-lg text-gray-900 leading-tight break-words">
                   {incident.title}
@@ -85,7 +78,7 @@ export default function IncidentModal({ incident, onClose, onMapClick }: Props) 
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 text-2xl leading-none flex-shrink-0"
             >
-              ✕
+              <Icon name="close" size={20} />
             </button>
           </div>
 
@@ -94,7 +87,7 @@ export default function IncidentModal({ incident, onClose, onMapClick }: Props) 
             {/* Category & Urgency Badges */}
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-lg">
-                {categoryEmojis[incident.category] || "⚠️"}
+                <Icon name="warning" />
               </span>
               <span className="text-sm font-medium text-gray-700">
                 {incident.category}
@@ -111,11 +104,11 @@ export default function IncidentModal({ incident, onClose, onMapClick }: Props) 
             {/* Date & Location */}
             <div className="space-y-2 text-sm">
               <div className="flex items-start gap-2">
-                <span className="text-gray-600 min-w-fit">📅 検知日時:</span>
+                <span className="text-gray-600 min-w-fit"><Icon name="calendar_today" /> 検知日時:</span>
                 <span className="text-gray-900">{dateStr}</span>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-gray-600 min-w-fit">📍 推定場所:</span>
+                <span className="text-gray-600 min-w-fit"><Icon name="location_on" /> 推定場所:</span>
                 <span className="text-gray-900">{incident.locationName}</span>
               </div>
             </div>
@@ -140,13 +133,13 @@ export default function IncidentModal({ incident, onClose, onMapClick }: Props) 
                 onClick={handleMapClick}
                 className="w-full text-sm bg-white border-2 border-red-300 text-red-700 hover:bg-red-50 rounded-lg px-4 py-3 transition-colors font-medium flex items-center justify-center gap-2"
               >
-                📍 マップで見る
+                <Icon name="location_on" /> マップで見る
               </button>
               <button
                 onClick={handleDispatchCreate}
                 className="w-full text-sm bg-red-600 text-white hover:bg-red-700 rounded-lg px-4 py-3 transition-colors font-medium flex items-center justify-center gap-2"
               >
-                🎥 この現場へ出動作成
+                <Icon name="videocam" /> この現場へ出動作成
               </button>
             </div>
           </div>

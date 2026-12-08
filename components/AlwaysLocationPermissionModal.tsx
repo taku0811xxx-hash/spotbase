@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { NativeSettings, IOSSettings } from "capacitor-native-settings";
 
 interface Props {
@@ -43,7 +44,7 @@ export default function AlwaysLocationPermissionModal({ open, onClose }: Props) 
         >
           <div className="p-5 space-y-4">
             <div className="flex items-start gap-3">
-              <span className="text-2xl flex-shrink-0">📍</span>
+              <span className="text-2xl flex-shrink-0"><Icon name="location_on" /></span>
               <h2 className="font-bold text-lg text-gray-900 leading-tight">
                 位置情報の「常に許可」が必要です
               </h2>

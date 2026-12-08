@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getDispatchRecords, getDraftRecords, filterDispatchRecords, type DispatchRecord } from "@/lib/dispatchRecords";
@@ -89,7 +90,7 @@ export default function DispatchListPage() {
         {!loading && drafts.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-gray-900">📝 下書き一覧</h2>
+              <h2 className="font-semibold text-gray-900"><Icon name="description" /> 下書き一覧</h2>
               <span className="text-xs bg-amber-100 text-amber-700 rounded-full px-2 py-1">
                 {drafts.length}件
               </span>

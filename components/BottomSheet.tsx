@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/icons/Icon";
 import { useEffect, useRef, useState, memo } from "react";
 
 type SheetState = "peek" | "half" | "full";
@@ -140,7 +141,7 @@ const BottomSheet = memo(function BottomSheet({
                 className="sb-icon-btn pointer-events-auto"
                 aria-label="閉じる"
               >
-                ✕
+                <Icon name="close" size={20} />
               </button>
             )}
           </div>

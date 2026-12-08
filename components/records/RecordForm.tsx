@@ -2,6 +2,7 @@
 
 // pro: 現場記録の入力フォーム(新規・編集)。保存は /api/records。
 // 組織・記録者・職種はサーバーが決める。
+import Icon from "@/components/icons/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -331,7 +332,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
         className="sb-panel flex h-dvh w-full flex-col max-sm:!rounded-none sm:h-[90dvh] sm:max-w-[960px]">
         <div className="flex items-center justify-between gap-2 border-b border-rule px-4 py-3">
           <h2 className={heading}>{editing ? "現場記録を編集" : "現場記録"}</h2>
-          <button type="button" onClick={onClose} disabled={busy} className="sb-icon-btn" aria-label="閉じる">✕</button>
+          <button type="button" onClick={onClose} disabled={busy} className="sb-icon-btn" aria-label="閉じる"><Icon name="close" size={20} /></button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
@@ -444,7 +445,7 @@ export default function RecordForm({ pins: givenPins, initialPin = null, record,
                   <option value="">選択してください</option>
                   {choices.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.secret ? "🔒 " : ""}{r.visitDate} / {kindLabel(r.kind)} / {r.productionName || "作品の指定なし"} / {r.authorName}
+                      {r.secret ? "【秘匿】" : ""}{r.visitDate} / {kindLabel(r.kind)} / {r.productionName || "作品の指定なし"} / {r.authorName}
                     </option>
                   ))}
                 </select>
