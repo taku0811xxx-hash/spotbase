@@ -146,7 +146,7 @@ export default function MobileMenuPortal({ isOpen, onClose, profile, onLogout }:
                 className="sb-menu-item"
                 onClick={onClose}
               >
-                👤 ユーザー管理
+                👤 システム設定・管理
               </Link>
               <Link
                 href="/admin/activity"

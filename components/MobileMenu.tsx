@@ -109,7 +109,7 @@ export default function MobileMenu({ profile, onLogout }: Props) {
                     className="block px-4 py-3 text-sm text-gray-300 hover:bg-slate-700 hover:text-white rounded-lg transition-colors"
                     onClick={handleClose}
                   >
-                    👤 ユーザー管理
+                    👤 システム設定・管理
                   </Link>
                   <Link
                     href="/admin/activity"

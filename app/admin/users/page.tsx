@@ -225,7 +225,7 @@ export default function AdminUsersPage() {
   if (authLoading || !profile) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <PageHeader title="ユーザー管理" />
+        <PageHeader title="システム設定・管理" />
         <p className="p-4 text-sm text-gray-500">読み込み中...</p>
       </div>
     );
@@ -234,7 +234,7 @@ export default function AdminUsersPage() {
   if (profile.accessLevel !== "admin") {
     return (
       <div className="min-h-screen bg-gray-50">
-        <PageHeader title="ユーザー管理" />
+        <PageHeader title="システム設定・管理" />
         <p className="p-4 text-sm text-gray-500">このページは管理者のみ利用できます。</p>
       </div>
     );
@@ -243,7 +243,7 @@ export default function AdminUsersPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Toast toast={toast} onDismiss={() => setToast(null)} />
-      <PageHeader title="ユーザー管理" />
+      <PageHeader title="システム設定・管理" />
 
       <div className="max-w-2xl mx-auto p-5 sm:p-10 space-y-6">
         <section className="bg-white rounded-xl border border-gray-200 p-6 sm:p-8 space-y-4">
