@@ -3,7 +3,6 @@
 // 「ここトレ！」撮影準備タブ専用: 選択したスポット(または現在地)における
 // 日の出・日の入り・ゴールデンアワー/マジックアワーの目安時刻と、現在の
 // 太陽の方位・高度(順光/逆光の把握用)を表示する。
-import Icon from "@/components/icons/Icon";
 import { useEffect, useState } from "react";
 import { Navigation2, Sunrise, Sunset } from "lucide-react";
 import { azimuthToCompassLabel, getSunPosition, getSunTimes } from "@/lib/sunCalc";
@@ -74,10 +73,10 @@ export default function EnvironmentData({ spot }: Props) {
   return (
     <div className="space-y-4">
       {spot ? (
-        <p className="text-xs text-gray-500 truncate"><Icon name="location_on" /> {spot.name || spot.address}</p>
+        <p className="text-xs text-gray-500 truncate">📍 {spot.name || spot.address}</p>
       ) : (
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-gray-500"><Icon name="location_on" /> 現在地</p>
+          <p className="text-xs text-gray-500">📍 現在地</p>
           <button onClick={useCurrentLocation} className="text-[11px] font-semibold text-orange-600">
             更新
           </button>
