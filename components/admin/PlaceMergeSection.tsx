@@ -1,39 +1,56 @@
 "use client";
 
-// 管理者画面: 重複した場所の統合(候補の表示と実行)。
+// 管理者画面: 重複した場所の統合。片方を選ぶと、もう片方は関連する場所だけに絞る。
+// 候補はサーバーに問い合わせず、取得済みの自組織の場所に同じ判定関数を使う(件数の上限で欠けない)。
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { getAllPins, type Pin } from "@/lib/pins";
 import { authFetch } from "@/lib/authFetch";
 import { NAME_SIMILARITY, NEARBY_METERS } from "@/lib/placeConfig";
-import { findSimilarPlaces } from "@/lib/placeModel";
+import {
+  EMPTY_MERGE_SELECTION, mergeablePlaces, mergeOptions, selectMergePlace, setMergeShowFar,
+  type MergeOption, type MergeSide,
+} from "@/lib/placeModel";
 import type { ToastState } from "@/components/Toast";
+
+const THRESHOLDS = { meters: NEARBY_METERS, similarity: NAME_SIMILARITY };
+const MAX_LABEL_NAME = 24;
+const shorten = (s: string) => (s.length > MAX_LABEL_NAME ? `${s.slice(0, MAX_LABEL_NAME)}…` : s);
+const SIDES: [MergeSide, string][] = [["target", "統合先(残る場所)"], ["source", "統合元(なくなる場所)"]];
 
 export default function PlaceMergeSection({ organizationId, onToast }: {
   organizationId: string;
   onToast: (t: ToastState) => void;
 }) {
   const [pins, setPins] = useState<Pin[]>([]);
-  const [sourceId, setSourceId] = useState("");
-  const [targetId, setTargetId] = useState("");
+  // 場所ごとの記録の件数(削除を除き、秘匿を含む。管理者だけが読める。確認ダイアログの件数と同じ数え方)
+  const [counts, setCounts] = useState<Map<string, number> | null>(null);
+  const [selection, setSelection] = useState(EMPTY_MERGE_SELECTION);
   const [busy, setBusy] = useState(false);
+  const { target: targetId, source: sourceId } = selection;
 
   const load = useCallback(() => {
     getAllPins({ organizationId, category: "", isAdmin: true })
       .then(setPins)
       .catch((e) => console.warn("場所の取得に失敗しました", e));
+    getDocs(query(collection(db, "visit_records"), where("organizationId", "==", organizationId)))
+      .then((snap) => {
+        const next = new Map<string, number>();
+        for (const d of snap.docs) {
+          const { siteId, deletedAt } = d.data();
+          if (!deletedAt) next.set(siteId, (next.get(siteId) ?? 0) + 1);
+        }
+        setCounts(next);
+      })
+      .catch((e) => console.warn("記録の件数の取得に失敗しました", e));
   }, [organizationId]);
   useEffect(load, [load]);
 
-  const candidates = useMemo(() => {
-    const seen = new Set<string>();
-    return pins.flatMap((p) =>
-      findSimilarPlaces(pins, { id: p.id, name: p.name, position: p }, { meters: NEARBY_METERS, similarity: NAME_SIMILARITY })
-        .filter(({ place }) => !seen.has(`${place.id}|${p.id}`) && seen.add(`${p.id}|${place.id}`))
-        .map(({ place, meters }) => ({ a: p, b: place, meters }))
-    ).slice(0, 30);
-  }, [pins]);
-
-  const name = (id: string) => pins.find((p) => p.id === id)?.name ?? "";
+  const places = useMemo(() => mergeablePlaces(pins, organizationId), [pins, organizationId]);
+  const name = (id: string) => places.find((p) => p.id === id)?.name ?? "";
+  const label = (placeName: string, id: string) => `${placeName}${counts ? `(記録${counts.get(id) ?? 0}件)` : ""}`;
+  const why = (o: MergeOption<Pin>) => (o.reasons.length ? `約${o.meters}m・${o.reasons.join("と")}` : "");
 
   async function send(dryRun: boolean) {
     const res = await authFetch("/api/admin/places/merge", {
@@ -58,8 +75,7 @@ export default function PlaceMergeSection({ organizationId, onToast }: {
       if (!ok) return;
       await send(false);
       onToast({ type: "success", message: "場所を統合しました" });
-      setSourceId("");
-      setTargetId("");
+      setSelection(EMPTY_MERGE_SELECTION);
       load();
     } catch (err) {
       onToast({ type: "error", message: err instanceof Error ? err.message : "統合に失敗しました" });
@@ -68,15 +84,39 @@ export default function PlaceMergeSection({ organizationId, onToast }: {
     }
   }
 
-  const select = (label: string, value: string, set: (v: string) => void) => (
-    <label className="block text-sm">
-      {label}
-      <select value={value} onChange={(e) => set(e.target.value)} className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2">
-        <option value="">選んでください</option>
-        {pins.map((p) => <option key={p.id} value={p.id}>{p.name}({p.address})</option>)}
-      </select>
-    </label>
-  );
+  const select = ([side, title]: [MergeSide, string]) => {
+    const { options, filtered, noRelated } = mergeOptions(places, selection, side, THRESHOLDS);
+    const chosen = options.find((o) => o.place.id === selection[side]);
+    const noteId = `merge-${side}-note`;
+    return (
+      <div key={side} className="min-w-0 text-sm">
+        <label htmlFor={`merge-${side}`} className="block">{title}</label>
+        <select id={`merge-${side}`} value={selection[side]} title={name(selection[side])} aria-describedby={noteId}
+          onChange={(e) => setSelection(selectMergePlace(places, selection, side, e.target.value, THRESHOLDS))}
+          className="mt-1 w-full min-w-0 truncate border border-gray-300 rounded-lg px-2 py-2">
+          <option value="">{filtered && noRelated ? "関連する候補はありません" : "選んでください"}</option>
+          {options.map((o) => (
+            <option key={o.place.id} value={o.place.id} title={`${o.place.name}(${o.place.address})`}>
+              {label(shorten(o.place.name), o.place.id)}{why(o) && ` ${why(o)}`}
+            </option>
+          ))}
+        </select>
+        <p id={noteId} aria-live="polite"
+          className={noRelated && !chosen ? "sr-only" : "mt-1 text-xs text-gray-500 break-words"}>
+          {chosen
+            ? `${chosen.place.name}(${chosen.place.address})${why(chosen) && ` / ${why(chosen)}`}`
+            : filtered ? (noRelated ? "関連する候補はありません" : `関連する候補 ${options.length}件`) : ""}
+        </p>
+        {noRelated && (
+          <label className="mt-1 flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={selection.showFar}
+              onChange={(e) => setSelection(setMergeShowFar(places, selection, e.target.checked, THRESHOLDS))} />
+            距離や名前が離れた場所も表示する
+          </label>
+        )}
+      </div>
+    );
+  };
 
   return (
     <section className="bg-white rounded-xl border border-gray-200 p-6 sm:p-8 space-y-3">
@@ -86,21 +126,8 @@ export default function PlaceMergeSection({ organizationId, onToast }: {
           重複して登録された場所をまとめます。記録と現場メモは統合先に移り、統合元の名前と住所は検索用の別名になります。
         </p>
       </div>
-      {candidates.length > 0 && (
-        <ul className="space-y-2">
-          {candidates.map(({ a, b, meters }) => (
-            <li key={`${a.id}|${b.id}`} className="flex flex-wrap items-center justify-between gap-2 border border-gray-200 rounded-lg p-2 text-sm">
-              <span className="break-words">{a.name} / {b.name}{meters !== null && `(約${meters}m)`}</span>
-              <button type="button" className="border border-gray-300 rounded-lg px-3 py-1"
-                onClick={() => { setTargetId(a.id); setSourceId(b.id); }}>
-                選ぶ
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {select("統合元(なくなる場所)", sourceId, setSourceId)}
-      {select("統合先(残る場所)", targetId, setTargetId)}
+      <p className="text-sm text-gray-700">統合先に残り、統合元はなくなります。元に戻せません。</p>
+      {SIDES.map(select)}
       <button type="button" onClick={merge} disabled={busy || !sourceId || !targetId || sourceId === targetId}
         className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium disabled:opacity-50">
         {busy ? "確認中..." : "影響を確認して統合"}
