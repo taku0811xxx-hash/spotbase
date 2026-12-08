@@ -78,6 +78,11 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   (`lib/trashModel.ts`)。復元と完全削除は `lib/trashServer.ts`。基本情報の編集は `PATCH /api/pins/[pinId]` 経由(`pin_revisions` に履歴)。
   `dispatch_records` は従来の分類一致のまま。
   正確な条件は `firestore.rules`。
+- 権限(`accessLevel`)は `admin` / `member`。管理者が `/admin/users` で変更する(`PATCH /api/admin/users/[uid]/role`。
+  最後の管理者は下げられない。記録は `member_changes`。サーバー専用)。pro にメンバーを削除する機能は無い。
+- 対応履歴へのアクション(役に立った / 情報が古い・違うかも)は `record_reactions`(サーバー専用。`lib/reactionModel.ts`)。
+  `/api/records/[recordId]/reactions` だけが扱い、集計は見出し一覧が返す。指摘を消すと削除する(作成者と管理者)。
+  AI要約と下見シートには使わない。
 - `users.category` は「職種」。会社ごとの一覧は `org_settings`(サーバー専用)で管理者が編集する。
 - 現場記録: `visit_records`(原本)/ `record_revisions` / `site_stats` / `productions`。書き込みは API だけ。
   項目の定義は `lib/recordKinds.ts`。秘匿(`visibility: "secret"`)は本人と管理者だけが読める。

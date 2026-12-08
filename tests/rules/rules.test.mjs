@@ -85,6 +85,22 @@ for (const uid of [null, "alice", "admin", "bob", "noorg-nodoc"]) {
     await assertFails(db.doc("invitations/v1").delete());
   });
 }
+for (const name of ["record_reactions", "member_changes"]) {
+  for (const uid of [null, "alice", "admin", "bob", "noorg-nodoc"]) {
+    test(`${name}: ${uid ?? "未ログイン"}は読み書きすべて不可(本人の分・同組織の管理者・他組織も含む)`, async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc(`${name}/x1`).set({ organizationId: "orgA", uid: "alice", recordId: "r1" });
+      });
+      const db = (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+      await assertFails(db.doc(`${name}/x1`).get());
+      await assertFails(db.collection(name).get());
+      await assertFails(db.collection(name).where("organizationId", "==", "orgA").get());
+      await assertFails(db.doc(`${name}/x2`).set({ organizationId: "orgA", uid }));
+      await assertFails(db.doc(`${name}/x1`).update({ organizationId: "orgB" }));
+      await assertFails(db.doc(`${name}/x1`).delete());
+    });
+  }
+}
 test("回帰: users は本人/同組織のみ読める・書込不可", async () => {
   const a = env.authenticatedContext("alice").firestore();
   await assertSucceeds(a.doc("users/alice").get());
