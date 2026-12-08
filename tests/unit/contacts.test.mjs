@@ -61,6 +61,7 @@ test("API: 記録を読むサーバーコードは確認済みのものだけで
   assert.deepEqual(files, [
     "admin/backup/route.ts", // 管理者だけ(管理者は秘匿も読める)
     "admin/places/merge/route.ts",
+    "admin/places/merges/route.ts", // 統合の取り消し。応答は件数だけ
     "records/[recordId]/route.ts",
     "site-summary/[siteId]/route.ts",
   ]);
