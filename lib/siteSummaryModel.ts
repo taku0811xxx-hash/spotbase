@@ -30,7 +30,7 @@ export function selectMaterials<T extends SummaryRecord>(
 }
 
 // 送る内容の決め方を変えたら上げる(以前の提案を「変更なし」としない)
-const INPUT_VERSION = 2;
+const INPUT_VERSION = 3;
 
 // 材料が変わったかの判定用(件数と各記録の更新日時、場所名・住所)
 export function materialKey(site: { name: string; address: string }, materials: readonly SummaryRecord[]): string {
@@ -54,6 +54,27 @@ export const cleanForAi = (s: string, max: number) => redactContacts(s.replace(C
 // データの区切りを本文から閉じられないようにする
 const encode = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
 
+// AIに送る項目は共通項目だけ(ここに無いキーは送らない)
+export const SUMMARY_FIELD_KEYS = ["cautions", "nearMiss", "parking", "power", "comms", "permit", "logistics", "memo"];
+
+function bodyFields(r: SummaryRecord, labels: Record<string, string>, max: number): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(r.common ?? {})) {
+    if (typeof value === "string" && value.trim() && labels[key]) fields[labels[key]] = cleanForAi(value, max);
+  }
+  return fields;
+}
+
+export type MaterialCounts = { used: number; total: number };
+
+// used: 送った件数。total: 本文のある公開の記録の件数(上限で外れた件数は total - used)。
+// publicRecords は、件数の上限をかける前の selectMaterials の結果。
+export function countMaterials(
+  publicRecords: readonly SummaryRecord[], used: number, fieldLabels: Record<string, string>
+): MaterialCounts {
+  return { used, total: publicRecords.filter((r) => Object.keys(bodyFields(r, fieldLabels, 1)).length > 0).length };
+}
+
 export function buildSummaryPrompt(args: {
   siteName: string;
   address: string;
@@ -68,12 +89,7 @@ export function buildSummaryPrompt(args: {
   const includedIds: string[] = [];
   let size = 0;
   for (const r of args.materials) {
-    const fields: Record<string, string> = {};
-    for (const [key, value] of Object.entries(r.common ?? {})) {
-      if (typeof value === "string" && value.trim() && args.fieldLabels[key]) {
-        fields[args.fieldLabels[key]] = cleanForAi(value, args.maxFieldChars);
-      }
-    }
+    const fields = bodyFields(r, args.fieldLabels, args.maxFieldChars);
     if (Object.keys(fields).length === 0) continue;
     const item = { id: r.id, visitDate: r.visitDate, fields };
     size += encode(item).length;
@@ -94,12 +110,28 @@ ${encode({ siteName: cleanForAi(args.siteName, 200), address: cleanForAi(args.ad
 records をもとに、次の項目ごとに、これからこの場所に行く人向けのまとめを提案してください。
 ${args.sections.map((s) => `- ${s.key}: ${s.label}`).join("\n")}
 
-ルール:
-- records に書かれていないことは書かない。材料が無い項目は出力に含めない。
+内容のルール:
+- records に書かれていることだけをまとめる。記録に無い助言・推奨(「お勧めします」「相談するとよい」など)を足さない。
+- 「必須」「必ず」「禁止」「不可」などの強い表現は、記録がその強さで書いている場合だけ使う。「使った」「効果があった」程度の記述は、そのまま事実として書く。
+- 言い回しが違っても同じ内容は1つにまとめる。同じ意味の値(「1週間前」と「7日前」、「約5人」と「5人」など)も1つの値として扱う。
+- 条件が違うもの(曜日、時間帯、催しの有無など)は、まとめずに条件を付けて書く。
+- 材料が無い項目は出力に含めない。無理に埋めない。
 - confirmed は人が確定済みの内容。変える必要が無い項目は出力に含めない。
-- sourceRecordIds には、根拠にした records の id だけを入れる。
-- 新しい訪問の記録を優先し、以前の記録と食い違う場合は note に「以前は〇〇」と書く。無ければ空文字。
-- text は${MAX_PROPOSAL_TEXT}文字以内、note は${MAX_PROPOSAL_NOTE}文字以内。
+
+注意事項(cautions)とヒヤリハット(nearMiss)の分け方:
+- cautions は、この場所で繰り返し出てくる一般的な注意。
+- nearMiss は、実際に起きた事例や、あと一歩だった出来事。何があったかと、その visitDate の年月を「○年○月の事例」の形で書く。
+- 同じ内容を両方に書かない。実際の出来事は nearMiss に書き、cautions にはそこから導かれる一般的な注意だけを書く。重なる場合は nearMiss を優先する。
+- 一度だけの古い事例も、新しい記録に出ていないという理由で落とさない。
+
+新しい情報と以前の情報:
+- 新しい訪問の記録を優先する。
+- 値や状況が実際に変わった場合だけ、note に「以前は〇〇」と書く。表記が違うだけのものは変化にしない。同じ意味の値を、別々の段階として並べない。無ければ空文字。
+
+文体と出力:
+- 指示調(「〜してください」)に偏らず、事実と必要な注意を簡潔に書く。
+- text は1項目あたり200文字程度まで(上限${MAX_PROPOSAL_TEXT}文字)。note は${MAX_PROPOSAL_NOTE}文字以内。
+- sourceRecordIds には、根拠にした records の id だけを入れる。まとめた内容は、根拠の id をすべて残す。
 
 次の形のJSONだけを出力してください。
 {"sections":{"<項目のkey>":{"text":"...","sourceRecordIds":["..."],"note":""}}}`;
