@@ -60,3 +60,78 @@ export function planMerge(args: {
     sourcePatch: { mergedInto: args.targetId },
   };
 }
+
+// ---- 管理者画面の統合: 2つのプルダウンの絞り込み ----
+type MergePlace = Place & { organizationId?: string };
+type Thresholds = { meters: number; similarity: number };
+export type MergeSide = "target" | "source";
+// anchor: 先に選んだ側(全件から選べる)。もう片方は anchor の関連候補に絞る。
+export type MergeSelection = { target: string; source: string; anchor: MergeSide | null; showFar: boolean };
+export const EMPTY_MERGE_SELECTION: MergeSelection = { target: "", source: "", anchor: null, showFar: false };
+export type MergeOption<T> = { place: T; meters: number | null; reasons: ("距離" | "名前")[] };
+
+export const mergeablePlaces = <T extends MergePlace>(places: readonly T[], organizationId: string): T[] =>
+  places.filter((p) => p.organizationId === organizationId && !p.mergedInto)
+    .sort((a, b) => a.name.localeCompare(b.name, "ja"));
+
+// 候補の条件は findSimilarPlaces のまま。別名はどちらの側にあっても比べる(両方向で判定する)。
+export function relatedPlaces<T extends MergePlace>(places: readonly T[], selected: T, opts: Thresholds): MergeOption<T>[] {
+  const search = (from: T, list: readonly T[]) =>
+    findSimilarPlaces(list, { id: from.id, name: from.name, position: from }, opts);
+  const forward = new Set(search(selected, places).map((c) => c.place.id));
+  const named = (a: T, b: T) => [b.name, ...(b.aliases ?? [])].some((n) => nameSimilarity(n, a.name) >= opts.similarity);
+  return places
+    .filter((p) => p.id !== selected.id && !p.mergedInto && (forward.has(p.id) || search(p, [selected]).length > 0))
+    .map((place) => {
+      const meters = Math.round(distanceMeters(place, selected));
+      const reasons: MergeOption<T>["reasons"] = [];
+      if (meters <= opts.meters) reasons.push("距離");
+      if (named(selected, place) || named(place, selected)) reasons.push("名前");
+      return { place, meters, reasons };
+    })
+    .sort((a, b) => a.meters - b.meters);
+}
+
+// side のプルダウンに出す選択肢。places は mergeablePlaces の結果を渡す。
+export function mergeOptions<T extends MergePlace>(
+  places: readonly T[], selection: MergeSelection, side: MergeSide, opts: Thresholds
+): { options: MergeOption<T>[]; filtered: boolean; noRelated: boolean } {
+  const plain = (list: readonly T[]) => list.map((place) => ({ place, meters: null, reasons: [] }));
+  const anchor = selection.anchor && selection.anchor !== side
+    ? places.find((p) => p.id === selection[selection.anchor!]) : undefined;
+  if (!anchor) {
+    const other = selection[side === "target" ? "source" : "target"];
+    return { options: plain(places.filter((p) => p.id !== other)), filtered: false, noRelated: false };
+  }
+  const related = relatedPlaces(places, anchor, opts);
+  const noRelated = related.length === 0;
+  if (noRelated && selection.showFar) {
+    return { options: plain(places.filter((p) => p.id !== anchor.id)), filtered: false, noRelated };
+  }
+  return { options: related, filtered: true, noRelated };
+}
+
+// 候補から外れた選択はクリアする
+function prune<T extends MergePlace>(places: readonly T[], s: MergeSelection, opts: Thresholds): MergeSelection {
+  if (!s.anchor) return s;
+  const side: MergeSide = s.anchor === "target" ? "source" : "target";
+  if (!s[side] || mergeOptions(places, s, side, opts).options.some((o) => o.place.id === s[side])) return s;
+  return { ...s, [side]: "" };
+}
+
+export function selectMergePlace<T extends MergePlace>(
+  places: readonly T[], s: MergeSelection, side: MergeSide, id: string, opts: Thresholds
+): MergeSelection {
+  const other: MergeSide = side === "target" ? "source" : "target";
+  const next = { ...s, [side]: id };
+  // 先に選んだ側がなくなったら、残っている側を基準にする
+  const anchor = next.anchor && next[next.anchor] ? next.anchor : id ? side : next[other] ? other : null;
+  const changed = anchor !== s.anchor || anchor === side;
+  return prune(places, { ...next, anchor, showFar: changed ? false : s.showFar }, opts);
+}
+
+export function setMergeShowFar<T extends MergePlace>(
+  places: readonly T[], s: MergeSelection, showFar: boolean, opts: Thresholds
+): MergeSelection {
+  return prune(places, { ...s, showFar }, opts);
+}
