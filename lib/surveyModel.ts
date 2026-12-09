@@ -1,5 +1,5 @@
 // アンケートの入力の検証と集計(外部依存なし)。画面とAPIで共有する。クライアントの検証は信用しない。
-import type { SurveyQuestion } from "./surveyContent";
+import type { SurveyAudience, SurveyQuestion } from "./surveyContent";
 
 // lib/inquiryModel.ts の EMAIL_PATTERN と同じ(単体テストが拡張子なしの import を解決できないため、ここに置く)
 const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
@@ -13,7 +13,23 @@ export const SURVEY_MIN_FILL_MS = 5000; // 表示から送信までの最短時�
 export const SURVEY_IP_LIMIT = { intervalMs: 10_000, perDay: 20 };
 
 export type SurveyAnswer = string | string[] | number;
-export type SurveyData = { answers: Record<string, SurveyAnswer>; email?: string };
+export type SurveyData = { answers: Record<string, SurveyAnswer>; email?: string; contact?: string; audience?: SurveyAudience };
+export type SurveyBranch = { id: string; managerValue: string };
+
+export const surveyAudience = (answers: Record<string, unknown>, branch: SurveyBranch): SurveyAudience | undefined => {
+  const v = answers[branch.id];
+  return typeof v !== "string" || !v ? undefined : v === branch.managerValue ? "manager" : "field";
+};
+
+// いまの回答で表示する質問(分岐と showIf)。画面とサーバーで同じ判定を使う
+export function visibleQuestions(
+  answers: Record<string, unknown>,
+  questions: readonly SurveyQuestion[],
+  branch: SurveyBranch
+): SurveyQuestion[] {
+  const audience = surveyAudience(answers, branch);
+  return questions.filter((q) => (!q.audience || q.audience === audience) && (!q.showIf || answers[q.showIf.id] === q.showIf.value));
+}
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const isEmpty = (v: unknown) =>
@@ -21,12 +37,29 @@ const isEmpty = (v: unknown) =>
 
 export function parseSurvey(
   body: unknown,
-  questions: readonly SurveyQuestion[]
+  questions: readonly SurveyQuestion[],
+  { branch, otherMax = 200 }: { branch?: SurveyBranch; otherMax?: number } = {}
 ): { ok: true; data: SurveyData } | { ok: false; error: string } {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const raw = (b.answers && typeof b.answers === "object" && !Array.isArray(b.answers) ? b.answers : {}) as Record<string, unknown>;
   const data: SurveyData = { answers: {} };
+  let shown = questions;
+  if (branch && questions.some((q) => q.id === branch.id)) {
+    shown = visibleQuestions(raw, questions, branch);
+    // 表示されないはずの質問への回答は、黙って捨てずに拒否する
+    const hidden = questions.find((q) => !shown.includes(q) && !isEmpty(raw[q.id]));
+    if (hidden) return { ok: false, error: `「${hidden.label}」は、選んだ内容では回答できません` };
+    data.audience = surveyAudience(raw, branch);
+  }
   for (const q of questions) {
+    if (!q.otherOption) continue;
+    const v = raw[`${q.id}_other`];
+    if (isEmpty(v)) continue;
+    if (typeof v !== "string" || raw[q.id] !== q.otherOption || CONTROL.test(v.trim())) return { ok: false, error: `「${q.label}」の入力が正しくありません` };
+    if ([...v.trim()].length > otherMax) return { ok: false, error: `「${q.label}」のその他は${otherMax}文字以内にしてください` };
+    data.answers[`${q.id}_other`] = v.trim();
+  }
+  for (const q of shown) {
     const v = raw[q.id];
     if (isEmpty(v)) {
       if (q.required) return { ok: false, error: `「${q.label}」は必須です` };
@@ -48,6 +81,11 @@ export function parseSurvey(
       const t = v.replace(/\r\n?/g, "\n").trim();
       if ([...t].length > (q.maxLength ?? 1000)) return { ok: false, error: `「${q.label}」は${q.maxLength ?? 1000}文字以内にしてください` };
       data.answers[q.id] = t;
+    } else if (q.type === "contact") {
+      if (typeof v !== "string" || CONTROL.test(v.trim())) return bad;
+      const t = v.trim();
+      if ([...t].length > (q.maxLength ?? 200)) return { ok: false, error: `「${q.label}」は${q.maxLength ?? 200}文字以内にしてください` };
+      data.contact = t; // 連絡先は個人情報。回答とは分けて持つ
     } else {
       if (typeof v !== "string") return bad;
       const t = v.trim();
@@ -88,4 +126,22 @@ export function aggregateSurvey(
       : { id: q.id, label: q.label, kind: "choice", answered, counts: list });
   }
   return out;
+}
+
+export type SurveyRow = {
+  version?: number; // 無ければ版1
+  audience?: string;
+  answers?: Record<string, unknown>;
+  email?: string; // 版1の連絡先
+  contact?: string;
+};
+export const surveyVersionOf = (r: SurveyRow) => r.version ?? 1;
+
+// 一覧の絞り込み。interviewOnly は面談の希望が「はい」の回答だけ
+export function filterSurveyRows<T extends SurveyRow>(
+  rows: readonly T[],
+  { version, audience, interviewOnly }: { version: number; audience?: string; interviewOnly?: boolean }
+): T[] {
+  return rows.filter((r) =>
+    surveyVersionOf(r) === version && (!audience || r.audience === audience) && (!interviewOnly || r.answers?.interview === "はい"));
 }
