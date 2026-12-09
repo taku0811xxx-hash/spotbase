@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SURVEY_QUESTIONS } from "../../lib/surveyContent.ts";
+import { SURVEY_BRANCH, SURVEY_VERSION, SURVEY_VERSIONS } from "../../lib/surveyContent.ts";
 import { SURVEY_BLANKS, SURVEY_RETENTION_DAYS } from "../../lib/surveyContent.ts";
-import { aggregateSurvey, parseSurvey, surveyExpireAt } from "../../lib/surveyModel.ts";
+import { aggregateSurvey, filterSurveyRows, parseSurvey, surveyExpireAt, visibleQuestions } from "../../lib/surveyModel.ts";
 
+const SURVEY_QUESTIONS = SURVEY_VERSIONS[1]; // 以下の前半は版1(保存済みの回答の形)の確認
 const ok = { work: ["CM", "報道"], role: "カメラマン", org: "フリーランス", pain: 4 };
 const parse = (patch = {}, drop = []) => {
   const answers = { ...ok, ...patch };
@@ -88,4 +89,65 @@ test("削除期限は、保存時刻の保存日数後(365日)", () => {
 
 test("保存期間の説明文は、日数と食い違わない", () => {
   assert.equal(SURVEY_BLANKS.retention, "回答から1年後に削除します(削除は、期限から数日かかる場合があります)。");
+});
+
+// ---- 版2 ----
+const V2 = SURVEY_VERSIONS[2];
+const base = { q1: "制作会社", q2: "ディレクター", q3: "11〜50件" };
+const manager = { ...base, q2: SURVEY_BRANCH.managerValue };
+const p2 = (answers) => parseSurvey({ answers }, V2, { branch: SURVEY_BRANCH });
+const ids = (answers) => visibleQuestions(answers, V2, SURVEY_BRANCH).map((q) => q.id).join();
+
+test("版2が現行。版1の設問は残る。IDは重複せず、製品名を含まない", () => {
+  assert.equal(SURVEY_VERSION, 2);
+  assert.deepEqual(SURVEY_VERSIONS[1].map((q) => q.id), ["work", "role", "org", "trouble", "share", "pain", "wish", "try", "email"]);
+  assert.equal(new Set(V2.map((q) => q.id)).size, V2.length);
+  assert.doesNotMatch(JSON.stringify(V2), /spotbase|ここトレ/i);
+  assert.ok(V2.filter((q) => q.type === "text").every((q) => q.maxLength === 1000 && !q.required));
+});
+
+test("分岐: 役割でどちらかのセクションだけ。連絡先は面談「はい」だけ", () => {
+  assert.equal(ids({}), "q1,q2,q3,interview,result");
+  assert.equal(ids(base), "q1,q2,q3,a1,a2,a3,a4,a5,a6,a7,interview,result");
+  assert.equal(ids(manager), "q1,q2,q3,b1,b2,b3,b4,b5,interview,result");
+  assert.equal(ids({ interview: "はい" }), "q1,q2,q3,interview,contact,result");
+});
+
+test("版2: 必須は Q1〜Q3 だけ。区分を記録する", () => {
+  assert.deepEqual(p2(base).data, { answers: base, audience: "field" });
+  assert.equal(p2(manager).data.audience, "manager");
+  for (const k of ["q1", "q2", "q3"]) assert.equal(p2({ ...base, [k]: "" }).ok, false, k);
+});
+
+test("版2: 分岐と合わない回答、不正な選択肢、上限超過は拒否", () => {
+  const bad = [
+    { ...base, b1: "x" }, { ...manager, a1: "x" }, { ...base, contact: "a@example.com" },
+    { ...base, interview: "いいえ", contact: "a@example.com" }, { ...base, q2: "社長" }, { ...base, q3: "100件" },
+    { ...base, interview: "たぶん" }, { ...base, a1: "あ".repeat(1001) }, { ...manager, b5: "あ".repeat(1001) },
+    { ...base, interview: "はい", contact: "a".repeat(201) }, { ...base, interview: "はい", contact: "a\nb" },
+    { ...base, q1_other: "x" }, { ...base, q1: "その他", q1_other: "あ".repeat(201) }, { ...base, q1: "その他", q1_other: ["x"] },
+  ];
+  for (const answers of bad) assert.equal(p2(answers).ok, false, JSON.stringify(answers).slice(0, 80));
+  assert.equal(p2({ ...base, a1: "あ".repeat(1000), b1: "" }).ok, true);
+});
+
+test("版2: その他の自由記述と連絡先。連絡先は回答と分けて持つ", () => {
+  const r = p2({ ...base, q1: "その他", q1_other: " 配信会社 ", interview: "はい", contact: " 090-0000-0000 " });
+  assert.equal(r.data.answers.q1_other, "配信会社");
+  assert.equal(r.data.contact, "090-0000-0000");
+  assert.equal("contact" in r.data.answers, false);
+  assert.equal(p2({ ...base, interview: "はい" }).ok, true);
+});
+
+test("絞り込み: version の無い回答は版1。区分と面談希望で絞る", () => {
+  const rows = [
+    { id: 1, answers: {} },
+    { id: 2, version: 2, audience: "field", answers: { interview: "はい" } },
+    { id: 3, version: 2, audience: "manager", answers: {} },
+  ];
+  const got = (o) => filterSurveyRows(rows, o).map((r) => r.id);
+  assert.deepEqual(got({ version: 1 }), [1]);
+  assert.deepEqual(got({ version: 2 }), [2, 3]);
+  assert.deepEqual(got({ version: 2, audience: "manager" }), [3]);
+  assert.deepEqual(got({ version: 2, interviewOnly: true }), [2]);
 });
