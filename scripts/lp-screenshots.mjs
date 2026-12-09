@@ -326,16 +326,16 @@ try {
 
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
     const [f, m] = rs;
-    if (rs.length !== 2 || f.version !== 2 || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
+    if (rs.length !== 2 || f.version !== 3 || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
       || f.answers.a1 !== "<b>テキストとして保存される</b>\n2行目" || f.expireAt?.toMillis?.() !== f.createdAt + 365 * 86_400_000) {
       throw new Error("アンケートの保存内容が想定と違います");
     }
     const post = (data) => page.request.post(`${BASE}/api/survey`, { data });
-    const good = { version: 2, answers: { q1: "制作会社", q2: "制作進行", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
+    const good = { version: 3, answers: { q1: "制作会社", q2: "制作進行", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
     const other = { ...good.answers, contact: "x2@example.com" };
     const statuses = [await post(good), await post({ website: "x" }), await post({ ...good, elapsedMs: 100 }),
       await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, b1: "x" } }),
-      await post({ ...good, version: 1 })].map((r) => r.status());
+      await post({ ...good, version: 2 })].map((r) => r.status());
     if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 2) {
       throw new Error(`アンケートの濫用対策の確認に失敗しました: ${statuses}`);
     }
@@ -343,24 +343,53 @@ try {
     if (limits.some((id) => /\d+\.\d+|@/.test(id))) throw new Error("カウンタの記録が想定と違います");
     // 版1の回答(version なし)が、旧版として残って読めること
     await db.collection("survey_responses").add({ answers: { work: ["報道"], role: "カメラマン", org: "フリーランス", pain: 4 }, email: "old@example.com", createdAt: Date.now() - DAY });
-    for (const [login, expected] of [["admin", "表示中 2 件"], ["other", "運営者の管理者のみ"], ["director", "管理者のみ実行できます"]]) {
-      const admin = await open({ width: 1440, height: 900 }, { scale: 1, login });
-      await admin.goto(`${BASE}/admin/surveys`);
-      await admin.getByText(expected).first().waitFor();
-      if (login === "admin") {
-        await shot(admin, "pc-admin");
-        await admin.getByLabel("面談の希望「はい」だけ").check();
-        await admin.getByText("表示中 1 件").waitFor();
-        await admin.getByLabel("面談の希望「はい」だけ").uncheck();
-        await admin.getByLabel("回答者").selectOption("manager");
-        await admin.getByText("表示中 1 件").waitFor();
-        await admin.setViewportSize({ width: 390, height: 844 });
-        await shot(admin, "sp-admin-manager");
-        await admin.getByLabel("版").selectOption("1");
-        await admin.getByText("old@example.com").waitFor();
-        await shot(admin, "sp-admin-v1");
+    await db.collection("survey_responses").add({ version: 2, audience: "field", answers: { q1: "テレビ局", q2: "ディレクター", q3: "〜10件", result: "はい" }, createdAt: Date.now() - DAY });
+    // 回答を返すのは、運営者の組織の管理者だけ
+    await getAuth().createUser({ uid: "photo-only", email: "photo-only@demo.example.com", password: PASSWORD, emailVerified: true }); // users なし(ここトレ!の会員)
+    const token = async (name) => (await (await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: `${name}@demo.example.com`, password: PASSWORD, returnSecureToken: true }),
+    })).json()).idToken;
+    for (const [who, status] of [[null, 401], ["director", 403], ["other", 403], ["photo-only", 403], ["admin", 200]]) {
+      const res = await fetch(`${BASE}/api/admin/surveys`, { headers: who ? { Authorization: `Bearer ${await token(who)}` } : {} });
+      const body = await res.json();
+      if (res.status !== status || (status === 200) !== Array.isArray(body.responses)) throw new Error(`回答の取得の権限が想定と違います: ${who} ${res.status}`);
+      console.log(`回答API(${who ?? "未ログイン"}): ${res.status}`);
+    }
+    // 閲覧画面: そのページでログインする
+    for (const [who, width] of [["admin", 1440], ["admin", 390], ["other", 1440], ["photo-only", 390], ["director", 390]]) {
+      const view = await open({ width, height: 844 }, { scale: 1, login: null });
+      await view.goto(`${BASE}/admin/surveys`);
+      await view.waitForLoadState("networkidle");
+      const size = width > 400 ? "pc" : "sp";
+      await shot(view, `${size}-login-${who}`);
+      await view.fill('input[type="email"]', `${who}@demo.example.com`);
+      if (who === "admin") {
+        await view.fill('input[type="password"]', "wrong-password");
+        await view.click('button:has-text("ログイン")');
+        await view.getByText("IDまたはパスワードが正しくありません").waitFor();
       }
-      console.log(`アンケート一覧の権限(${login}): OK`);
+      await view.fill('input[type="password"]', PASSWORD);
+      await view.click('button[type="submit"]');
+      if (who === "admin") {
+        await view.getByText("表示中 2 件").waitFor();
+        await shot(view, `${size}-admin`);
+        await view.getByLabel("面談の希望「はい」だけ").check();
+        await view.getByText("表示中 1 件").waitFor();
+        await view.getByLabel("面談の希望「はい」だけ").uncheck();
+        await view.getByLabel("版").selectOption("2");
+        await view.getByText("結果の共有を希望しますか: ").waitFor();
+        await view.getByLabel("版").selectOption("1");
+        await view.getByText("old@example.com").waitFor();
+      } else {
+        await view.getByText("このアカウントには閲覧の権限がありません").waitFor();
+        if (await view.getByText("招待を待っています").count()) throw new Error("招待の画面が重なっています");
+        await shot(view, `${size}-denied-${who}`);
+        await view.getByRole("button", { name: "ログアウト" }).click();
+        await view.getByRole("button", { name: "ログイン" }).waitFor();
+      }
+      if (new URL(view.url()).pathname !== "/admin/surveys") throw new Error("ページが移動しました");
+      console.log(`閲覧画面(${who}, ${width}px): OK`);
     }
     console.log("アンケートの通し確認: OK");
   }
