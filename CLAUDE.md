@@ -17,7 +17,7 @@
 - `gapi`(Google API Client)スクリプトの読み込み・使用
 
 **データ構造**:
-- `photo_users/{uid}`, `photo_spots` コレクションを使用(`users` コレクションは使用しない)
+- `photo_users/{uid}`, `photo_spots` コレクションを使用(`users` コレクションは使用しない。例外は退会時の自分の `users/{uid}` の読み取り1件だけ。AGENTS.md 参照)
 - Firebase Client SDK のみで完結させる
 
 **開発上のガードルール**:
