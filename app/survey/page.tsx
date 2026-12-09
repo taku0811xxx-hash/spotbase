@@ -24,7 +24,7 @@ export default function SurveyPage() {
       </header>
       <Reveal />
       <main className="mx-auto w-full max-w-[760px] px-5 pt-10 pb-20 sm:px-8">
-        {SURVEY_INTRO.map((t) => <p key={t} className="mb-2 text-ink-sub"><J>{t}</J></p>)}
+        {SURVEY_INTRO.map((t) => <p key={t} className="mb-2 text-pretty text-ink-sub">{t}</p>)}
         <div className="mt-10"><SurveyForm retention={SURVEY_BLANKS.retention} /></div>
       </main>
       <SiteFooter bordered neutral />
