@@ -821,7 +821,8 @@ for (const uid of [null, "alice", "admin", "bob"]) {
   });
 }
 
-for (const uid of [null, "alice", "admin", "bob"]) {
+// photoOnly: users にプロフィールがない、共有 Auth のアカウント(ここトレ!)
+for (const uid of [null, "alice", "admin", "bob", "photoOnly"]) {
   test(`survey: ${uid ?? "未ログイン"}は読み取り・一覧・作成・更新・削除すべて不可`, async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc("survey_responses/r1").set({ answers: { role: "ディレクター" }, createdAt: 1 });

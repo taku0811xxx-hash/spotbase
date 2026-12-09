@@ -3,21 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { login, requestPasswordReset } from "@/lib/auth";
+import { authErrorMessage, login, requestPasswordReset } from "@/lib/auth";
 import { APP_MODE } from "@/lib/config";
 import Logo from "@/components/Logo";
 import PhotoBottomNav from "@/components/PhotoBottomNav";
-
-function authErrorMessage(err: unknown): string {
-  const code = (err as { code?: string })?.code ?? "";
-  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
-    return "IDまたはパスワードが正しくありません";
-  }
-  if (code === "auth/too-many-requests") {
-    return "試行回数が多すぎます。しばらくしてから再度お試しください";
-  }
-  return "ログインに失敗しました";
-}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,6 +23,7 @@ export default function LoginPage() {
     const q = new URLSearchParams(window.location.search);
     const emailFromQuery = q.get("email");
     if (emailFromQuery) setEmail(emailFromQuery);
+    if (q.has("reset")) setResetMode(true); // ほかの画面の「パスワードをお忘れの方」から
   }, []);
 
   const [resetMode, setResetMode] = useState(false);
