@@ -17,6 +17,8 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
 ## 1. プロダクトとモード
 - `pro`(SpotBase): B2B Web。API ルートと Firebase Admin SDK を使う。
 - `photo`(ここトレ!): B2C。静的エクスポート + Capacitor。Client SDK だけで動く(`photo_*` コレクション)。
+  `users` は使わない。例外は1つだけ: 退会時に自分の `users/{uid}` を1件読む(`lib/photoAccountDeletion.ts`)。
+  共有 Auth の誤削除の防止が目的で、ドキュメントがあれば Auth を残し、読めなければ何も消さずに中止する。
 - `walk`: 型と設定だけがある(`lib/config.ts`)。製品としての実装状況は未確認。
 - **同じリポジトリと同じ Firebase プロジェクトを共有する。** ルールや共有コードの変更は両方に影響する。
 - 分岐は `NEXT_PUBLIC_APP_MODE`(ビルド時固定。`APP_MODE` / `getAppMode()`。未設定・不正値は `pro`)。
