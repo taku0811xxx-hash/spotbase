@@ -77,12 +77,29 @@ const QUESTIONS_V2: readonly SurveyQuestion[] = [
 // 版3: 版2から「結果の共有を希望するか」を除いたもの
 const QUESTIONS_V3 = QUESTIONS_V2.filter((q) => q.id !== "result");
 
-export const SURVEY_VERSION = 3; // 現行の版
-export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3 };
+// 版4: 決済管理者向けのセクション(B1〜B5)だけを差し替えたもの。金額と導入の承認の手順は聞かない(面談で聞く)。
+// 版3の b1〜b5 とは別の質問なので、質問IDは m1〜m5 にする(版を見ない集計で混ざらないように)。
+const QUESTIONS_V4: readonly SurveyQuestion[] = [
+  ...QUESTIONS_V3.filter((q) => q.audience !== "manager" && q.id !== "interview" && q.id !== "contact"),
+  { id: "m1", no: "B1", audience: "manager", type: "text", required: false, maxLength: 1000,
+    label: "現場の運用で、管理する立場として「事前に、あるいはその場で把握できていなくて困った」ことはありますか。事故、遅延、許可の不備、想定外の費用、引き継ぎ漏れなどの具体的な場面を教えてください。" },
+  { id: "m2", no: "B2", audience: "manager", type: "text", required: false, maxLength: 1000,
+    label: "現場の情報(下見の結果、許可、安全面の注意、過去の事例など)を、チームや部署で管理・共有する仕組みは、今どうなっていますか。使っているツールやルールと、不便な点を教えてください。" },
+  { id: "m3", no: "B3", audience: "manager", type: "text", required: false, maxLength: 1000,
+    label: "担当者が変わったり、新しい人が入ったりしたとき、現場のノウハウはどう引き継いでいますか。うまくいかなかった例はありますか。" },
+  { id: "m4", no: "B4", audience: "manager", type: "text", required: false, maxLength: 1000,
+    label: "管理する立場で、「現場について、これが分かれば判断しやすい」と感じる情報は何ですか(安全、コスト、実施状況など)。" },
+  { id: "m5", no: "B5", audience: "manager", type: "text", required: false, maxLength: 1000,
+    label: "現場まわりの課題のために、これまで導入した、あるいは検討したツールや仕組みはありますか。使い続けているもの、やめたもの、見送ったものと、その理由を教えてください。" },
+  ...QUESTIONS_V3.filter((q) => q.id === "interview" || q.id === "contact"),
+];
+
+export const SURVEY_VERSION = 4; // 現行の版
+export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4 };
 export const SURVEY_QUESTIONS = SURVEY_VERSIONS[SURVEY_VERSION];
 
 // 回答者の属性を表す質問(閲覧画面のまとめの分布と、回答に添えるラベル)
-export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"] };
+export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"] };
 
 export const SURVEY_TITLE = "制作の現場についてのアンケート";
 export const SURVEY_INTRO = [

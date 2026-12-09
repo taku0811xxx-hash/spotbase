@@ -16,6 +16,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  const [stale, setStale] = useState(false); // 古い版の画面のまま送信した
 
   useEffect(() => {
     shownAt.current = Date.now();
@@ -54,6 +55,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
         body: JSON.stringify({ version: SURVEY_VERSION, answers, [SURVEY_HONEYPOT]: hp, elapsedMs: Date.now() - shownAt.current }),
       });
       if (res.ok) setDone(true);
+      else if (res.status === 409) setStale(true);
       else setError((await res.json().catch(() => null))?.error ?? "送信できませんでした");
     } catch {
       setError("通信に失敗しました。接続を確認して、もう一度お試しください");
@@ -158,6 +160,13 @@ export default function SurveyForm({ retention }: { retention: string }) {
         <dt className="font-bold">保存先</dt><dd>サーバー側のみ(ブラウザから直接は読めません)</dd>
         <dt className="font-bold">保存期間</dt><dd>{retention}</dd>
       </dl>
+      {stale && (
+        <div role="alert" className="border-2 border-accent-dark bg-paper px-3 py-3">
+          <p className="font-bold text-accent-dark">アンケートが更新されました。ページを再読み込みしてから、もう一度ご回答ください。</p>
+          <p className="mt-1 text-sm">再読み込みすると、入力した内容は消えます。</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-3 min-h-11 border-2 border-ink bg-ink px-5 py-2 font-bold text-paper">再読み込みする</button>
+        </div>
+      )}
       {error && <p role="alert" className="border-2 border-accent-dark bg-paper px-3 py-2 font-bold text-accent-dark">{error}</p>}
       <button type="submit" disabled={sending} className="min-h-11 border-2 border-ink bg-ink px-6 py-3.5 text-[17px] font-bold text-paper disabled:opacity-50">
         {sending ? "送信中..." : "送信する"}
