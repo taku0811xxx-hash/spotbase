@@ -3,12 +3,14 @@
 // pro: 権限の変更の履歴(管理者の画面)。version が変わると取り直す。
 import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/authFetch";
+import { RETIRED_NAME } from "@/lib/retiredModel";
 import { ACCESS_LABELS, MEMBER_CHANGES_SHOWN, type AccessLevel } from "@/lib/memberModel";
 
 type Change = { id: string; field: string; actorName: string; targetName: string; from: AccessLevel; to: string; at: number };
 
 function describe(c: Change): string {
-  const who = `${c.actorName}さんが、${c.targetName}さん`;
+  const san = (name: string) => (name === RETIRED_NAME ? name : `${name}さん`);
+  const who = `${san(c.actorName)}が、${san(c.targetName)}`;
   if (c.field === "removed") return `${who}を削除`;
   if (c.field === "status") return `${who}を${c.to === "disabled" ? "無効にした" : "有効にした"}`;
   return `${who}の権限を「${ACCESS_LABELS[c.from]}」から「${ACCESS_LABELS[c.to as AccessLevel]}」に変更`;
