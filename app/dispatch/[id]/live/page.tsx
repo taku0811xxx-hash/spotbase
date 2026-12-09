@@ -27,6 +27,8 @@ import { HazardMapToggle } from "@/components/HazardMapLayer";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import AlwaysLocationPermissionModal from "@/components/AlwaysLocationPermissionModal";
 import { useGpsTracking } from "@/lib/hooks/useGpsTracking";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const LiveDispatchMap = dynamic(() => import("@/components/LiveDispatchMap"), { ssr: false });
@@ -193,6 +195,7 @@ type ChatSummary = {
 };
 
 export default function LiveDispatchPage() {
+  const retired = useRetired();
   const params = useParams();
   const router = useRouter();
   const recordId = typeof params.id === "string" ? params.id : Array.isArray(params.id) ? params.id[0] : "";
@@ -1013,14 +1016,14 @@ export default function LiveDispatchPage() {
                   >
                     {/* アバター - 誰の発言か一目でわかるように常時表示 */}
                     <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 mt-0.5 ${avatarColorFor(msg.sender)}`}
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 mt-0.5 ${avatarColorFor(nameByName(retired, msg.sender))}`}
                     >
-                      {avatarInitial(msg.sender)}
+                      {avatarInitial(nameByName(retired, msg.sender))}
                     </div>
                     <div className={`min-w-0 flex-1 ${isMine ? "flex flex-col items-end" : ""}`}>
                       {/* 発言者名 - メッセージ本文の上に常時表示 */}
                       <div className={`flex items-baseline gap-1.5 ${isMine ? "flex-row-reverse" : ""}`}>
-                        <span className="text-xs font-semibold text-gray-900 truncate">{msg.sender}</span>
+                        <span className="text-xs font-semibold text-gray-900 truncate">{nameByName(retired, msg.sender)}</span>
                         <span className="text-[10px] text-gray-400 flex-shrink-0">{time}</span>
                         {msg.editedAt && (
                           <span className="text-[10px] text-gray-400 flex-shrink-0">(編集済み)</span>
@@ -1106,7 +1109,7 @@ export default function LiveDispatchPage() {
                             <button
                               key={r.emoji}
                               onClick={() => handleToggleReaction(msg.id, r.emoji)}
-                              title={r.users.join(", ")}
+                              title={r.users.map((u) => nameByName(retired, u)).join(", ")}
                               className={`text-[11px] px-1.5 py-0.5 rounded-full border flex items-center gap-1 transition-colors ${
                                 r.users.includes(myName)
                                   ? "bg-blue-50 border-blue-300 text-blue-700"

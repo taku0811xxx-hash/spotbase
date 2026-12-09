@@ -47,6 +47,7 @@ import QuickLocationFilter from "@/components/QuickLocationFilter";
 import GroupedPinList from "@/components/GroupedPinList";
 import { type CrewMember, type CrewStatus } from "@/lib/dummyCrew";
 import { subscribeCrewLocations } from "@/lib/crewLocations";
+import { loadRetired } from "@/lib/useRetired";
 import {
   type PathPoint,
   loadPathFromStorage,
@@ -349,7 +350,9 @@ export default function Home() {
       setCrewMembers([]);
       return;
     }
-    const unsubscribe = subscribeCrewLocations(profile.organizationId, profile.uid, setCrewMembers);
+    const unsubscribe = subscribeCrewLocations(profile.organizationId, profile.uid, (members) => {
+      loadRetired(profile.organizationId).then((r) => setCrewMembers(members.filter((m) => !r.uids.has(m.id))));
+    });
     return () => unsubscribe();
   }, [user, profile]);
 

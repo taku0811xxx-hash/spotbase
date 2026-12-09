@@ -2,6 +2,8 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import type { VerifiedProfile } from "@/lib/auth/verifyRequest";
+import { retiredFor } from "@/lib/retiredServer";
+import { nameByUid } from "@/lib/retiredModel";
 import { canReadRecord, type Viewer } from "@/lib/recordView";
 import { isLiveSite } from "@/lib/trashModel";
 import {
@@ -35,10 +37,11 @@ export async function listReactions(who: Viewer, recordId: string): Promise<Reac
   const record = await readableRecord(who, recordId);
   if (!record) return null;
   const snap = await col().where("organizationId", "==", who.organizationId).where("recordId", "==", recordId).get();
+  const retired = await retiredFor(who.organizationId);
   const entries = snap.docs.map((d) => {
     const r = d.data();
     return {
-      uid: r.uid as string, name: String(r.name ?? ""), jobType: String(r.jobType ?? ""), type: r.type as ReactionType,
+      uid: r.uid as string, name: nameByUid(retired, r.uid, String(r.name ?? "")), jobType: String(r.jobType ?? ""), type: r.type as ReactionType,
       note: String(r.note ?? ""), createdAt: r.createdAt.toMillis() as number,
     };
   }).sort((a, b) => a.createdAt - b.createdAt);

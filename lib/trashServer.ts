@@ -3,6 +3,8 @@ import { FieldValue, Timestamp, type DocumentReference } from "firebase-admin/fi
 import { getStorage } from "firebase-admin/storage";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import type { VerifiedProfile } from "@/lib/auth/verifyRequest";
+import { retiredFor } from "@/lib/retiredServer";
+import { nameByUid } from "@/lib/retiredModel";
 import { canRestore, filesToDelete, isDeleted, isExpired, MAX_WRITES, type TrashType } from "@/lib/trashModel";
 import { writeRecord } from "@/lib/recordsServer";
 
@@ -115,14 +117,15 @@ export async function listTrash(organizationId: string): Promise<TrashEntry[]> {
   const db = getAdminDb();
   const all = (name: string) => db.collection(name).where("organizationId", "==", organizationId).get();
   const [pins, records, productions] = await Promise.all([all("pins"), all("visit_records"), all("productions")]);
+  const retired = await retiredFor(organizationId);
   const pinName = new Map(pins.docs.map((d) => [d.id, String(d.data().name ?? "")]));
   const entries = (type: TrashType, snap: FirebaseFirestore.QuerySnapshot, name: (d: FirebaseFirestore.DocumentData) => string) =>
     snap.docs.filter((d) => isDeleted(d.data()) && !(type === "pin" && d.data().mergedInto)).map((d) => ({
-      type, id: d.id, name: name(d.data()), deletedByName: String(d.data().deletedByName ?? ""),
+      type, id: d.id, name: name(d.data()), deletedByName: nameByUid(retired, d.data().deletedBy, String(d.data().deletedByName ?? "")),
       deletedAt: d.data().deletedAt.toMillis() as number,
     }));
   return [
-    ...entries("record", records, (d) => `${d.visibility === "org" ? "" : "【秘匿】"}${d.visitDate} ${pinName.get(d.siteId) ?? "(場所なし)"} / ${d.authorName ?? ""}`),
+    ...entries("record", records, (d) => `${d.visibility === "org" ? "" : "【秘匿】"}${d.visitDate} ${pinName.get(d.siteId) ?? "(場所なし)"} / ${nameByUid(retired, d.authorUid, String(d.authorName ?? ""))}`),
     ...entries("pin", pins, (d) => String(d.name ?? "")),
     ...entries("production", productions, (d) => String(d.name ?? "")),
   ].sort((a, b) => b.deletedAt - a.deletedAt);

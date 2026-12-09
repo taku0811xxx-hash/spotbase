@@ -13,6 +13,8 @@ import { EMPTY_SECTION, isStaleSection, MAX_SECTION_TEXT, type Section } from "@
 import type { Proposal } from "@/lib/siteSummaryModel";
 import SiteRecords from "@/components/records/SiteRecords";
 import SectionHistory from "./SectionHistory";
+import { useRetired } from "@/lib/useRetired";
+import { nameByUid } from "@/lib/retiredModel";
 
 const MAX_SOURCE_CHIPS = 3;
 
@@ -59,6 +61,7 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, dates, relo
   dates: Record<string, string>; reload: () => Promise<void>;
 }) {
   const orgName = useAuth().profile?.organizationName;
+  const retired = useRetired();
   const [draft, setDraft] = useState<{ text: string; baseVersion: number } | null>(null);
   const [conflict, setConflict] = useState<{ current: Section | null; mine: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -159,7 +162,7 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, dates, relo
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {confirmed && (
             <p className={`min-w-0 flex-1 basis-48 break-words text-[13px] ${alert ? "" : "text-ink-sub"}`}>
-              最終確認 {shortDate(section.lastVerifiedAt)} {shortName(section.verifiedByName, orgName)}・確定 {shortName(section.confirmedByName, orgName)}
+              最終確認 {shortDate(section.lastVerifiedAt)} {shortName(nameByUid(retired, section.verifiedBy, section.verifiedByName), orgName)}・確定 {shortName(nameByUid(retired, section.confirmedBy, section.confirmedByName), orgName)}
             </p>
           )}
           <Sources ids={section.sourceWithdrawn ? [] : section.sourceRecordIds} dates={dates} />
@@ -171,7 +174,7 @@ function SectionCard({ siteId, sectionKey, label, section, proposal, dates, relo
           <p role="alert" className="font-bold">他の人が更新しました。保存していません。</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="sb-card p-2">
-              <p className="text-[13px] font-bold">最新の内容({latest.confirmedByName || "空"})</p>
+              <p className="text-[13px] font-bold">最新の内容({nameByUid(retired, latest.confirmedBy, latest.confirmedByName) || "空"})</p>
               <p className="whitespace-pre-wrap break-words">{latest.text}</p>
             </div>
             <div className="sb-card p-2">

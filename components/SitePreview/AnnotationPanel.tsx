@@ -8,6 +8,8 @@ import {
   daysAgo, estimateText, formatDaysAgo, isStale, measureText, type AnnotationKind, type SiteAnnotation,
 } from "@/lib/siteAnnotations";
 import type { DraftState } from "./AnnotationLayer";
+import { useRetired } from "@/lib/useRetired";
+import { nameByUid } from "@/lib/retiredModel";
 
 type Props = {
   editMode: boolean;
@@ -31,6 +33,7 @@ const btn = "sb-btn disabled:opacity-50";
 const fmtDate = (t: { toDate: () => Date } | null) => (t ? t.toDate().toLocaleDateString("ja-JP") : "—");
 
 export default function AnnotationPanel(p: Props) {
+  const retired = useRetired();
   const { draft, selected } = p;
 
   if (draft) {
@@ -111,7 +114,7 @@ export default function AnnotationPanel(p: Props) {
           {stale && "・長く確認されていません"}
         </p>
         <p className="text-sm text-ink-sub">
-          作成: {selected.createdByName || "不明"}({fmtDate(selected.createdAt)}) / 更新: {selected.updatedByName || "不明"}({fmtDate(selected.updatedAt)})
+          作成: {nameByUid(retired, selected.createdBy, selected.createdByName) || "不明"}({fmtDate(selected.createdAt)}) / 更新: {nameByUid(retired, selected.updatedBy, selected.updatedByName) || "不明"}({fmtDate(selected.updatedAt)})
         </p>
         <div className="flex gap-2 flex-wrap">
           <button type="button" className={"sb-btn-primary flex-1 disabled:opacity-50"} disabled={p.busy} onClick={() => p.onConfirm(selected)}>確認した</button>

@@ -8,8 +8,11 @@ import { useAuth } from "@/components/AuthProvider";
 import PageHeader from "@/components/PageHeader";
 import SiteListStats from "@/components/records/SiteListStats";
 import StaleFilterChip from "@/components/records/StaleFilterChip";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 export default function PinsListPage() {
+  const retired = useRetired();
   const { profile } = useAuth();
   const [pins, setPins] = useState<Pin[]>([]);
   const [filteredPins, setFilteredPins] = useState<Pin[]>([]);
@@ -167,7 +170,7 @@ export default function PinsListPage() {
                         <p>
                           <Icon name="location_on" /> {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
                         </p>
-                        <p>記録者: {pin.recordedBy}</p>
+                        <p>記録者: {nameByName(retired, pin.recordedBy)}</p>
                         <p>職種: {pin.category}</p>
                       </div>
                     </div>

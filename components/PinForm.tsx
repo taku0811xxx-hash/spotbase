@@ -11,6 +11,8 @@ import { geocodeQuery, reverseGeocode } from "@/lib/geocode";
 import Toast, { type ToastState } from "./Toast";
 import ConfirmDialog from "./ConfirmDialog";
 import SimilarPlaces from "./places/SimilarPlaces";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const LocationPicker = dynamic(() => import("./LocationPicker"), {
@@ -147,6 +149,7 @@ function DrawingManager({
   onChange: (files: File[]) => void;
   existingDrawings?: PinDrawing[];
 }) {
+  const retired = useRetired();
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -246,7 +249,7 @@ function DrawingManager({
                 >
                   <span className="truncate">{d.fileName}</span>
                   <span className="text-gray-400 flex-shrink-0">
-                    {d.uploadedAt.toDate().toLocaleDateString("ja-JP")} / {d.uploadedBy}
+                    {d.uploadedAt.toDate().toLocaleDateString("ja-JP")} / {nameByName(retired, d.uploadedBy)}
                   </span>
                 </StorageFileLink>
               </li>

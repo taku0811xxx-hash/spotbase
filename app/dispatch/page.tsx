@@ -6,8 +6,11 @@ import Link from "next/link";
 import { getDispatchRecords, getDraftRecords, filterDispatchRecords, type DispatchRecord } from "@/lib/dispatchRecords";
 import { useAuth } from "@/components/AuthProvider";
 import PageHeader from "@/components/PageHeader";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 export default function DispatchListPage() {
+  const retired = useRetired();
   const { profile } = useAuth();
   const [drafts, setDrafts] = useState<DispatchRecord[]>([]);
   const [records, setRecords] = useState<DispatchRecord[]>([]);
@@ -110,7 +113,7 @@ export default function DispatchListPage() {
                           <p className="text-sm text-gray-600">{draft.incidentType}</p>
                         )}
                         <p className="text-xs text-gray-500 mt-1">
-                          {draft.recordedBy || "不明"}
+                          {nameByName(retired, draft.recordedBy) || "不明"}
                           {draftSavedAt && ` / 保存: ${draftSavedAt.toLocaleString("ja-JP")}`}
                         </p>
                       </div>
@@ -246,7 +249,7 @@ export default function DispatchListPage() {
                       <p className="text-sm text-gray-600">{r.incidentType}</p>
                     )}
                     <p className="text-xs text-gray-500 mt-1">
-                      {r.recordedBy || "不明"}
+                      {nameByName(retired, r.recordedBy) || "不明"}
                       {createdAt && ` / ${createdAt.toLocaleString("ja-JP")}`}
                       {" / チェックポイント"}
                       {r.checkpoints?.length ?? 0}件
