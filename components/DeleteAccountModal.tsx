@@ -3,6 +3,7 @@
 // 「ここトレ！」マイページ専用: アカウント削除(退会)の確認モーダル。
 import { useState } from "react";
 import { deleteAccountErrorMessage, deletePhotoAccount } from "@/lib/photoAccountDeletion";
+import { withdrawNotice } from "@/lib/withdrawModel";
 
 export default function DeleteAccountModal({ onClose, onDeleted }: { onClose: () => void; onDeleted: () => void }) {
   const [password, setPassword] = useState("");
@@ -13,7 +14,9 @@ export default function DeleteAccountModal({ onClose, onDeleted }: { onClose: ()
     setBusy(true);
     setError("");
     try {
-      await deletePhotoAccount(password);
+      const { authDeleted } = await deletePhotoAccount(password);
+      // ログアウトで画面が移るため、案内は画面に依存しない alert で出す
+      window.alert(withdrawNotice(authDeleted));
       onDeleted();
     } catch (e) {
       console.error("ここトレ！: アカウント削除に失敗しました", e);
@@ -30,7 +33,9 @@ export default function DeleteAccountModal({ onClose, onDeleted }: { onClose: ()
       >
         <h3 className="font-bold text-gray-900">アカウントを削除</h3>
         <p className="text-sm text-gray-700 leading-relaxed">
-          アカウントを削除すると、投稿した写真やデータがすべて消去されます。本当に削除しますか？この操作は取り消せません。
+          ここトレ！に投稿した写真、自分メモ、プロフィールが消去され、アカウントも削除されます。
+          同じアカウントで SpotBase を利用している場合は、アカウントは残り、SpotBase には引き続きログインできます。
+          本当に削除しますか？この操作は取り消せません。
         </p>
         <div>
           <label className="block text-xs text-gray-500 mb-1">確認のためパスワードを入力してください</label>
