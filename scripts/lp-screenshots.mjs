@@ -292,6 +292,19 @@ try {
       await p.click('button:has-text("送信する")');
       await p.getByText("ご回答ありがとうございました。").waitFor();
     };
+    // 古い版の画面のまま送信すると、再読み込みを促す(サーバーが409を返した場合を再現する)
+    page = await open({ width: 390, height: 844 }, { scale: 1, mobile: true, login: null });
+    await page.route("**/api/survey", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "アンケートが更新されました。ページを再読み込みしてください" }) }));
+    await page.goto(`${BASE}/survey`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("制作会社").check();
+    await page.getByLabel("ディレクター", { exact: true }).check();
+    await page.getByLabel("11〜50件").check();
+    await page.waitForTimeout(5500);
+    await page.click('button:has-text("送信する")');
+    await page.getByText("アンケートが更新されました。ページを再読み込みしてから").waitFor();
+    await page.getByRole("button", { name: "再読み込みする" }).waitFor();
+    await shot(page, "sp-stale");
     // 現場の担当者(PC幅)
     page = await open({ width: 1440, height: 900 }, { scale: 1, login: null });
     await page.goto(`${BASE}/survey`);
@@ -319,25 +332,34 @@ try {
     await page.locator('textarea[name="a1"]').fill("送られない下書き");
     await page.getByLabel("管理職・決済に関わる立場").check();
     await page.getByLabel("201件以上").check();
-    await page.locator('textarea[name="b5"]').fill("月1万円まで。5万円から承認が必要。");
+    await page.locator('textarea[name="m5"]').fill("導入を見送った。理由は運用の負荷。");
     await page.locator('input[name="interview"]').nth(1).check();
     if (await page.locator('input[name="contact"]').count()) throw new Error("面談「いいえ」で連絡先欄が出ています");
     await shot(page, "sp-manager");
     await send(page);
     await shot(page, "sp-done");
+    // 決済管理者向けの流れ(PC幅。送信はしない)
+    page = await open({ width: 1440, height: 900 }, { scale: 1, login: null });
+    await page.goto(`${BASE}/survey`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("制作会社").check();
+    await page.getByLabel("管理職・決済に関わる立場").check();
+    await page.getByLabel("51〜200件").check();
+    await page.locator('textarea[name="m1"]').fill("引き継ぎ漏れで、許可の期限切れに気づかず撮影が止まった。");
+    await shot(page, "pc-manager");
 
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
     const [f, m] = rs;
-    if (rs.length !== 2 || f.version !== 3 || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
+    if (rs.length !== 2 || f.version !== 4 || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
       || f.answers.a1 !== "<b>テキストとして保存される</b>\n2行目" || f.expireAt?.toMillis?.() !== f.createdAt + 365 * 86_400_000) {
       throw new Error("アンケートの保存内容が想定と違います");
     }
     const post = (data) => page.request.post(`${BASE}/api/survey`, { data });
-    const good = { version: 3, answers: { q1: "制作会社", q2: "制作進行", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
+    const good = { version: 4, answers: { q1: "制作会社", q2: "制作進行", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
     const other = { ...good.answers, contact: "x2@example.com" };
     const statuses = [await post(good), await post({ website: "x" }), await post({ ...good, elapsedMs: 100 }),
-      await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, b1: "x" } }),
-      await post({ ...good, version: 2 })].map((r) => r.status());
+      await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, m1: "x" } }),
+      await post({ ...good, version: 3 })].map((r) => r.status());
     if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 2) {
       throw new Error(`アンケートの濫用対策の確認に失敗しました: ${statuses}`);
     }
