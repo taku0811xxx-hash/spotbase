@@ -338,6 +338,15 @@ try {
     await shot(page, "sp-manager");
     await send(page);
     await shot(page, "sp-done");
+    // 決済管理者向けの流れ(PC幅。送信はしない)
+    page = await open({ width: 1440, height: 900 }, { scale: 1, login: null });
+    await page.goto(`${BASE}/survey`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("制作会社").check();
+    await page.getByLabel("管理職・決済に関わる立場").check();
+    await page.getByLabel("51〜200件").check();
+    await page.locator('textarea[name="m1"]').fill("引き継ぎ漏れで、許可の期限切れに気づかず撮影が止まった。");
+    await shot(page, "pc-manager");
 
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
     const [f, m] = rs;
