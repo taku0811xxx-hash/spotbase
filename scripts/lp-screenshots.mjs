@@ -306,6 +306,7 @@ try {
     await shot(page, "pc-field");
     await send(page);
     await shot(page, "pc-done");
+    await page.waitForTimeout(10_000); // 同じ送信元の連続送信の制限(10秒)を空ける
     // 決済管理者(スマホ幅)。切り替え前に書いた担当者向けの内容は送らない
     page = await open({ width: 390, height: 844 }, { scale: 1, mobile: true, login: null });
     await page.goto(`${BASE}/survey`);
