@@ -91,15 +91,17 @@ test("保存期間の説明文は、日数と食い違わない", () => {
   assert.equal(SURVEY_BLANKS.retention, "回答から1年後に削除します(削除は、期限から数日かかる場合があります)。");
 });
 
-// ---- 版2 ----
-const V2 = SURVEY_VERSIONS[2];
+// ---- 版3(現行) ----
+const V2 = SURVEY_VERSIONS[SURVEY_VERSION];
 const base = { q1: "制作会社", q2: "ディレクター", q3: "11〜50件" };
 const manager = { ...base, q2: SURVEY_BRANCH.managerValue };
 const p2 = (answers) => parseSurvey({ answers }, V2, { branch: SURVEY_BRANCH });
 const ids = (answers) => visibleQuestions(answers, V2, SURVEY_BRANCH).map((q) => q.id).join();
 
-test("版2が現行。版1の設問は残る。IDは重複せず、製品名を含まない", () => {
-  assert.equal(SURVEY_VERSION, 2);
+test("版3が現行で「結果の共有」はない。版1・版2の設問は残る。IDは重複せず、製品名を含まない", () => {
+  assert.equal(SURVEY_VERSION, 3);
+  assert.equal(V2.some((q) => q.id === "result"), false);
+  assert.equal(SURVEY_VERSIONS[2].some((q) => q.id === "result"), true);
   assert.deepEqual(SURVEY_VERSIONS[1].map((q) => q.id), ["work", "role", "org", "trouble", "share", "pain", "wish", "try", "email"]);
   assert.equal(new Set(V2.map((q) => q.id)).size, V2.length);
   assert.doesNotMatch(JSON.stringify(V2), /spotbase|ここトレ/i);
@@ -107,10 +109,10 @@ test("版2が現行。版1の設問は残る。IDは重複せず、製品名を�
 });
 
 test("分岐: 役割でどちらかのセクションだけ。連絡先は面談「はい」だけ", () => {
-  assert.equal(ids({}), "q1,q2,q3,interview,result");
-  assert.equal(ids(base), "q1,q2,q3,a1,a2,a3,a4,a5,a6,a7,interview,result");
-  assert.equal(ids(manager), "q1,q2,q3,b1,b2,b3,b4,b5,interview,result");
-  assert.equal(ids({ interview: "はい" }), "q1,q2,q3,interview,contact,result");
+  assert.equal(ids({}), "q1,q2,q3,interview");
+  assert.equal(ids(base), "q1,q2,q3,a1,a2,a3,a4,a5,a6,a7,interview");
+  assert.equal(ids(manager), "q1,q2,q3,b1,b2,b3,b4,b5,interview");
+  assert.equal(ids({ interview: "はい" }), "q1,q2,q3,interview,contact");
 });
 
 test("版2: 必須は Q1〜Q3 だけ。区分を記録する", () => {
@@ -150,4 +152,8 @@ test("絞り込み: version の無い回答は版1。区分と面談希望で絞
   assert.deepEqual(got({ version: 2 }), [2, 3]);
   assert.deepEqual(got({ version: 2, audience: "manager" }), [3]);
   assert.deepEqual(got({ version: 2, interviewOnly: true }), [2]);
+});
+
+test("版3: 削除した「結果の共有」は送られても保存しない", () => {
+  assert.deepEqual(p2({ ...base, result: "はい" }).data.answers, base);
 });

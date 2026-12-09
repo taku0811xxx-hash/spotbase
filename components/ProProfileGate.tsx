@@ -13,7 +13,8 @@ import { APP_MODE } from "@/lib/config";
 import { DISABLED_MESSAGE } from "@/lib/memberModel";
 import { INVITE_NAME_MAX } from "@/lib/invites";
 
-const PUBLIC_PATHS = ["/terms", "/support", "/lp", "/privacy", "/survey"];
+// /admin/surveys は公開ではないが、権限の有無を自分で表示するので、招待の画面を重ねない(データはAPIが守る)
+const PUBLIC_PATHS = ["/terms", "/support", "/lp", "/privacy", "/survey", "/admin/surveys"];
 
 type Invitation = { id: string; organizationName: string; category: string };
 type Status = { verified: boolean; invitations: Invitation[] };

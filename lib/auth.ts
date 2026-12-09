@@ -35,3 +35,15 @@ export async function refreshEmailVerified(): Promise<boolean> {
   if (u.emailVerified) await u.getIdToken(true);
   return u.emailVerified;
 }
+
+// ログイン失敗の表示文(/login と /admin/surveys で共通)
+export function authErrorMessage(err: unknown): string {
+  const code = (err as { code?: string })?.code ?? "";
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+    return "IDまたはパスワードが正しくありません";
+  }
+  if (code === "auth/too-many-requests") {
+    return "試行回数が多すぎます。しばらくしてから再度お試しください";
+  }
+  return "ログインに失敗しました";
+}
