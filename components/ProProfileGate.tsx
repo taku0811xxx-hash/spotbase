@@ -10,6 +10,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { logout, refreshEmailVerified, resendVerificationEmail } from "@/lib/auth";
 import { authFetch } from "@/lib/authFetch";
 import { APP_MODE } from "@/lib/config";
+import { DISABLED_MESSAGE } from "@/lib/memberModel";
 import { INVITE_NAME_MAX } from "@/lib/invites";
 
 const PUBLIC_PATHS = ["/terms", "/support", "/lp", "/privacy", "/survey"];
@@ -18,7 +19,7 @@ type Invitation = { id: string; organizationName: string; category: string };
 type Status = { verified: boolean; invitations: Invitation[] };
 
 export default function ProProfileGate() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, disabled } = useAuth();
   const pathname = usePathname();
   const active =
     APP_MODE === "pro" && !loading && !!user && !profile &&
@@ -43,14 +44,26 @@ export default function ProProfileGate() {
   }, [user]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || disabled) return;
     setStatus(null);
     setError("");
     setInfo("");
     load();
-  }, [active, load]);
+  }, [active, disabled, load]);
 
   if (!active || !user) return null;
+
+  if (disabled) {
+    return (
+      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-gray-50 p-4 overflow-y-auto">
+        <div className="sb-panel text-ink w-full max-w-sm p-6 space-y-4 my-auto text-center">
+          <h1 className="text-xl font-extrabold">{DISABLED_MESSAGE}</h1>
+          <p className="text-sm text-gray-700 break-all">{user.email}</p>
+          <button onClick={() => logout()} className="sb-btn w-full">ログアウト</button>
+        </div>
+      </div>
+    );
+  }
 
   async function handleJoin(invitationId: string) {
     setError("");

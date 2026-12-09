@@ -6,6 +6,7 @@ import { auth } from "@/lib/firebase";
 import { getUserProfile, type UserProfile } from "@/lib/userProfile";
 import { getOrCreatePhotoUserProfile, type PhotoUserProfile } from "@/lib/photoAuth";
 import { APP_MODE } from "@/lib/config";
+import { isDisabled } from "@/lib/memberModel";
 
 type AuthContextValue = {
   user: User | null;
@@ -18,6 +19,8 @@ type AuthContextValue = {
   // セキュリティルール等で失敗した場合のエラーメッセージ。photoモード専用。
   photoProfileError: string | null;
   loading: boolean;
+  // pro: 無効にされたメンバー(profile は null のままにする)
+  disabled: boolean;
   // photoProfileの取得・自動生成を手動でやり直す(トーストの「再試行」ボタン等から呼ぶ)。
   // 成功した場合はtrue、失敗した場合はfalseを返す。
   retryPhotoProfile: () => Promise<boolean>;
@@ -29,6 +32,7 @@ const AuthContext = createContext<AuthContextValue>({
   photoProfile: null,
   photoProfileError: null,
   loading: true,
+  disabled: false,
   retryPhotoProfile: async () => false,
 });
 
@@ -38,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [photoProfile, setPhotoProfile] = useState<PhotoUserProfile | null>(null);
   const [photoProfileError, setPhotoProfileError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [disabled, setDisabled] = useState(false);
 
   // 「ここトレ！」専用: photo_usersの取得(無ければ自動生成)を行い、成功/失敗を
   // stateへ反映する。認証状態変化時と、手動リトライ(retryPhotoProfile)の両方から使う。
@@ -66,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
+      setDisabled(false);
       if (firebaseUser) {
         if (APP_MODE === "photo") {
           // 「ここトレ！」ではSpotBase本体の"users"コレクション(Admin SDK経由でしか
@@ -79,7 +85,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           try {
             const p = await getUserProfile(firebaseUser.uid);
-            setProfile(p);
+            setProfile(p && isDisabled(p) ? null : p);
+            setDisabled(isDisabled(p));
           } catch (err) {
             console.error(err);
             setProfile(null);
@@ -97,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, photoProfile, photoProfileError, loading, retryPhotoProfile }}
+      value={{ user, profile, photoProfile, photoProfileError, loading, disabled, retryPhotoProfile }}
     >
       {children}
     </AuthContext.Provider>
