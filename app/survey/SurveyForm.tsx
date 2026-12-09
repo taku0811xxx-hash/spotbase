@@ -103,7 +103,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
         {q.type === "contact" && (
           <>
             <input name={q.id} aria-label={q.label} maxLength={q.maxLength} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={field} />
-            <p className="text-sm text-ink-sub">お話を伺うご連絡と、結果の共有にだけ使います。閲覧できるのは運営者の管理者だけです。</p>
+            <p className="text-sm text-ink-sub">お話を伺うご連絡にだけ使います。閲覧できるのは運営者の管理者だけです。</p>
           </>
         )}
         {q.type === "scale" && (

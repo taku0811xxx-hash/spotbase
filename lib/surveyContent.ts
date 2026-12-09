@@ -74,8 +74,11 @@ const QUESTIONS_V2: readonly SurveyQuestion[] = [
   { id: "result", label: "結果の共有を希望しますか", type: "single", required: false, options: ["はい", "いいえ"] },
 ];
 
-export const SURVEY_VERSION = 2; // 現行の版
-export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2 };
+// 版3: 版2から「結果の共有を希望するか」を除いたもの
+const QUESTIONS_V3 = QUESTIONS_V2.filter((q) => q.id !== "result");
+
+export const SURVEY_VERSION = 3; // 現行の版
+export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3 };
 export const SURVEY_QUESTIONS = SURVEY_VERSIONS[SURVEY_VERSION];
 
 export const SURVEY_TITLE = "制作の現場についてのアンケート";
