@@ -76,7 +76,7 @@ export default function ConfirmDialog({
             disabled={submitting}
             className="sb-btn-primary flex-1 !whitespace-normal disabled:opacity-50"
           >
-            {submitting ? "登録中..." : confirmLabel}
+            {submitting ? "処理中..." : confirmLabel}
           </button>
         </div>
       </div>

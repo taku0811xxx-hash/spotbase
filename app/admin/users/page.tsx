@@ -22,6 +22,7 @@ type OrgUser = {
   email: string;
   category: string;
   accessLevel: "admin" | "member";
+  status: "active" | "disabled";
 };
 
 const inputClass =
@@ -41,6 +42,10 @@ export default function AdminUsersPage() {
   const [roleSaving, setRoleSaving] = useState(false);
   const [roleError, setRoleError] = useState("");
   const [changesVersion, setChangesVersion] = useState(0);
+  const [statusChange, setStatusChange] = useState<OrgUser | null>(null);
+  const [removal, setRemoval] = useState<{ target: OrgUser; byUid: number; byName: number; skipped: number; sameName: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (authLoading) return;
@@ -124,6 +129,57 @@ export default function AdminUsersPage() {
     }
   }
 
+  // 無効化・復帰・削除で共通の呼び出し。失敗は画面に出す
+  async function memberAction(path: string, init: RequestInit, failed: string) {
+    setBusy(true);
+    setRoleError("");
+    setNotice("");
+    try {
+      const res = await authFetch(path, init);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || failed);
+      return data;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : failed;
+      setRoleError(message);
+      setToast({ type: "error", message });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  const memberPath = (uid: string, what: string) => `/api/admin/users/${encodeURIComponent(uid)}/${what}`;
+
+  async function toggleStatus() {
+    if (!statusChange) return;
+    const disabled = statusChange.status !== "disabled";
+    const ok = await memberAction(memberPath(statusChange.uid, "status"), {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disabled }),
+    }, "変更できませんでした");
+    setStatusChange(null);
+    if (!ok) return;
+    setToast({ type: "success", message: disabled ? "無効にしました" : "有効にしました" });
+    setChangesVersion((v) => v + 1);
+    loadUsers();
+  }
+
+  async function openRemoval(target: OrgUser) {
+    const data = await memberAction(memberPath(target.uid, "removal"), {}, "確認できませんでした");
+    if (data) setRemoval({ target, ...data });
+  }
+
+  async function remove() {
+    if (!removal) return;
+    const data = await memberAction(memberPath(removal.target.uid, "removal"), { method: "POST" },
+      "削除できませんでした。もう一度実行してください");
+    setRemoval(null);
+    if (!data) return;
+    if (!data.done) return setNotice(`${removal.target.name}さんの削除は途中です。処理を続けるには、もう一度実行してください`);
+    setToast({ type: "success", message: "削除しました" });
+    setChangesVersion((v) => v + 1);
+    loadUsers();
+  }
+
   useEffect(() => {
     if (profile?.accessLevel === "admin") {
       loadJobTypes();
@@ -166,6 +222,7 @@ export default function AdminUsersPage() {
             権限の変更は、操作の制限にはすぐに反映されます。相手が開いている画面の表示は、再読み込みするまで変わりません。管理者は最低1人必要です。
           </p>
           {roleError && <p role="alert" className="mb-3 text-sm text-red-700">{roleError}</p>}
+          {notice && <p role="status" className="mb-3 text-sm font-bold text-amber-800">{notice}</p>}
           {loadingUsers && <p className="text-sm text-gray-500">読み込み中...</p>}
           {!loadingUsers && users.length === 0 && (
             <p className="text-sm text-gray-500">メンバーがいません</p>
@@ -175,7 +232,12 @@ export default function AdminUsersPage() {
               {users.map((u) => (
                 <li key={u.uid} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-gray-100 py-3 text-sm">
                   <div className="min-w-[12rem] flex-1 break-all">
-                    <p className="text-gray-900">{u.name}</p>
+                    <p className="text-gray-900">
+                      {u.name}
+                      {u.status === "disabled" && (
+                        <>(無効)<span className="ml-2 rounded-full border border-gray-400 bg-gray-100 px-2 text-xs font-bold text-gray-700">無効</span></>
+                      )}
+                    </p>
                     <p className="text-gray-600">{u.email}</p>
                   </div>
                   <label className="flex items-center gap-1 text-xs text-gray-500">
@@ -205,6 +267,18 @@ export default function AdminUsersPage() {
                       ))}
                     </select>
                   </label>
+                  {u.uid !== user?.uid && (
+                    <div className="flex gap-2">
+                      <button type="button" disabled={busy} onClick={() => setStatusChange(u)} className="sb-btn disabled:opacity-50">
+                        {u.status === "disabled" ? "有効にする" : "無効にする"}
+                      </button>
+                      {u.status === "disabled" && (
+                        <button type="button" disabled={busy} onClick={() => openRemoval(u)} className="sb-btn !border-alert-line !text-alert-text disabled:opacity-50">
+                          削除
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -232,6 +306,39 @@ export default function AdminUsersPage() {
           submitting={roleSaving}
           onCancel={() => setRoleChange(null)}
           onConfirm={changeAccessLevel}
+        />
+
+        <ConfirmDialog
+          open={!!statusChange}
+          title={statusChange?.status === "disabled" ? "有効にしますか?" : "無効にしますか?"}
+          summary={statusChange ? [
+            { label: "対象", value: `${statusChange.name}(${statusChange.email})` },
+            { label: "起きること", value: statusChange.status === "disabled"
+              ? "この組織のデータを、また使えるようになります。名前の表示も元に戻ります。"
+              : "この組織のデータを使えなくなり、名前は「退会したメンバー」と表示されます。この人が出した保留中の招待は取り消します。あとで有効に戻せます。ここトレ！には影響しません。" },
+          ] : []}
+          confirmLabel={statusChange?.status === "disabled" ? "有効にする" : "無効にする"}
+          submitting={busy}
+          onCancel={() => setStatusChange(null)}
+          onConfirm={toggleStatus}
+        />
+
+        <ConfirmDialog
+          open={!!removal}
+          title="メンバーを削除しますか?"
+          summary={removal ? [
+            { label: "対象", value: `${removal.target.name}(${removal.target.email})` },
+            { label: "残るもの", value: "記録や変更履歴などの内容は残ります。名前は「退会したメンバー」になります。" },
+            { label: "消えるもの", value: "プロフィールと所属、招待に残るメールアドレス、位置情報" },
+            { label: "書き換わる箇所の見込み", value: `本人と特定できる分: ${removal.byUid}件\n名前の一致で書き換える分: ${removal.byName}件` },
+            ...(removal.sameName ? [{ label: "書き換えない箇所", value: `同じ名前のメンバーがいるため、名前しか持たない${removal.skipped}件は書き換えません。` }] : []),
+            { label: "自由入力の欄", value: "現場管理者名・出動担当名などの手入力の欄や、本文の中の名前は書き換えません。" },
+            { label: "注意", value: "元に戻せません。もう一度参加するには、招待が必要です。ここトレ！には影響しません。" },
+          ] : []}
+          confirmLabel="削除する(元に戻せません)"
+          submitting={busy}
+          onCancel={() => setRemoval(null)}
+          onConfirm={remove}
         />
       </div>
     </div>
