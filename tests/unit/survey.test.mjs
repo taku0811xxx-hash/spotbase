@@ -92,14 +92,15 @@ test("保存期間の説明文は、日数と食い違わない", () => {
 });
 
 // ---- 版3(現行) ----
-const V2 = SURVEY_VERSIONS[SURVEY_VERSION];
+const V2 = SURVEY_VERSIONS[SURVEY_VERSION]; // 現行の版(版4)
+const V3 = SURVEY_VERSIONS[3];
 const base = { q1: "制作会社", q2: "ディレクター", q3: "11〜50件" };
 const manager = { ...base, q2: SURVEY_BRANCH.managerValue };
 const p2 = (answers) => parseSurvey({ answers }, V2, { branch: SURVEY_BRANCH });
 const ids = (answers) => visibleQuestions(answers, V2, SURVEY_BRANCH).map((q) => q.id).join();
 
-test("版3が現行で「結果の共有」はない。版1・版2の設問は残る。IDは重複せず、製品名を含まない", () => {
-  assert.equal(SURVEY_VERSION, 3);
+test("版4が現行で「結果の共有」はない。版1〜版3の設問は残る。IDは重複せず、製品名を含まない", () => {
+  assert.equal(SURVEY_VERSION, 4);
   assert.equal(V2.some((q) => q.id === "result"), false);
   assert.equal(SURVEY_VERSIONS[2].some((q) => q.id === "result"), true);
   assert.deepEqual(SURVEY_VERSIONS[1].map((q) => q.id), ["work", "role", "org", "trouble", "share", "pain", "wish", "try", "email"]);
@@ -111,7 +112,7 @@ test("版3が現行で「結果の共有」はない。版1・版2の設問は�
 test("分岐: 役割でどちらかのセクションだけ。連絡先は面談「はい」だけ", () => {
   assert.equal(ids({}), "q1,q2,q3,interview");
   assert.equal(ids(base), "q1,q2,q3,a1,a2,a3,a4,a5,a6,a7,interview");
-  assert.equal(ids(manager), "q1,q2,q3,b1,b2,b3,b4,b5,interview");
+  assert.equal(ids(manager), "q1,q2,q3,m1,m2,m3,m4,m5,interview");
   assert.equal(ids({ interview: "はい" }), "q1,q2,q3,interview,contact");
 });
 
@@ -123,14 +124,14 @@ test("版2: 必須は Q1〜Q3 だけ。区分を記録する", () => {
 
 test("版2: 分岐と合わない回答、不正な選択肢、上限超過は拒否", () => {
   const bad = [
-    { ...base, b1: "x" }, { ...manager, a1: "x" }, { ...base, contact: "a@example.com" },
+    { ...base, m1: "x" }, { ...manager, a1: "x" }, { ...base, contact: "a@example.com" },
     { ...base, interview: "いいえ", contact: "a@example.com" }, { ...base, q2: "社長" }, { ...base, q3: "100件" },
-    { ...base, interview: "たぶん" }, { ...base, a1: "あ".repeat(1001) }, { ...manager, b5: "あ".repeat(1001) },
+    { ...base, interview: "たぶん" }, { ...base, a1: "あ".repeat(1001) }, { ...manager, m5: "あ".repeat(1001) },
     { ...base, interview: "はい", contact: "a".repeat(201) }, { ...base, interview: "はい", contact: "a\nb" },
     { ...base, q1_other: "x" }, { ...base, q1: "その他", q1_other: "あ".repeat(201) }, { ...base, q1: "その他", q1_other: ["x"] },
   ];
   for (const answers of bad) assert.equal(p2(answers).ok, false, JSON.stringify(answers).slice(0, 80));
-  assert.equal(p2({ ...base, a1: "あ".repeat(1000), b1: "" }).ok, true);
+  assert.equal(p2({ ...base, a1: "あ".repeat(1000), m1: "" }).ok, true);
 });
 
 test("版2: その他の自由記述と連絡先。連絡先は回答と分けて持つ", () => {
@@ -160,4 +161,31 @@ test("版3: 削除した「結果の共有」は送られても保存しない",
 
 test("冒頭の説明文", () => {
   assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は3〜5分です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。"]);
+});
+
+test("版4: 担当者向けの設問・最後の設問は版3のまま。管理者向けだけ差し替わる", () => {
+  const same = (qs) => qs.filter((q) => q.audience !== "manager");
+  assert.deepEqual(same(V2), same(V3));
+  const m = V2.filter((q) => q.audience === "manager");
+  assert.deepEqual(m.map((q) => [q.id, q.no, q.type, q.required, q.maxLength]), ["m1", "m2", "m3", "m4", "m5"].map((id, i) => [id, `B${i + 1}`, "text", false, 1000]));
+  assert.match(m[0].label, /^現場の運用で、管理する立場として/);
+  assert.match(m[4].label, /見送ったものと、その理由を教えてください。$/);
+  assert.doesNotMatch(m.map((q) => q.label).join(""), /いくら|金額|承認/); // 金額と承認の手順は聞かない
+  assert.equal(V3.filter((q) => q.audience === "manager").map((q) => q.id).join(), "b1,b2,b3,b4,b5"); // 版3は残る
+});
+
+test("版4: 管理者向けの回答の保存。版3の質問IDは保存しない", () => {
+  const r = p2({ ...manager, m1: " 許可の不備で遅れた ", m5: "見送った。理由は運用負荷", b1: "旧ID" });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data.answers, { ...manager, m1: "許可の不備で遅れた", m5: "見送った。理由は運用負荷" });
+  assert.equal(r.data.audience, "manager");
+  assert.equal(p2({ ...base, m3: "x" }).ok, false); // 担当者には管理者向けの設問を出さない
+});
+
+test("旧版(版3)の回答は、版3の定義で検証でき、集計もできる", () => {
+  const old = parseSurvey({ answers: { ...manager, b5: "月1万円まで" } }, V3, { branch: SURVEY_BRANCH });
+  assert.equal(old.ok, true);
+  assert.equal(old.data.answers.b5, "月1万円まで");
+  const rows = [{ version: 3, audience: "manager", answers: { ...manager, b5: "x" } }];
+  assert.equal(aggregateSurvey(rows, V3).find((s) => s.id === "q2").answered, 1);
 });
