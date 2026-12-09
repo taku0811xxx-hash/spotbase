@@ -398,12 +398,29 @@ try {
       if (who === "admin") {
         await view.getByText("表示中 2 件").waitFor();
         await shot(view, `${size}-admin`);
-        await view.getByLabel("面談の希望「はい」だけ").check();
+        // 面談の希望「はい」だけ → 回答者ごとに、目立つ印と連絡先(コピーのボタン)
+        await view.getByLabel("面談の希望").selectOption("yes");
         await view.getByText("表示中 1 件").waitFor();
-        await view.getByLabel("面談の希望「はい」だけ").uncheck();
+        await view.getByRole("tab", { name: "回答者ごと" }).click();
+        await view.getByRole("article").getByText("面談の希望あり").waitFor();
+        await view.getByText("survey@example.com").waitFor();
+        await view.getByRole("button", { name: "コピー" }).waitFor();
+        await shot(view, `${size}-admin-person`);
+        await view.getByRole("button", { name: "条件をリセット" }).click();
+        await view.getByText("表示中 2 件").waitFor();
+        // キーワードは自由記述だけが対象(HTMLとして解釈されず、テキストのまま出る)
+        await view.getByLabel("キーワード").fill("太字");
+        await view.getByText("表示中 0 件").waitFor();
+        await view.getByLabel("キーワード").fill("テキストとして");
+        await view.getByText("表示中 1 件").waitFor();
+        if (await view.locator("main b").count()) throw new Error("回答がHTMLとして解釈されています");
+        await view.getByRole("button", { name: "条件をリセット" }).click();
+        // 版を切り替えると、その版の設問で表示する(版ごとに混ぜない)
         await view.getByLabel("版").selectOption("2");
-        await view.getByText("結果の共有を希望しますか: ").waitFor();
+        await view.getByRole("tab", { name: "設問ごと" }).click();
+        await view.getByText("結果の共有を希望しますか").first().waitFor();
         await view.getByLabel("版").selectOption("1");
+        await view.getByRole("tab", { name: "回答者ごと" }).click();
         await view.getByText("old@example.com").waitFor();
         await view.getByRole("button", { name: "アカウントを切り替える" }).click();
         await view.getByRole("button", { name: "ログイン", exact: true }).waitFor();
@@ -424,6 +441,37 @@ try {
       if (new URL(view.url()).pathname !== "/admin/surveys") throw new Error("ページが移動しました");
       console.log(`閲覧画面(${who}, ${width}px): OK`);
     }
+    // 回答の削除: 確認ダイアログ → 削除。記録は回答IDと日時だけ。権限のない人は削除できない
+    const before = (await db.collection("survey_responses").get()).size;
+    const victim = (await db.collection("survey_responses").where("version", "==", 4).where("audience", "==", "field").get()).docs[0];
+    for (const who of [null, "director", "other", "photo-only"]) {
+      const res = await fetch(`${BASE}/api/admin/surveys/${victim.id}`, { method: "DELETE", headers: who ? { Authorization: `Bearer ${await token(who)}` } : {} });
+      if (res.status !== (who ? 403 : 401)) throw new Error(`削除APIの権限が想定と違います: ${who} ${res.status}`);
+    }
+    if ((await db.collection("survey_responses").get()).size !== before) throw new Error("権限のない削除で回答が消えました");
+    const del = await open({ width: 1440, height: 900 }, { scale: 1, login: null });
+    await del.goto(`${BASE}/admin/surveys`);
+    await del.fill('input[type="email"]', "admin@demo.example.com");
+    await del.fill('input[type="password"]', PASSWORD);
+    await del.click('button[type="submit"]');
+    await del.getByText("表示中 2 件").waitFor();
+    await del.getByRole("tab", { name: "回答者ごと" }).click();
+    await del.getByRole("button", { name: "この回答を削除" }).first().click();
+    await del.getByText("元に戻せません").waitFor();
+    await shot(del, "pc-delete-dialog");
+    await del.getByRole("button", { name: "戻る" }).click();
+    if ((await db.collection("survey_responses").get()).size !== before) throw new Error("確認で戻ったのに回答が消えました");
+    await del.getByRole("button", { name: "この回答を削除" }).first().click();
+    await del.getByRole("button", { name: "削除する" }).click();
+    await del.getByText("表示中 1 件").waitFor();
+    const left = await db.collection("survey_responses").get();
+    const logs = (await db.collection("survey_deletions").get()).docs.map((d) => d.data());
+    if (left.size !== before - 1 || logs.length !== 1 || Object.keys(logs[0]).sort().join() !== "deletedAt,responseId" || JSON.stringify(logs).includes("@")) {
+      throw new Error("削除の記録が想定と違います");
+    }
+    const again = await fetch(`${BASE}/api/admin/surveys/${logs[0].responseId}`, { method: "DELETE", headers: { Authorization: `Bearer ${await token("admin")}` } });
+    if (again.status !== 404) throw new Error(`削除済みのIDの扱いが想定と違います: ${again.status}`);
+    console.log("回答の削除: OK");
     console.log("アンケートの通し確認: OK");
   }
 } finally {
