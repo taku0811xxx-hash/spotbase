@@ -134,14 +134,54 @@ export type SurveyRow = {
   answers?: Record<string, unknown>;
   email?: string; // 版1の連絡先
   contact?: string;
+  createdAt?: number;
 };
 export const surveyVersionOf = (r: SurveyRow) => r.version ?? 1;
+export const wantsInterview = (r: SurveyRow) => r.answers?.interview === "はい";
 
-// 一覧の絞り込み。interviewOnly は面談の希望が「はい」の回答だけ
+// 全角・半角と大文字・小文字をそろえて比べる
+const fold = (s: string) => s.normalize("NFKC").toLowerCase();
+export const includesKeyword = (text: string, keyword: string) => fold(text).includes(fold(keyword.trim()));
+
+// 回答のうち、本人が文章で書いた部分(自由記述と「その他」の内容)
+export function freeTexts(r: SurveyRow, questions: readonly SurveyQuestion[]): string[] {
+  return questions.flatMap((q) => [q.type === "text" ? q.id : "", q.otherOption ? `${q.id}_other` : ""])
+    .map((id) => r.answers?.[id])
+    .filter((v): v is string => typeof v === "string" && v !== "");
+}
+
+export type SurveyFilter = {
+  version: number;
+  audience?: string;
+  interview?: "" | "yes" | "no"; // no は「はい」以外(未回答を含む)
+  keyword?: string;
+  order?: "new" | "old";
+};
+
 export function filterSurveyRows<T extends SurveyRow>(
   rows: readonly T[],
-  { version, audience, interviewOnly }: { version: number; audience?: string; interviewOnly?: boolean }
+  { version, audience, interview, keyword, order = "new" }: SurveyFilter,
+  questions: readonly SurveyQuestion[] = []
 ): T[] {
-  return rows.filter((r) =>
-    surveyVersionOf(r) === version && (!audience || r.audience === audience) && (!interviewOnly || r.answers?.interview === "はい"));
+  return rows
+    .filter((r) =>
+      surveyVersionOf(r) === version &&
+      (!audience || r.audience === audience) &&
+      (!interview || wantsInterview(r) === (interview === "yes")) &&
+      (!keyword?.trim() || freeTexts(r, questions).some((t) => includesKeyword(t, keyword))))
+    .sort((a, b) => ((a.createdAt ?? 0) - (b.createdAt ?? 0)) * (order === "old" ? 1 : -1));
 }
+
+export function summarizeSurvey(rows: readonly SurveyRow[]) {
+  return {
+    total: rows.length,
+    field: rows.filter((r) => r.audience === "field").length,
+    manager: rows.filter((r) => r.audience === "manager").length,
+    interview: rows.filter(wantsInterview).length,
+    latestAt: rows.length ? Math.max(...rows.map((r) => r.createdAt ?? 0)) : null,
+  };
+}
+
+// 回答者ごとのカードを、最初は折りたたむか
+export const isLongAnswer = (texts: readonly string[]) =>
+  texts.join("").length > 200 || texts.reduce((n, t) => n + t.split("\n").length, 0) > 6;

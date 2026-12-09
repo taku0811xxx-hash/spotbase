@@ -111,7 +111,7 @@ export default function SurveysPage() {
   const questions = SURVEY_VERSIONS[version];
   const branched = questions.some((q) => q.audience); // 区分と面談の絞り込みは、分岐のある版だけ
   const filtered = useMemo(
-    () => filterSurveyRows(rows ?? [], { version, audience: branched ? audience : "", interviewOnly: branched && interviewOnly }),
+    () => filterSurveyRows(rows ?? [], { version, audience: branched ? audience : "", interview: branched && interviewOnly ? "yes" : "" }),
     [rows, version, audience, interviewOnly, branched]
   );
   const stats = useMemo(() => aggregateSurvey(filtered, questions), [filtered, questions]);

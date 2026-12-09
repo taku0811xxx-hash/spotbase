@@ -823,6 +823,19 @@ for (const uid of [null, "alice", "admin", "bob"]) {
 
 // photoOnly: users にプロフィールがない、共有 Auth のアカウント(ここトレ!)
 for (const uid of [null, "alice", "admin", "bob", "photoOnly"]) {
+  test(`survey_deletions: ${uid ?? "未ログイン"}は読み書き不可`, async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("survey_deletions/d1").set({ responseId: "r1", deletedAt: 1 });
+    });
+    const db = (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+    await assertFails(db.doc("survey_deletions/d1").get());
+    await assertFails(db.collection("survey_deletions").get());
+    await assertFails(db.doc("survey_deletions/new").set({ a: 1 }));
+    await assertFails(db.doc("survey_deletions/d1").delete());
+  });
+}
+
+for (const uid of [null, "alice", "admin", "bob", "photoOnly"]) {
   test(`survey: ${uid ?? "未ログイン"}は読み取り・一覧・作成・更新・削除すべて不可`, async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc("survey_responses/r1").set({ answers: { role: "ディレクター" }, createdAt: 1 });

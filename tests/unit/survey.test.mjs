@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SURVEY_BRANCH, SURVEY_INTRO, SURVEY_VERSION, SURVEY_VERSIONS } from "../../lib/surveyContent.ts";
 import { SURVEY_BLANKS, SURVEY_RETENTION_DAYS } from "../../lib/surveyContent.ts";
-import { aggregateSurvey, filterSurveyRows, parseSurvey, surveyExpireAt, visibleQuestions } from "../../lib/surveyModel.ts";
+import { aggregateSurvey, filterSurveyRows, isLongAnswer, parseSurvey, summarizeSurvey, surveyExpireAt, visibleQuestions } from "../../lib/surveyModel.ts";
 
 const SURVEY_QUESTIONS = SURVEY_VERSIONS[1]; // 以下の前半は版1(保存済みの回答の形)の確認
 const ok = { work: ["CM", "報道"], role: "カメラマン", org: "フリーランス", pain: 4 };
@@ -151,7 +151,8 @@ test("絞り込み: version の無い回答は版1。区分と面談希望で絞
   assert.deepEqual(got({ version: 1 }), [1]);
   assert.deepEqual(got({ version: 2 }), [2, 3]);
   assert.deepEqual(got({ version: 2, audience: "manager" }), [3]);
-  assert.deepEqual(got({ version: 2, interviewOnly: true }), [2]);
+  assert.deepEqual(got({ version: 2, interview: "yes" }), [2]);
+  assert.deepEqual(got({ version: 2, interview: "no" }), [3]);
 });
 
 test("版3: 削除した「結果の共有」は送られても保存しない", () => {
@@ -160,4 +161,44 @@ test("版3: 削除した「結果の共有」は送られても保存しない",
 
 test("冒頭の説明文", () => {
   assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は3〜5分です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。"]);
+});
+
+const mixed = [
+  { id: "old", createdAt: 1, answers: { wish: "電源の場所", role: "カメラマン" } },
+  { id: "a", version: 3, audience: "field", createdAt: 10, answers: { q1: "制作会社", a1: "電源が足りない。LINEで共有", interview: "はい" } },
+  { id: "b", version: 3, audience: "manager", createdAt: 20, answers: { q1: "その他", q1_other: "配信会社", b1: "遅延した" } },
+  { id: "c", version: 3, audience: "field", createdAt: 30, answers: { q1: "制作会社" } },
+];
+const pick = (o) => filterSurveyRows(mixed, o, SURVEY_VERSIONS[o.version]).map((r) => r.id);
+
+test("絞り込み: キーワードは自由記述だけが対象。全角半角・大小を区別しない。並び順", () => {
+  assert.deepEqual(pick({ version: 3 }), ["c", "b", "a"]);
+  assert.deepEqual(pick({ version: 3, order: "old" }), ["a", "b", "c"]);
+  assert.deepEqual(pick({ version: 3, keyword: "ｌｉｎｅ" }), ["a"]);
+  assert.deepEqual(pick({ version: 3, keyword: "配信" }), ["b"]);
+  assert.deepEqual(pick({ version: 3, keyword: "制作会社" }), []); // 選択式は対象外
+  assert.deepEqual(pick({ version: 1, keyword: "電源" }), ["old"]); // 版を混ぜない
+  assert.deepEqual(pick({ version: 3, keyword: "電源", audience: "manager" }), []);
+});
+
+test("まとめ: 件数・区分・面談希望・最新日時。0件でも落ちない", () => {
+  assert.deepEqual(summarizeSurvey(filterSurveyRows(mixed, { version: 3 })), { total: 3, field: 2, manager: 1, interview: 1, latestAt: 30 });
+  assert.deepEqual(summarizeSurvey([]), { total: 0, field: 0, manager: 0, interview: 0, latestAt: null });
+});
+
+test("集計は版ごとの設問で行い、割合は答えた人に対するもの。未回答は数えない", () => {
+  const v3 = aggregateSurvey(filterSurveyRows(mixed, { version: 3 }), SURVEY_VERSIONS[3]);
+  const q1 = v3.find((s) => s.id === "q1");
+  assert.equal(q1.answered, 3);
+  assert.equal(q1.counts.find((c) => c.option === "制作会社").pct, 66.7);
+  assert.equal(v3.find((s) => s.id === "q3").answered, 0);
+  assert.equal(v3.find((s) => s.id === "interview").answered, 1);
+  assert.equal(v3.some((s) => s.id === "role"), false);
+  assert.equal(aggregateSurvey(filterSurveyRows(mixed, { version: 1 }), SURVEY_VERSIONS[1]).find((s) => s.id === "role").answered, 1);
+});
+
+test("長い回答の判定", () => {
+  assert.equal(isLongAnswer(["短い"]), false);
+  assert.equal(isLongAnswer(["あ".repeat(201)]), true);
+  assert.equal(isLongAnswer(["1\n2\n3\n4\n5\n6\n7"]), true);
 });
