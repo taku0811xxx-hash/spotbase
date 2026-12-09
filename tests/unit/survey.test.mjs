@@ -164,6 +164,33 @@ test("冒頭の説明文", () => {
   assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は3〜5分です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。"]);
 });
 
+test("版4: 担当者向けの設問・最後の設問は版3のまま。管理者向けだけ差し替わる", () => {
+  const same = (qs) => qs.filter((q) => q.audience !== "manager");
+  assert.deepEqual(same(V2), same(V3));
+  const m = V2.filter((q) => q.audience === "manager");
+  assert.deepEqual(m.map((q) => [q.id, q.no, q.type, q.required, q.maxLength]), ["m1", "m2", "m3", "m4", "m5"].map((id, i) => [id, `B${i + 1}`, "text", false, 1000]));
+  assert.match(m[0].label, /^現場の運用で、管理する立場として/);
+  assert.match(m[4].label, /見送ったものと、その理由を教えてください。$/);
+  assert.doesNotMatch(m.map((q) => q.label).join(""), /いくら|金額|承認/); // 金額と承認の手順は聞かない
+  assert.equal(V3.filter((q) => q.audience === "manager").map((q) => q.id).join(), "b1,b2,b3,b4,b5"); // 版3は残る
+});
+
+test("版4: 管理者向けの回答の保存。版3の質問IDは保存しない", () => {
+  const r = p2({ ...manager, m1: " 許可の不備で遅れた ", m5: "見送った。理由は運用負荷", b1: "旧ID" });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data.answers, { ...manager, m1: "許可の不備で遅れた", m5: "見送った。理由は運用負荷" });
+  assert.equal(r.data.audience, "manager");
+  assert.equal(p2({ ...base, m3: "x" }).ok, false); // 担当者には管理者向けの設問を出さない
+});
+
+test("旧版(版3)の回答は、版3の定義で検証でき、集計もできる", () => {
+  const old = parseSurvey({ answers: { ...manager, b5: "月1万円まで" } }, V3, { branch: SURVEY_BRANCH });
+  assert.equal(old.ok, true);
+  assert.equal(old.data.answers.b5, "月1万円まで");
+  const rows = [{ version: 3, audience: "manager", answers: { ...manager, b5: "x" } }];
+  assert.equal(aggregateSurvey(rows, V3).find((s) => s.id === "q2").answered, 1);
+});
+
 const mixed = [
   { id: "old", createdAt: 1, answers: { wish: "電源の場所", role: "カメラマン" } },
   { id: "a", version: 3, audience: "field", createdAt: 10, answers: { q1: "制作会社", a1: "電源が足りない。LINEで共有", interview: "はい" } },
@@ -202,30 +229,4 @@ test("長い回答の判定", () => {
   assert.equal(isLongAnswer(["短い"]), false);
   assert.equal(isLongAnswer(["あ".repeat(201)]), true);
   assert.equal(isLongAnswer(["1\n2\n3\n4\n5\n6\n7"]), true);
-
-test("版4: 担当者向けの設問・最後の設問は版3のまま。管理者向けだけ差し替わる", () => {
-  const same = (qs) => qs.filter((q) => q.audience !== "manager");
-  assert.deepEqual(same(V2), same(V3));
-  const m = V2.filter((q) => q.audience === "manager");
-  assert.deepEqual(m.map((q) => [q.id, q.no, q.type, q.required, q.maxLength]), ["m1", "m2", "m3", "m4", "m5"].map((id, i) => [id, `B${i + 1}`, "text", false, 1000]));
-  assert.match(m[0].label, /^現場の運用で、管理する立場として/);
-  assert.match(m[4].label, /見送ったものと、その理由を教えてください。$/);
-  assert.doesNotMatch(m.map((q) => q.label).join(""), /いくら|金額|承認/); // 金額と承認の手順は聞かない
-  assert.equal(V3.filter((q) => q.audience === "manager").map((q) => q.id).join(), "b1,b2,b3,b4,b5"); // 版3は残る
-});
-
-test("版4: 管理者向けの回答の保存。版3の質問IDは保存しない", () => {
-  const r = p2({ ...manager, m1: " 許可の不備で遅れた ", m5: "見送った。理由は運用負荷", b1: "旧ID" });
-  assert.equal(r.ok, true);
-  assert.deepEqual(r.data.answers, { ...manager, m1: "許可の不備で遅れた", m5: "見送った。理由は運用負荷" });
-  assert.equal(r.data.audience, "manager");
-  assert.equal(p2({ ...base, m3: "x" }).ok, false); // 担当者には管理者向けの設問を出さない
-});
-
-test("旧版(版3)の回答は、版3の定義で検証でき、集計もできる", () => {
-  const old = parseSurvey({ answers: { ...manager, b5: "月1万円まで" } }, V3, { branch: SURVEY_BRANCH });
-  assert.equal(old.ok, true);
-  assert.equal(old.data.answers.b5, "月1万円まで");
-  const rows = [{ version: 3, audience: "manager", answers: { ...manager, b5: "x" } }];
-  assert.equal(aggregateSurvey(rows, V3).find((s) => s.id === "q2").answered, 1);
 });
