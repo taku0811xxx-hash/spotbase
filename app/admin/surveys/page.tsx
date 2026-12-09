@@ -53,13 +53,25 @@ function LoginForm() {
   );
 }
 
+// ログアウトすると、同じページがログインフォームに変わる。Auth はアプリ本体と共通
+const switchAccount = () => logout();
+const SWITCH_NOTE = "このブラウザの spotbase のログインも切り替わります";
+
 function Frame({ back, children }: { back?: boolean; children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       <header className="border-b-[1.5px] border-ink bg-paper text-ink">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <h1 className="font-display text-xl font-bold">アンケートの回答</h1>
-          {back && <Link href="/" className="text-sm underline">トップページに戻る</Link>}
+          {back && (
+            <div className="flex flex-col items-end gap-1">
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+                <button type="button" onClick={switchAccount} className="text-sm underline">アカウントを切り替える</button>
+                <Link href="/" className="text-sm underline">トップページに戻る</Link>
+              </div>
+              <p className="text-xs opacity-70">{SWITCH_NOTE}</p>
+            </div>
+          )}
         </div>
       </header>
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-4">{children}</main>
@@ -113,8 +125,9 @@ export default function SurveysPage() {
       <Frame>
         <div className="sb-card mx-auto w-full max-w-sm space-y-4 p-5 text-center">
           <p role="alert" className="font-bold">{"error" in current ? current.error : "このアカウントには閲覧の権限がありません"}</p>
-          <p className="break-all text-sm">{user.email}</p>
-          <button onClick={() => logout()} className="sb-btn w-full">ログアウト</button>
+          <p className="break-all text-sm">{user.email} でログインしています</p>
+          <button type="button" onClick={switchAccount} className="sb-btn w-full">別のアカウントでログインする</button>
+          <p className="text-xs opacity-70">{SWITCH_NOTE}</p>
         </div>
       </Frame>
     );
