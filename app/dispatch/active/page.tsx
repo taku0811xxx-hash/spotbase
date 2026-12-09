@@ -13,6 +13,8 @@ import {
 } from "@/lib/dispatchRecords";
 import PageHeader from "@/components/PageHeader";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 const DEFAULT_STATUS_CONFIG = {
   bg: "bg-gray-100",
@@ -30,6 +32,7 @@ const statusColors: Record<string, { bg: string; text: string; label: string }> 
 
 
 export default function ActiveDispatchPage() {
+  const retired = useRetired();
   const router = useRouter();
   const { user, profile, loading: authLoading } = useAuth();
   const [records, setRecords] = useState<DispatchRecord[]>([]);
@@ -185,7 +188,7 @@ export default function ActiveDispatchPage() {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-xs sm:text-sm">
                         <div className="bg-gray-50 rounded p-2">
                           <p className="text-gray-600">クルー</p>
-                          <p className="font-semibold text-gray-900">{record.createdBy || "---"}</p>
+                          <p className="font-semibold text-gray-900">{nameByName(retired, record.createdBy ?? "") || "---"}</p>
                         </div>
                         <div className="bg-gray-50 rounded p-2">
                           <p className="text-gray-600">経過時間</p>

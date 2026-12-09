@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { type DispatchRecord } from "@/lib/dispatchRecords";
 import ActivityDetailsModal from "./ActivityDetailsModal";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 type ActivityStats = {
   recordedBy: string;
@@ -28,6 +30,7 @@ export default function ActivityDashboard({
   onCategoryChange,
 }: Props) {
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
+  const retired = useRetired();
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>("all");
 
   // カテゴリーの一覧を取得
@@ -127,7 +130,7 @@ export default function ActivityDashboard({
                   onClick={() => setSelectedUser(stat.recordedBy)}
                 >
                   <td className="px-4 py-3 font-medium text-blue-600 hover:underline">
-                    {stat.recordedBy}
+                    {nameByName(retired, stat.recordedBy)}
                   </td>
                   <td className="px-4 py-3 text-gray-600">{stat.category}</td>
                   <td className="px-4 py-3 text-center font-semibold text-gray-900">

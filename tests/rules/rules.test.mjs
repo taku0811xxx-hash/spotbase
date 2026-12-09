@@ -873,3 +873,35 @@ test("merge_logs: 管理者を含め、クライアントは読み書きでき�
     await assertFails(db.doc("merge_logs/m1").delete());
   }
 });
+
+// ================= 無効のメンバー =================
+test("無効のメンバー: 組織のデータとファイルを読み書きできない。自分の users は読める。他組織も見えない", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("users/off").set({ organizationId: "orgA", category: "記者", accessLevel: "admin", name: "Off", status: "disabled" });
+    await ctx.firestore().doc("pins/px").set({ organizationId: "orgA", category: "記者" });
+    await ctx.storage().ref("orgs/orgA/sites/px/files/off/a.webp").put(bytes(10), img);
+  });
+  const off = env.authenticatedContext("off");
+  const db = off.firestore();
+  await assertSucceeds(db.doc("users/off").get());
+  await assertFails(db.doc("users/alice").get());
+  await assertFails(db.collection("users").where("organizationId", "==", "orgA").get());
+  await assertFails(db.doc("pins/px").get());
+  await assertFails(db.doc("visit_records/r1").get());
+  await assertFails(db.collection("pins").where("organizationId", "==", "orgA").get());
+  await assertFails(db.doc("pins/px").update({ memo: "x" }));
+  await assertFails(off.storage().ref("orgs/orgA/sites/px/files/off/a.webp").getMetadata());
+  await assertFails(off.storage().ref("orgs/orgA/sites/px/files/off/b.webp").put(bytes(10), img).then());
+  await assertSucceeds(env.authenticatedContext("alice").firestore().doc("pins/px").get());
+  await assertFails(env.authenticatedContext("bob").firestore().doc("pins/px").get());
+});
+test("member_removals: 管理者を含め、クライアントは読み書きできない", async () => {
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc("member_removals/orgA_off").set({ organizationId: "orgA" }));
+  for (const uid of ["alice", "admin", "bob"]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(db.doc("member_removals/orgA_off").get());
+    await assertFails(db.collection("member_removals").where("organizationId", "==", "orgA").get());
+    await assertFails(db.doc("member_removals/x").set({ organizationId: "orgA" }));
+    await assertFails(db.doc("member_removals/orgA_off").delete());
+  }
+});

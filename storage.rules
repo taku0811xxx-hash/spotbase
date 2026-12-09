@@ -15,7 +15,8 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }
     function memberOf(p, orgId) {
-      return p.get('organizationId', '') is string && p.get('organizationId', '') != '' &&
+      return p.get('status', 'active') != 'disabled' &&
+        p.get('organizationId', '') is string && p.get('organizationId', '') != '' &&
         p.get('organizationId', '') == orgId;
     }
     function inOrg(orgId) {

@@ -13,6 +13,8 @@ import ConfirmDialog from "./ConfirmDialog";
 import { offerUndo } from "@/lib/trash";
 const SitePreviewSheet = dynamic(() => import("./SitePreview/SitePreviewSheet"), { ssr: false });
 import Toast, { type ToastState } from "./Toast";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 function PhotoGrid({ paths, alt }: { paths: string[]; alt: string }) {
   if (paths.length === 0) return null;
@@ -209,6 +211,7 @@ function BasicInfoTab({ pin, isPhotoMode }: { pin: Pin; isPhotoMode: boolean }) 
 // 「図面管理」タブの中身。「最新図面(最新版)」を大きく表示し、それ以外は
 // 「過去の図面履歴」としてアップロード日時・アップロード者付きで一覧表示する。
 function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
+  const retired = useRetired();
   // パスを持たない旧データは表示しない
   const stored = (drawings ?? []).filter((d) => d.path);
   if (stored.length === 0) {
@@ -244,7 +247,7 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
           </StorageFileLink>
         )}
         <p className="text-[11px] text-gray-400">
-          {latest.uploadedAt.toDate().toLocaleString("ja-JP")} / {latest.uploadedBy}
+          {latest.uploadedAt.toDate().toLocaleString("ja-JP")} / {nameByName(retired, latest.uploadedBy)}
         </p>
       </div>
 
@@ -260,7 +263,7 @@ function DrawingsTab({ drawings }: { drawings?: PinDrawing[] }) {
                 >
                   <span className="truncate">{d.fileName}</span>
                   <span className="text-gray-400 flex-shrink-0">
-                    {d.uploadedAt.toDate().toLocaleDateString("ja-JP")} / {d.uploadedBy}
+                    {d.uploadedAt.toDate().toLocaleDateString("ja-JP")} / {nameByName(retired, d.uploadedBy)}
                   </span>
                 </StorageFileLink>
               </li>

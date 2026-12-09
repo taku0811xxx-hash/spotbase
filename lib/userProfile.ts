@@ -13,6 +13,7 @@ export type UserProfile = {
   organizationName: string;
   category: UserCategory;
   accessLevel: AccessLevel;
+  status?: "active" | "disabled"; // 無ければ有効
   phone?: string; // 連絡先電話番号(任意。未設定の場合はUI側でフォールバック表示)
 };
 

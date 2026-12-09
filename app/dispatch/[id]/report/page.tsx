@@ -10,6 +10,8 @@ import PhotoLayoutEditor, {
   createInitialPositions,
   type PhotoPosition,
 } from "@/components/PhotoLayoutEditor";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 // セクション別の情報とアイコン定義
 const SECTION_CONFIG = {
@@ -24,6 +26,7 @@ const SECTION_CONFIG = {
 type SectionKey = keyof typeof SECTION_CONFIG;
 
 export default function DispatchReportPage() {
+  const retired = useRetired();
   const params = useParams<{ id: string }>();
   const [record, setRecord] = useState<DispatchRecord | null | undefined>(undefined);
   const [photoPositions, setPhotoPositions] = useState<PhotoPosition[]>([]);
@@ -103,7 +106,7 @@ export default function DispatchReportPage() {
               {createdAt && (
                 <p className="text-sm text-gray-600">
                   <Icon name="calendar_today" /> {createdAt.toLocaleDateString("ja-JP")} /
-                  <Icon name="person" /> {record.recordedBy || "不明"}
+                  <Icon name="person" /> {nameByName(retired, record.recordedBy ?? "") || "不明"}
                 </p>
               )}
             </div>

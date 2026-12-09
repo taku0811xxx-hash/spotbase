@@ -4,6 +4,8 @@ import type { VerifiedProfile } from "@/lib/auth/verifyRequest";
 import { timed } from "@/lib/perf";
 import { contactHistory } from "@/lib/contactModel";
 import { isLiveSite } from "@/lib/trashModel";
+import { retiredFor } from "@/lib/retiredServer";
+import { nameByUid, type Retired } from "@/lib/retiredModel";
 import { reactionSummaries } from "@/lib/reactionServer";
 import {
   canReadRecord, changeVersion, recordDetail, recordTitles, TITLE_SOURCE_FIELDS, type Viewer,
@@ -15,6 +17,9 @@ export const viewerOf = (auth: { uid: string; profile: VerifiedProfile }): Viewe
 
 const siteQuery = (who: Viewer, siteId: string) =>
   getAdminDb().collection("visit_records").where("organizationId", "==", who.organizationId).where("siteId", "==", siteId);
+
+const mask = (retired: Retired, d: FirebaseFirestore.DocumentData): FirebaseFirestore.DocumentData =>
+  ({ ...d, authorName: nameByUid(retired, d.authorUid, String(d.authorName ?? "")) });
 
 // 削除済みの場所の記録は、記録を書き換えずに、まとめて見せない
 const liveSite = async (who: Viewer, siteId: string) =>
@@ -30,7 +35,8 @@ export async function readTitles(who: Viewer, siteId: string) {
   const version = await readVersion(who, siteId);
   if (!(await liveSite(who, siteId))) return { version, records: [] };
   const snap = await timed("records.titles", siteQuery(who, siteId).select(...TITLE_SOURCE_FIELDS).get(), (s) => s.size);
-  const records = recordTitles(snap.docs.map((d) => ({ id: d.id, data: d.data() })), who);
+  const retired = await retiredFor(who.organizationId);
+  const records = recordTitles(snap.docs.map((d) => ({ id: d.id, data: mask(retired, d.data()) })), who);
   const reactions = await timed("records.reactions", reactionSummaries(who, records.map((r) => r.id)), (m) => m.size);
   return { version, records: records.map((r) => ({ ...r, reactions: reactions.get(r.id) })) };
 }
@@ -41,11 +47,12 @@ export async function readContactHistory(who: Viewer, siteId: string) {
     .select("organizationId", "authorUid", "visibility", "deletedAt", "visitDate", "productionName",
       "authorName", "authorJobType", "contacts")
     .get();
-  return contactHistory(snap.docs.map((d) => d.data()).filter((r) => canReadRecord(r, who)) as never);
+  const retired = await retiredFor(who.organizationId);
+  return contactHistory(snap.docs.map((d) => mask(retired, d.data())).filter((r) => canReadRecord(r, who)) as never);
 }
 
 // 読めない記録は null(存在も知らせない)
 export async function readDetail(who: Viewer, recordId: string) {
   const data = (await timed("records.detail", getAdminDb().collection("visit_records").doc(recordId).get(), () => 1)).data();
-  return data && canReadRecord(data, who) && (await liveSite(who, data.siteId)) ? recordDetail(recordId, data) : null;
+  return data && canReadRecord(data, who) && (await liveSite(who, data.siteId)) ? recordDetail(recordId, mask(await retiredFor(who.organizationId), data)) : null;
 }

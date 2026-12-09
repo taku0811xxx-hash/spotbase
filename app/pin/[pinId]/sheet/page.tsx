@@ -11,6 +11,8 @@ import { getPin, type Pin } from "@/lib/pins";
 import { getSiteInfo, type SiteInfo } from "@/lib/siteInfo";
 import { listSiteRecords } from "@/lib/records";
 import { sheetVisits } from "@/lib/sheetModel";
+import { loadRetired } from "@/lib/useRetired";
+import { nameByUid } from "@/lib/retiredModel";
 import { EMPTY_SECTION, isStaleSection } from "@/lib/siteInfoModel";
 import { SITE_INFO_SECTIONS, STALE_AFTER_DAYS } from "@/lib/siteInfoConfig";
 import { kindLabel } from "@/lib/recordKinds";
@@ -32,7 +34,8 @@ export default function SiteSheetPage() {
       if (!pin) throw new Error("not found");
       const scope = { organizationId: profile.organizationId, uid: user.uid, isAdmin: profile.accessLevel === "admin" };
       const [info, records] = await Promise.all([getSiteInfo(pinId), listSiteRecords(scope, pinId)]);
-      const visits = sheetVisits(records);
+      const retired = await loadRetired(profile.organizationId);
+      const visits = sheetVisits(records.map((r) => ({ ...r, authorName: nameByUid(retired, r.authorUid, r.authorName) })));
       if (alive) setData({ pin, info, visits });
     })().catch((e) => {
       console.warn("下見シートの取得に失敗しました", e);

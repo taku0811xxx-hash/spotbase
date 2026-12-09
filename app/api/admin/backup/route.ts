@@ -27,6 +27,7 @@ const ORG_SCOPED_COLLECTIONS = [
   "member_changes",
   "record_reactions",
 ];
+// member_removals は含めない: 削除の処理中だけの進行の印で、処理が終わると消える
 // invitations は含めない: 7日で切れる招待中の状態で、復元すると古い招待が使えるようになるため
 // (参加したメンバーは users に含まれる)。旧方式の invites も同様。
 // merge_logs は含めない: 統合の取り消しに使う30日間の控えで、復元先のデータがあってこそ意味を持つため。

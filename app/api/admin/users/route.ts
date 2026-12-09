@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
       email: data.email,
       category: data.category,
       accessLevel: data.accessLevel,
+      status: data.status === "disabled" ? "disabled" : "active",
     };
   });
 

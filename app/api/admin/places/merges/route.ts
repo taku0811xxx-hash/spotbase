@@ -1,3 +1,5 @@
+import { retiredFor } from "@/lib/retiredServer";
+import { nameByUid } from "@/lib/retiredModel";
 import { NextRequest, NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -11,11 +13,12 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) return auth.response;
   const snap = await getAdminDb().collection("merge_logs").where("organizationId", "==", auth.profile.organizationId).get();
   const now = Date.now();
+  const retired = await retiredFor(auth.profile.organizationId);
   const merges = snap.docs.map((d) => ({ id: d.id, ...(d.data() as MergeLog) }))
     .filter((l) => canUndoMerge(l, now))
     .sort((a, b) => b.mergedAt - a.mergedAt)
     .map((l) => ({
-      id: l.id, sourceName: l.sourceName, targetName: l.targetName, mergedByName: l.mergedByName,
+      id: l.id, sourceName: l.sourceName, targetName: l.targetName, mergedByName: nameByUid(retired, l.mergedBy, l.mergedByName),
       mergedAt: l.mergedAt, records: l.recordIds.length,
       tooLarge: mergeWrites(l.recordIds.length, l.annotationIds.length, l.chainedIds.length) > MAX_WRITES,
     }));

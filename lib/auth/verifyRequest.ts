@@ -16,6 +16,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
 import { timed } from "@/lib/perf";
+import { DISABLED_ERROR_CODE, DISABLED_MESSAGE, isDisabled } from "@/lib/memberModel";
 
 export type VerifiedProfile = {
   organizationId: string;
@@ -56,12 +57,12 @@ export function withinRateLimit(id: string, limit: number, windowMs: number): bo
   return checkRateLimit(id, { key: "shared", limit, windowMs });
 }
 
-function fail(status: number, error: string): VerifyResult {
-  return { ok: false, response: NextResponse.json({ error }, { status }) };
+function fail(status: number, error: string, code?: string): VerifyResult {
+  return { ok: false, response: NextResponse.json({ error, ...(code && { code }) }, { status }) };
 }
 
 // 参加用API専用: allowNoOrg: true を明示したときだけ、組織に属さないアカウントも通す
-// (この場合は users を読まず、uid だけを返す。組織の判定は呼び出し側のトランザクション内で行う)。
+// (この場合は uid だけを返す。組織の判定は呼び出し側のトランザクション内で行う)。
 // 既定(allowNoOrg 未指定)は「組織なしは403」。admin と同時には指定できない。
 export type VerifyResultNoOrg = { ok: true; uid: string } | { ok: false; response: NextResponse };
 
@@ -88,6 +89,11 @@ export async function verifyRequest(
     return fail(401, "認証に失敗しました");
   }
 
+  const snap = await timed("auth.users", getAdminDb().collection("users").doc(uid).get(), () => 1);
+  const data = snap.data();
+  // 無効のメンバーは、参加用を含むすべてのAPIで拒否する
+  if (isDisabled(data)) return fail(403, DISABLED_MESSAGE, DISABLED_ERROR_CODE);
+
   if (opts.allowNoOrg === true) {
     if (opts.rateLimit && !checkRateLimit(uid, opts.rateLimit)) {
       return fail(429, "リクエストが多すぎます。しばらく待ってからお試しください");
@@ -95,8 +101,6 @@ export async function verifyRequest(
     return { ok: true, uid };
   }
 
-  const snap = await timed("auth.users", getAdminDb().collection("users").doc(uid).get(), () => 1);
-  const data = snap.data();
   // 組織に属さない(organizationId が欠落・空・文字列以外)アカウントは、この共通ヘルパー経由の
   // 全APIで403。「空同士が等しい」比較が起きないよう、ここで必ず弾く。
   if (!snap.exists || !data || typeof data.organizationId !== "string" || data.organizationId.trim() === "") {

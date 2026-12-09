@@ -81,7 +81,13 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   `dispatch_records` は従来の分類一致のまま。
   正確な条件は `firestore.rules`。
 - 権限(`accessLevel`)は `admin` / `member`。管理者が `/admin/users` で変更する(`PATCH /api/admin/users/[uid]/role`。
-  最後の管理者は下げられない。記録は `member_changes`。サーバー専用)。pro にメンバーを削除する機能は無い。
+  最後の管理者は下げられない。記録は `member_changes`。サーバー専用)。
+- メンバーの無効化・復帰・削除は管理者のみ(`users.status`。無ければ active)。**Firebase Auth は無効にも削除にもしない**(ここトレ!と共有)。
+  無効の人は、全 API(403 `account_disabled`)とルール(`hasOrg()` / storage の `memberOf()`)で締め出す。
+  表示は「退会したメンバー」に置き換えるだけ(`lib/retiredModel.ts`。画面は `useRetired`、API は `retiredFor`)。
+  削除は無効の人だけで、`users` を消し、名前の写しを匿名化する(`lib/removalServer.ts`。進行は `member_removals`、サーバー専用)。
+  名前しか持たない項目は、同名がいないときだけ完全一致で扱う。自由入力の欄は対象外。
+  **名前を写して保存する項目を足すときは、`planRewrite` と表示の置き換えの両方に足す。**
 - 対応履歴へのアクション(役に立った / 情報が古い・違うかも)は `record_reactions`(サーバー専用。`lib/reactionModel.ts`)。
   `/api/records/[recordId]/reactions` だけが扱い、集計は見出し一覧が返す。指摘を消すと削除する(作成者と管理者)。
   AI要約と下見シートには使わない。

@@ -15,12 +15,15 @@ import PageHeader from "@/components/PageHeader";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Toast, { type ToastState } from "@/components/Toast";
 import type { RecordDraft } from "@/components/records/RecordForm";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const DispatchTrackMap = dynamic(() => import("@/components/DispatchTrackMap"), { ssr: false });
 const RecordForm = dynamic(() => import("@/components/records/RecordForm"), { ssr: false });
 
 export default function DispatchDetailPage() {
+  const retired = useRetired();
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [record, setRecord] = useState<DispatchRecord | null | undefined>(undefined);
@@ -160,7 +163,7 @@ export default function DispatchDetailPage() {
               <p className="text-sm text-gray-600 mt-0.5 break-words whitespace-normal">{record.incidentType}</p>
             )}
             <p className="text-xs text-gray-500 mt-2">
-              記録者: {record.recordedBy || "不明"}
+              記録者: {nameByName(retired, record.recordedBy) || "不明"}
               {createdAt && ` / ${createdAt.toLocaleString("ja-JP")}`}
             </p>
           </div>
@@ -251,7 +254,7 @@ export default function DispatchDetailPage() {
               {record.chatMessages.map((msg) => (
                 <div key={msg.id} className="text-sm border-b border-gray-50 last:border-0 pb-2 last:pb-0">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-medium text-gray-800">{msg.sender}</span>
+                    <span className="font-medium text-gray-800">{nameByName(retired, msg.sender)}</span>
                     <span className="text-xs text-gray-400">
                       {new Date(msg.timestamp).toLocaleString("ja-JP")}
                     </span>
@@ -531,7 +534,7 @@ export default function DispatchDetailPage() {
                 const editedAt = entry.editedAt?.toDate?.();
                 return (
                   <li key={i} className="text-xs text-gray-600 border-b border-gray-50 last:border-0 pb-2 last:pb-0">
-                    <span className="font-medium text-gray-800">{entry.editedBy}</span>
+                    <span className="font-medium text-gray-800">{nameByName(retired, entry.editedBy)}</span>
                     {editedAt && ` が ${editedAt.toLocaleString("ja-JP")} に`}
                     {" "}
                     {entry.changedFields.join("・")} を変更

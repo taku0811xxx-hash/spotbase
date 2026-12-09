@@ -13,8 +13,10 @@ service cloud.firestore {
 
     // 呼び出しユーザーが組織に属しているか。users に organizationId が無い・空・文字列以外なら偽。
     // 「ドキュメント側もユーザー側も組織IDが空/欠落 → 等しい」と評価されて通ることを防ぐ。
+    // 無効のメンバー(users.status == 'disabled')は、組織に属していない扱いにする。
     function hasOrg() {
       return isSignedIn() &&
+        requesterProfile().get('status', 'active') != 'disabled' &&
         requesterProfile().get('organizationId', '') is string &&
         requesterProfile().get('organizationId', '') != '';
     }
@@ -64,6 +66,11 @@ service cloud.firestore {
     // 対応履歴へのアクション(pro専用)。秘匿の記録の分を含むため、クライアントからの読み書きは全面禁止。
     // 記録を読めるかを確かめる API だけが扱う。
     match /record_reactions/{reactionId} {
+      allow read, write: if false;
+    }
+
+    // メンバーの削除の進行状態(pro専用)。サーバー専用。
+    match /member_removals/{removalId} {
       allow read, write: if false;
     }
 

@@ -2,6 +2,8 @@
 
 import Icon from "@/components/icons/Icon";
 import { type DispatchRecord } from "@/lib/dispatchRecords";
+import { useRetired } from "@/lib/useRetired";
+import { nameByName } from "@/lib/retiredModel";
 
 interface Props {
   recordedBy: string;
@@ -10,6 +12,7 @@ interface Props {
 }
 
 export default function ActivityDetailsModal({ recordedBy, records, onClose }: Props) {
+  const retired = useRetired();
   // このユーザーの出動記録をフィルタリング
   const userRecords = records
     .filter((r) => r.recordedBy === recordedBy)
@@ -25,7 +28,7 @@ export default function ActivityDetailsModal({ recordedBy, records, onClose }: P
         {/* ヘッダー */}
         <div className="border-b border-gray-200 p-4 flex items-center justify-between bg-gray-50">
           <h2 className="text-lg font-bold">
-            {recordedBy} の出動履歴（{userRecords.length}件）
+            {nameByName(retired, recordedBy)} の出動履歴（{userRecords.length}件）
           </h2>
           <button aria-label="閉じる"
             onClick={onClose}
