@@ -283,37 +283,83 @@ try {
     console.log(`一覧の権限(${login}): OK`);
   }
   console.log("お問い合わせの通し確認: OK");
-  // アンケートの通し確認(SURVEY_E2E=1 のときだけ。lib/surveyContent.ts の保存期間を一時的に入れて実行する)
+  // アンケートの通し確認(SURVEY_E2E=1 のときだけ。SURVEY_SHOTS にフォルダを指定すると画面を保存する)
   if (process.env.SURVEY_E2E === "1") {
-    page = await open({ width: 1200, height: 900 }, { scale: 1, login: null });
+    const dir = process.env.SURVEY_SHOTS;
+    const shot = async (p, name) => { if (dir) await p.screenshot({ path: `${dir}/${name}.png`, fullPage: true }); };
+    const send = async (p) => {
+      await p.waitForTimeout(5500);
+      await p.click('button:has-text("送信する")');
+      await p.getByText("ご回答ありがとうございました。").waitFor();
+    };
+    // 現場の担当者(PC幅)
+    page = await open({ width: 1440, height: 900 }, { scale: 1, login: null });
     await page.goto(`${BASE}/survey`);
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("報道").check();
-    await page.getByLabel("カメラマン").check();
-    await page.getByLabel("フリーランス").check();
-    await page.getByLabel("4", { exact: true }).check();
-    await page.fill('textarea[name="wish"]', "<b>テキストとして保存される</b>");
-    await page.fill('input[name="email"]', "survey@example.com");
-    await page.waitForTimeout(5500);
-    await page.click('button:has-text("送信する")');
-    await page.getByText("ご回答ありがとうございました。").waitFor();
-    const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data());
-    if (rs.length !== 1 || Object.keys(rs[0]).sort().join() !== "answers,createdAt,email,expireAt" || !(rs[0].expireAt?.toMillis?.() === rs[0].createdAt + 365 * 86_400_000) || rs[0].answers.wish !== "<b>テキストとして保存される</b>" || rs[0].answers.pain !== 4) {
+    await shot(page, "pc-intro");
+    await page.getByLabel("制作会社").check();
+    await page.getByLabel("ディレクター", { exact: true }).check();
+    await page.getByLabel("11〜50件").check();
+    await page.locator('textarea[name="a1"]').fill("<b>テキストとして保存される</b>\n2行目");
+    await page.locator('input[name="interview"]').first().check();
+    await page.locator('input[name="contact"]').fill("survey@example.com");
+    await shot(page, "pc-field");
+    await send(page);
+    await shot(page, "pc-done");
+    await page.waitForTimeout(10_000); // 同じ送信元の連続送信の制限(10秒)を空ける
+    // 決済管理者(スマホ幅)。切り替え前に書いた担当者向けの内容は送らない
+    page = await open({ width: 390, height: 844 }, { scale: 1, mobile: true, login: null });
+    await page.goto(`${BASE}/survey`);
+    await page.waitForLoadState("networkidle");
+    await shot(page, "sp-intro");
+    await page.getByLabel("テレビ局").check();
+    await page.getByLabel("ディレクター", { exact: true }).check();
+    await page.locator('textarea[name="a1"]').fill("送られない下書き");
+    await page.getByLabel("管理職・決済に関わる立場").check();
+    await page.getByLabel("201件以上").check();
+    await page.locator('textarea[name="b5"]').fill("月1万円まで。5万円から承認が必要。");
+    await page.locator('input[name="interview"]').nth(1).check();
+    if (await page.locator('input[name="contact"]').count()) throw new Error("面談「いいえ」で連絡先欄が出ています");
+    await shot(page, "sp-manager");
+    await send(page);
+    await shot(page, "sp-done");
+
+    const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
+    const [f, m] = rs;
+    if (rs.length !== 2 || f.version !== 2 || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
+      || f.answers.a1 !== "<b>テキストとして保存される</b>\n2行目" || f.expireAt?.toMillis?.() !== f.createdAt + 365 * 86_400_000) {
       throw new Error("アンケートの保存内容が想定と違います");
     }
     const post = (data) => page.request.post(`${BASE}/api/survey`, { data });
-    const good = { answers: { work: ["CM"], role: "その他", org: "その他", pain: 1, email: "survey@example.com" }, elapsedMs: 6000 };
-    const [again, trap, early, invalid] = [await post(good), await post({ website: "x" }), await post({ ...good, answers: { ...good.answers, email: "other@example.com" }, elapsedMs: 100 }), await post({ ...good, answers: { ...good.answers, role: "社長", email: "x2@example.com" } })];
-    if (again.status() !== 429 || trap.status() !== 200 || early.status() !== 429 || invalid.status() !== 400 || (await db.collection("survey_responses").get()).size !== 1) {
-      throw new Error(`アンケートの濫用対策の確認に失敗しました: ${again.status()} ${trap.status()} ${early.status()} ${invalid.status()}`);
+    const good = { version: 2, answers: { q1: "制作会社", q2: "制作進行", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
+    const other = { ...good.answers, contact: "x2@example.com" };
+    const statuses = [await post(good), await post({ website: "x" }), await post({ ...good, elapsedMs: 100 }),
+      await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, b1: "x" } }),
+      await post({ ...good, version: 1 })].map((r) => r.status());
+    if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 2) {
+      throw new Error(`アンケートの濫用対策の確認に失敗しました: ${statuses}`);
     }
     const limits = (await db.collection("contact_rate_limits").get()).docs.map((d) => d.id).filter((id) => id.startsWith("survey-"));
-    if (limits.length !== 2 || limits.some((id) => /\d+\.\d+|@/.test(id))) throw new Error("カウンタの記録が想定と違います");
-    for (const [login, expected] of [["admin", "回答 1 件"], ["other", "運営者の管理者のみ"], ["director", "管理者のみ実行できます"]]) {
-      const admin = await open({ width: 1200, height: 900 }, { scale: 1, login });
+    if (limits.some((id) => /\d+\.\d+|@/.test(id))) throw new Error("カウンタの記録が想定と違います");
+    // 版1の回答(version なし)が、旧版として残って読めること
+    await db.collection("survey_responses").add({ answers: { work: ["報道"], role: "カメラマン", org: "フリーランス", pain: 4 }, email: "old@example.com", createdAt: Date.now() - DAY });
+    for (const [login, expected] of [["admin", "表示中 2 件"], ["other", "運営者の管理者のみ"], ["director", "管理者のみ実行できます"]]) {
+      const admin = await open({ width: 1440, height: 900 }, { scale: 1, login });
       await admin.goto(`${BASE}/admin/surveys`);
       await admin.getByText(expected).first().waitFor();
-      if (login === "admin") await admin.getByText("survey@example.com").first().waitFor();
+      if (login === "admin") {
+        await shot(admin, "pc-admin");
+        await admin.getByLabel("面談の希望「はい」だけ").check();
+        await admin.getByText("表示中 1 件").waitFor();
+        await admin.getByLabel("面談の希望「はい」だけ").uncheck();
+        await admin.getByLabel("回答者").selectOption("manager");
+        await admin.getByText("表示中 1 件").waitFor();
+        await admin.setViewportSize({ width: 390, height: 844 });
+        await shot(admin, "sp-admin-manager");
+        await admin.getByLabel("版").selectOption("1");
+        await admin.getByText("old@example.com").waitFor();
+        await shot(admin, "sp-admin-v1");
+      }
       console.log(`アンケート一覧の権限(${login}): OK`);
     }
     console.log("アンケートの通し確認: OK");

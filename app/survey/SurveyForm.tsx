@@ -1,9 +1,9 @@
 "use client";
 
 // アンケートフォーム。検証はサーバー側が正。失敗しても入力は消さない。回答は必ずテキストとして扱う。
-import { useEffect, useRef, useState } from "react";
-import { SURVEY_QUESTIONS, type SurveyQuestion } from "@/lib/surveyContent";
-import { SURVEY_HONEYPOT } from "@/lib/surveyModel";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { SURVEY_AUDIENCE_LABELS, SURVEY_BRANCH, SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, type SurveyQuestion } from "@/lib/surveyContent";
+import { SURVEY_HONEYPOT, surveyAudience, visibleQuestions } from "@/lib/surveyModel";
 
 type Value = string | string[] | number;
 const field = "w-full border border-ink bg-white px-3.5 py-3 text-base text-ink";
@@ -27,10 +27,13 @@ export default function SurveyForm({ retention }: { retention: string }) {
     set(id, cur.includes(option) ? cur.filter((o) => o !== option) : [...cur, option]);
   };
 
+  const shown = visibleQuestions(values, SURVEY_QUESTIONS, SURVEY_BRANCH);
+  const audience = surveyAudience(values, SURVEY_BRANCH);
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (sendingRef.current) return; // 二重送信を防ぐ
-    const unanswered = SURVEY_QUESTIONS.find((q) => {
+    const unanswered = shown.find((q) => {
       const v = values[q.id];
       return q.required && (v === undefined || v === "" || (Array.isArray(v) && v.length === 0));
     });
@@ -38,12 +41,17 @@ export default function SurveyForm({ retention }: { retention: string }) {
     sendingRef.current = true;
     setSending(true);
     setError("");
+    // 表示中の質問だけを送る(分岐を切り替える前に書いた内容は、画面には残すが送らない)
+    const answers = Object.fromEntries(shown.flatMap((q) => [
+      [q.id, values[q.id]],
+      ...(q.otherOption && values[q.id] === q.otherOption ? [[`${q.id}_other`, values[`${q.id}_other`]]] : []),
+    ]));
     const hp = new FormData(e.currentTarget).get(SURVEY_HONEYPOT);
     try {
       const res = await fetch("/api/survey", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: values, [SURVEY_HONEYPOT]: hp, elapsedMs: Date.now() - shownAt.current }),
+        body: JSON.stringify({ version: SURVEY_VERSION, answers, [SURVEY_HONEYPOT]: hp, elapsedMs: Date.now() - shownAt.current }),
       });
       if (res.ok) setDone(true);
       else setError((await res.json().catch(() => null))?.error ?? "送信できませんでした");
@@ -65,12 +73,12 @@ export default function SurveyForm({ retention }: { retention: string }) {
   }
 
   // コンポーネントにしない(描画のたびに作り直され、入力欄のフォーカスが外れるため)
-  function renderField(q: SurveyQuestion, n: number) {
+  function renderField(q: SurveyQuestion) {
     const v = values[q.id];
     return (
-      <fieldset key={q.id} data-reveal className="flex flex-col gap-2.5 border-0 p-0">
+      <fieldset key={q.id} className="flex flex-col gap-2.5 border-0 p-0">
         <legend className="mb-1 text-[17px] font-bold">
-          <span className="mr-2 text-accent-dark">Q{n}</span>{q.label}
+          {q.no && <span className="mr-2 text-accent-dark">{q.no}</span>}{q.label}
           {q.required ? <span className="ml-2 text-sm text-accent-dark">必須</span> : <span className="ml-2 text-sm font-normal text-ink-sub">任意</span>}
         </legend>
         {q.type === "multi" && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
@@ -88,6 +96,16 @@ export default function SurveyForm({ retention }: { retention: string }) {
             ))}
           </div>
         )}
+        {q.otherOption && v === q.otherOption && (
+          <input aria-label={`${q.label}(その他の内容)`} placeholder="差し支えなければ、内容を教えてください(任意)" maxLength={SURVEY_OTHER_MAX}
+            value={(values[`${q.id}_other`] as string) ?? ""} onChange={(e) => set(`${q.id}_other`, e.target.value)} className={field} />
+        )}
+        {q.type === "contact" && (
+          <>
+            <input name={q.id} aria-label={q.label} maxLength={q.maxLength} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={field} />
+            <p className="text-sm text-ink-sub">お話を伺うご連絡と、結果の共有にだけ使います。閲覧できるのは運営者の管理者だけです。</p>
+          </>
+        )}
         {q.type === "scale" && (
           <>
             <div className="flex flex-wrap gap-2">
@@ -103,7 +121,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
         )}
         {q.type === "text" && (
           <>
-            <textarea name={q.id} rows={4} maxLength={q.maxLength} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={field} />
+            <textarea name={q.id} aria-label={q.label} rows={4} maxLength={q.maxLength} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={field} />
             <p className="text-right text-sm text-ink-sub">{((v as string) ?? "").length} / {q.maxLength}</p>
           </>
         )}
@@ -117,13 +135,26 @@ export default function SurveyForm({ retention }: { retention: string }) {
   return (
     // method="post": スクリプトの読み込み前に押されても、入力内容をURLに載せない
     <form method="post" onSubmit={submit} className="flex flex-col gap-8">
-      {SURVEY_QUESTIONS.map((q, i) => renderField(q, i + 1))}
+      {shown.map((q, i) => (
+        <Fragment key={q.id}>
+          {q.audience && q.audience !== shown[i - 1]?.audience && audience && (
+            <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{SURVEY_AUDIENCE_LABELS[audience]}の方への質問(すべて任意)</h2>
+          )}
+          {q.id === "interview" && (
+            <>
+              {!audience && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
+              <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">最後に(任意)</h2>
+            </>
+          )}
+          {renderField(q)}
+        </Fragment>
+      ))}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <input name={SURVEY_HONEYPOT} tabIndex={-1} autoComplete="off" />
       </div>
       <dl data-reveal className="grid gap-x-4 gap-y-1 border border-ink bg-wash p-4 text-sm sm:grid-cols-[8em_1fr]">
-        <dt className="font-bold">取得する情報</dt><dd>回答の内容と、任意のメールアドレス</dd>
-        <dt className="font-bold">利用目的</dt><dd>サービスの改善と、ご希望の方へのご連絡</dd>
+        <dt className="font-bold">取得する情報</dt><dd>回答の内容と、任意のご連絡先</dd>
+        <dt className="font-bold">利用目的</dt><dd>現場の課題の把握と、ご希望の方へのご連絡</dd>
         <dt className="font-bold">保存先</dt><dd>サーバー側のみ(ブラウザから直接は読めません)</dd>
         <dt className="font-bold">保存期間</dt><dd>{retention}</dd>
       </dl>
