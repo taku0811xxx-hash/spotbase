@@ -79,7 +79,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
       <fieldset key={q.id} className="flex flex-col gap-2.5 border-0 p-0">
         <legend className="mb-1 text-[17px] font-bold">
           {q.no && <span className="mr-2 text-accent-dark">{q.no}</span>}{q.label}
-          {q.required ? <span className="ml-2 text-sm text-accent-dark">必須</span> : <span className="ml-2 text-sm font-normal text-ink-sub">任意</span>}
+          {q.required && <span className="ml-2 text-sm text-accent-dark">必須</span>}
         </legend>
         {q.type === "multi" && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
         {(q.type === "multi" || q.type === "single") && (
@@ -97,7 +97,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
           </div>
         )}
         {q.otherOption && v === q.otherOption && (
-          <input aria-label={`${q.label}(その他の内容)`} placeholder="差し支えなければ、内容を教えてください(任意)" maxLength={SURVEY_OTHER_MAX}
+          <input aria-label={`${q.label}(その他の内容)`} placeholder="差し支えなければ、内容を教えてください" maxLength={SURVEY_OTHER_MAX}
             value={(values[`${q.id}_other`] as string) ?? ""} onChange={(e) => set(`${q.id}_other`, e.target.value)} className={field} />
         )}
         {q.type === "contact" && (
@@ -138,12 +138,12 @@ export default function SurveyForm({ retention }: { retention: string }) {
       {shown.map((q, i) => (
         <Fragment key={q.id}>
           {q.audience && q.audience !== shown[i - 1]?.audience && audience && (
-            <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{SURVEY_AUDIENCE_LABELS[audience]}の方への質問(すべて任意)</h2>
+            <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{SURVEY_AUDIENCE_LABELS[audience]}の方への質問</h2>
           )}
           {q.id === "interview" && (
             <>
               {!audience && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
-              <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">最後に(任意)</h2>
+              <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">最後に</h2>
             </>
           )}
           {renderField(q)}
@@ -153,7 +153,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
         <input name={SURVEY_HONEYPOT} tabIndex={-1} autoComplete="off" />
       </div>
       <dl data-reveal className="grid gap-x-4 gap-y-1 border border-ink bg-wash p-4 text-sm sm:grid-cols-[8em_1fr]">
-        <dt className="font-bold">取得する情報</dt><dd>回答の内容と、任意のご連絡先</dd>
+        <dt className="font-bold">取得する情報</dt><dd>回答の内容と、ご連絡先(入力した場合)</dd>
         <dt className="font-bold">利用目的</dt><dd>現場の課題の把握と、ご希望の方へのご連絡</dd>
         <dt className="font-bold">保存先</dt><dd>サーバー側のみ(ブラウザから直接は読めません)</dd>
         <dt className="font-bold">保存期間</dt><dd>{retention}</dd>

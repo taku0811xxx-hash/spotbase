@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SURVEY_BRANCH, SURVEY_VERSION, SURVEY_VERSIONS } from "../../lib/surveyContent.ts";
+import { SURVEY_BRANCH, SURVEY_INTRO, SURVEY_VERSION, SURVEY_VERSIONS } from "../../lib/surveyContent.ts";
 import { SURVEY_BLANKS, SURVEY_RETENTION_DAYS } from "../../lib/surveyContent.ts";
 import { aggregateSurvey, filterSurveyRows, parseSurvey, surveyExpireAt, visibleQuestions } from "../../lib/surveyModel.ts";
 
@@ -156,4 +156,8 @@ test("絞り込み: version の無い回答は版1。区分と面談希望で絞
 
 test("版3: 削除した「結果の共有」は送られても保存しない", () => {
   assert.deepEqual(p2({ ...base, result: "はい" }).data.answers, base);
+});
+
+test("冒頭の説明文", () => {
+  assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は3〜5分です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。"]);
 });

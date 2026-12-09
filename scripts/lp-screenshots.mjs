@@ -304,6 +304,8 @@ try {
     await page.locator('input[name="interview"]').first().check();
     await page.locator('input[name="contact"]').fill("survey@example.com");
     await shot(page, "pc-field");
+    const text = await page.locator("main").innerText();
+    if (text.includes("任意") || text.split("必須").length - 1 !== 4) throw new Error("必須・任意の表記が想定と違います"); // 説明文の1つ + Q1〜Q3
     await send(page);
     await shot(page, "pc-done");
     await page.waitForTimeout(10_000); // 同じ送信元の連続送信の制限(10秒)を空ける
@@ -381,12 +383,21 @@ try {
         await view.getByText("結果の共有を希望しますか: ").waitFor();
         await view.getByLabel("版").selectOption("1");
         await view.getByText("old@example.com").waitFor();
+        await view.getByRole("button", { name: "アカウントを切り替える" }).click();
+        await view.getByRole("button", { name: "ログイン", exact: true }).waitFor();
+        if (await view.getByText("old@example.com").count()) throw new Error("切り替えの後に回答が残っています");
       } else {
         await view.getByText("このアカウントには閲覧の権限がありません").waitFor();
         if (await view.getByText("招待を待っています").count()) throw new Error("招待の画面が重なっています");
         await shot(view, `${size}-denied-${who}`);
-        await view.getByRole("button", { name: "ログアウト" }).click();
-        await view.getByRole("button", { name: "ログイン" }).waitFor();
+        await view.getByText(`${who}@demo.example.com でログインしています`).waitFor();
+        await view.getByRole("button", { name: "別のアカウントでログインする" }).click();
+        await view.getByRole("button", { name: "ログイン", exact: true }).waitFor();
+        // そのまま(再読み込みせず)権限のあるアカウントに切り替えて、閲覧できる
+        await view.fill('input[type="email"]', "admin@demo.example.com");
+        await view.fill('input[type="password"]', PASSWORD);
+        await view.click('button[type="submit"]');
+        await view.getByText("表示中 2 件").waitFor();
       }
       if (new URL(view.url()).pathname !== "/admin/surveys") throw new Error("ページが移動しました");
       console.log(`閲覧画面(${who}, ${width}px): OK`);
