@@ -341,7 +341,7 @@ try {
 
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
     const [f, m] = rs;
-    if (rs.length !== 2 || f.version !== 3 || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
+    if (rs.length !== 2 || f.version !== 4 || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
       || f.answers.a1 !== "<b>テキストとして保存される</b>\n2行目" || f.expireAt?.toMillis?.() !== f.createdAt + 365 * 86_400_000) {
       throw new Error("アンケートの保存内容が想定と違います");
     }
