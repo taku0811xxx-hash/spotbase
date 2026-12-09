@@ -120,7 +120,7 @@ Next.js 16(App Router)/ Firebase(Authentication・Firestore・Storage)/ Leaflet 
   フォーム・`/privacy`・`/api/contact`・`/admin/inquiries` は `CONTACT_FORM_ENABLED=true` のときだけ有効(開発サーバーでも同じ)。
   任意の連絡先は `lib/lpContent.ts` の `contactLink`。
   アンケート(`/survey`)は `SURVEY_ENABLED=true` のときだけ有効(LP とは独立)。質問は `lib/surveyContent.ts`。設問は版で持ち(`SURVEY_VERSIONS`)、回答に `version` と区分 `audience` を保存する(`version` なしは版1)。公開した版の設問と質問IDは変えない。連絡先は `contact`(版1は `email`)。回答は `survey_responses`(サーバー専用)、
-  一覧と集計は `/admin/surveys`(`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ)。このページでログインできる(`ProProfileGate` の対象外。権限の判定は API)。`/survey` には製品名とメニューを出さない。保存期間は `SURVEY_RETENTION_DAYS`(365日)。保存時に `expireAt` を付け、説明文(`SURVEY_BLANKS.retention`)は日数から作る。空のまま有効にするとビルドが失敗する。
+  一覧と集計は `/admin/surveys`(`CONTACT_ADMIN_ORG_ID` の組織の管理者だけ)。このページでログインできる(`ProProfileGate` の対象外。権限の判定は API)。`/survey` には製品名とメニューを出さない。閲覧画面は、まとめ・絞り込み・「設問ごと」「回答者ごと」の表示(`app/admin/surveys/SurveyViewer.tsx`。集計と絞り込みは `lib/surveyModel.ts`)。回答の削除は運営者の管理者だけ(`DELETE /api/admin/surveys/[responseId]`。1分20回まで。記録 `survey_deletions` は回答IDと日時だけで、サーバー専用)。保存期間は `SURVEY_RETENTION_DAYS`(365日)。保存時に `expireAt` を付け、説明文(`SURVEY_BLANKS.retention`)は日数から作る。空のまま有効にするとビルドが失敗する。
   **`survey_responses.expireAt` と `contact_rate_limits.expireAt` には、Firestore の TTL ポリシーを設定する(コンソールまたは gcloud)。** 設定するまで、自動では消えない。
   撮影のやり直しは `npm run lp:shots`(エミュレータだけを使う)。
 

@@ -32,6 +32,7 @@ const ORG_SCOPED_COLLECTIONS = [
 // (参加したメンバーは users に含まれる)。旧方式の invites も同様。
 // merge_logs は含めない: 統合の取り消しに使う30日間の控えで、復元先のデータがあってこそ意味を持つため。
 // survey_responses も同じ理由で含めない(運営者あてのアンケート回答。組織のデータではない)。
+// survey_deletions も含めない(運営者がアンケート回答を削除した記録)。
 // contact_inquiries / contact_rate_limits は含めない: 組織のデータではなく運営者あての問い合わせで、
 // 各社の管理者がダウンロードするバックアップに入れてはいけないため。
 // 廃止した field_notes / field_records / activity_logs / spot_reports は含めない(削除予定のダミーデータ)。
