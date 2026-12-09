@@ -45,7 +45,7 @@ export default function SurveysPage() {
     [rows, version, audience, interviewOnly, branched]
   );
   const stats = useMemo(() => aggregateSurvey(filtered, questions), [filtered, questions]);
-  const texts = questions.filter((q) => q.type === "text");
+  const texts = questions.filter((q) => q.type === "text" && (!audience || !q.audience || q.audience === audience));
 
   return (
     <div className="min-h-screen">
