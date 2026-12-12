@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SURVEY_BRANCH, SURVEY_INTRO, SURVEY_VERSION, SURVEY_VERSIONS, surveyAudienceLabels } from "../../lib/surveyContent.ts";
 import { SURVEY_BLANKS, SURVEY_RETENTION_DAYS } from "../../lib/surveyContent.ts";
-import { aggregateSurvey, filterSurveyRows, isLongAnswer, parseSurvey, summarizeSurvey, surveyExpireAt, visibleQuestions } from "../../lib/surveyModel.ts";
+import { aggregateSurvey, filterSurveyRows, isLongAnswer, parseSurvey, summarizeSurvey, surveyExpireAt, toggleOption, usesRetiredOption, visibleQuestions } from "../../lib/surveyModel.ts";
 
 const SURVEY_QUESTIONS = SURVEY_VERSIONS[1]; // 以下の前半は版1(保存済みの回答の形)の確認
 const ok = { work: ["CM", "報道"], role: "カメラマン", org: "フリーランス", pain: 4 };
@@ -283,16 +283,58 @@ test("版5: 単一選択・複数選択・5段階の検証と、複数選択の�
 
 test("版5: 集計。複数選択は割合、時間は分布、5段階は平均。版4の回答と混ぜない", () => {
   const rows = [
-    { id: 1, version: 5, audience: "field", answers: { ...base5, f1: ["電源", "通信"], f2: "〜15分", f3: 5 } },
+    { id: 1, version: 5, audience: "field", answers: { ...base5, f1: ["電源", "通信(電波・回線)"], f2: "〜15分", f3: 5 } },
     { id: 2, version: 5, audience: "field", answers: { ...base5, f1: ["電源"], f2: "1〜3時間", f3: 2 } },
     { id: 3, version: 4, audience: "manager", answers: { q2: "管理職・決済に関わる立場" } },
   ];
   const s = Object.fromEntries(aggregateSurvey(filterSurveyRows(rows, { version: 5 }), V5).map((x) => [x.id, x]));
   assert.equal(s.f1.counts.find((c) => c.option === "電源").pct, 100);
-  assert.equal(s.f1.counts.find((c) => c.option === "通信").pct, 50);
+  assert.equal(s.f1.counts.find((c) => c.option === "通信(電波・回線)").pct, 50);
   assert.equal(s.f2.counts.find((c) => c.option === "1〜3時間").count, 1);
   assert.equal(s.f3.average, 3.5);
   assert.equal(s.q2.answered, 2);
   const v4 = aggregateSurvey(filterSurveyRows(rows, { version: 4 }), V4).find((x) => x.id === "q2");
   assert.equal(v4.counts.find((c) => c.option === "管理職・決済に関わる立場").count, 1);
+});
+
+const f1 = V5.find((q) => q.id === "f1");
+
+test("版5の f1: 新しい選択肢。見出しは選択肢に含めず、見出しは保存できない", () => {
+  assert.deepEqual(f1.optionGroups.map((g) => g.title), ["移動・到着", "現場の環境", "撮影・機材", "手続き・連絡", "周辺", undefined]);
+  assert.equal(f1.options.length, 16);
+  assert.deepEqual(f1.options.slice(-2), ["特になし", "その他"]);
+  assert.equal(p5({ ...base5, f1: f1.options.filter((o) => o !== "特になし") }).ok, true);
+  assert.equal(p5({ ...base5, f1: ["移動・到着"] }).ok, false);
+  for (const old of f1.retiredOptions) {
+    assert.equal(f1.options.includes(old), false, old);
+    assert.equal(p5({ ...base5, f1: [old] }).ok, false, old);
+    assert.equal(usesRetiredOption({ f1: ["駐車場", old] }, V5), true, old);
+  }
+  assert.equal(usesRetiredOption({ f1: ["駐車場"] }, V5), false);
+  assert.equal(usesRetiredOption(null, V5), false);
+});
+
+test("「特になし」は排他(画面の切り替えとサーバーの検証)", () => {
+  assert.equal(p5({ ...base5, f1: ["特になし"] }).ok, true);
+  assert.equal(p5({ ...base5, f1: ["電源", "特になし"] }).ok, false);
+  assert.equal(p5({ ...base5, f1: ["特になし", "その他"], f1_other: "x" }).ok, false);
+  assert.deepEqual(toggleOption(["電源", "その他"], "特になし", "特になし"), ["特になし"]);
+  assert.deepEqual(toggleOption(["特になし"], "電源", "特になし"), ["電源"]);
+  assert.deepEqual(toggleOption(["特になし"], "特になし", "特になし"), []);
+  assert.deepEqual(toggleOption(["電源"], "駐車場"), ["電源", "駐車場"]);
+});
+
+test("外した選択肢の値が保存されていても、そのまま集計に出る(回答があるものだけ)", () => {
+  const rows = [
+    { version: 5, answers: { f1: ["通信", "電源"] } },
+    { version: 5, answers: { f1: ["通信(電波・回線)", "特になし"] } },
+  ];
+  const s = aggregateSurvey(rows, V5).find((x) => x.id === "f1");
+  assert.equal(s.answered, 2);
+  assert.deepEqual(s.counts.find((c) => c.option === "通信"), { option: "通信", count: 1, pct: 50, group: "以前の選択肢" });
+  assert.equal(s.counts.some((c) => c.option === "天候"), false);
+  assert.equal(s.counts.length, f1.options.length + 1);
+  assert.equal(s.counts.find((c) => c.option === "電源").group, "現場の環境");
+  assert.equal(s.counts.find((c) => c.option === "特になし").group, "");
+  assert.deepEqual(filterSurveyRows(rows, { version: 5 }, V5).length, 2);
 });
