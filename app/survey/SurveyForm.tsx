@@ -156,15 +156,11 @@ export default function SurveyForm({ retention }: { retention: string }) {
           {q.audience && q.audience !== shown[i - 1]?.audience && audience && (
             <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{surveyAudienceLabels(SURVEY_VERSION)[audience]}の方への質問</h2>
           )}
-          {q.id === "use" && (
-            <>
-              {!audience && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
-              <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">最後に</h2>
-            </>
-          )}
+          {q.id === "use" && <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">最後に</h2>}
           {renderField(q)}
         </Fragment>
       ))}
+      {!audience && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <input name={SURVEY_HONEYPOT} tabIndex={-1} autoComplete="off" />
       </div>

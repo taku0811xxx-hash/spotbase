@@ -17,6 +17,7 @@ export type SurveyQuestion = {
   exclusiveOption?: string; // multi: この選択肢は、ほかと同時に選べない
   retiredOptions?: readonly string[]; // 同じ版のまま外した選択肢。新しい回答では受け付けず、保存済みの回答の集計には出す
   audience?: SurveyAudience; // この区分の人にだけ出す。無ければ全員
+  afterBranch?: boolean; // 全員向けだが、区分が決まる(役割を選ぶ)まで出さない
   showIf?: { id: string; value: string }; // 別の質問がこの値のときだけ出す
 };
 
@@ -151,12 +152,24 @@ const QUESTIONS_V6: readonly SurveyQuestion[] = QUESTIONS_V5.flatMap((q): Survey
   return q.id === "interview" ? [...ADDED_COMMON_V6, q] : [q];
 });
 
-export const SURVEY_VERSION = 6; // 現行の版
-export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4, 5: QUESTIONS_V5, 6: QUESTIONS_V6 };
+// 版7: 役割に「編集」を足し、件数に「0件」を足し、「最後に」の設問を役割を選んでから出すようにした
+const ROLE_V7 = {
+  options: ["ディレクター", "記者", "アナウンサー", "技術", "編集", SURVEY_BRANCH.managerValue, "その他"],
+  optionHints: { ディレクター: "ADを含む", 技術: "カメラ・音声・中継など", 編集: "映像編集など", 管理職: "部長・デスク・プロデューサーなど" },
+};
+const ENDING_IDS_V7 = ["use", "use_reason", "interview", "contact"];
+const QUESTIONS_V7: readonly SurveyQuestion[] = QUESTIONS_V6.map((q) => {
+  if (q.id === "q2") return { ...q, ...ROLE_V7 };
+  if (q.id === "q3") return { ...q, options: ["0件(現場に出ない)", ...q.options!] };
+  return ENDING_IDS_V7.includes(q.id) ? { ...q, afterBranch: true } : q;
+});
+
+export const SURVEY_VERSION = 7; // 現行の版
+export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4, 5: QUESTIONS_V5, 6: QUESTIONS_V6, 7: QUESTIONS_V7 };
 export const SURVEY_QUESTIONS = SURVEY_VERSIONS[SURVEY_VERSION];
 
 // 回答者の属性を表す質問(閲覧画面のまとめの分布と、回答に添えるラベル)
-export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"], 5: ["q1", "q2", "q3"], 6: ["q1", "q2", "q3"] };
+export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"], 5: ["q1", "q2", "q3"], 6: ["q1", "q2", "q3"], 7: ["q1", "q2", "q3"] };
 
 export const SURVEY_TITLE = "制作の現場についてのアンケート";
 export const SURVEY_INTRO = [
