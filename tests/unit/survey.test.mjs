@@ -338,13 +338,12 @@ test("外した選択肢の値が保存されていても、そのまま集計�
   assert.deepEqual(filterSurveyRows(rows, { version: 5 }, V5).length, 2);
 });
 
-// ---- 版6(現行) ----
+// ---- 版6 ----
 const V6 = SURVEY_VERSIONS[6];
 const p6 = (answers) => parseSurvey({ answers }, V6, { branch: SURVEY_BRANCH });
 const ids6 = (answers) => visibleQuestions(answers, V6, SURVEY_BRANCH).map((q) => q.id).join();
 
-test("版6が現行。役割の選択肢と補足。補足は保存できない", () => {
-  assert.equal(SURVEY_VERSION, 6);
+test("版6の役割の選択肢と補足。補足は保存できない", () => {
   const q2 = V6.find((q) => q.id === "q2");
   assert.deepEqual(q2.options, ["ディレクター", "記者", "アナウンサー", "技術", "管理職", "その他"]);
   assert.deepEqual(Object.keys(q2.optionHints), ["ディレクター", "技術", "管理職"]);
@@ -383,4 +382,37 @@ test("役割の絞り込み: 版の選択肢と、リストに無い値も出る
   assert.deepEqual(filterSurveyRows(rows, { version: 5, role: "昔の役割" }).map((r) => r.id), [2]);
   assert.equal(aggregateSurvey(v5, V5).find((s) => s.id === "q2").counts.find((c) => c.option === "昔の役割").count, 1);
   assert.deepEqual(filterSurveyRows([{ id: 9, answers: { role: "カメラマン" } }], { version: 1, role: "カメラマン" }).map((r) => r.id), [9]);
+});
+
+// ---- 版7(現行) ----
+const V7 = SURVEY_VERSIONS[7];
+const p7 = (answers) => parseSurvey({ answers }, V7, { branch: SURVEY_BRANCH });
+const ids7 = (answers) => visibleQuestions(answers, V7, SURVEY_BRANCH).map((q) => q.id).join();
+
+test("版7が現行。役割に「編集」。補足と分岐", () => {
+  assert.equal(SURVEY_VERSION, 7);
+  const q2 = V7.find((q) => q.id === "q2");
+  assert.deepEqual(q2.options, ["ディレクター", "記者", "アナウンサー", "技術", "編集", "管理職", "その他"]);
+  assert.equal(q2.optionHints["技術"], "カメラ・音声・中継など");
+  assert.equal(q2.optionHints["編集"], "映像編集など");
+  for (const role of q2.options) assert.equal(p7({ ...base5, q2: role }).data.audience, role === "管理職" ? "manager" : "field", role);
+});
+
+test("版7: 件数に0件。版6までには無い", () => {
+  const q3 = V7.find((q) => q.id === "q3");
+  assert.equal(q3.options[0], "0件(現場に出ない)");
+  assert.equal(q3.required, true);
+  assert.equal(p7({ ...base5, q2: "編集", q3: "0件(現場に出ない)" }).ok, true);
+  assert.equal(SURVEY_VERSIONS[6].find((q) => q.id === "q3").options.includes("0件(現場に出ない)"), false);
+});
+
+test("版7: 「最後に」の設問は、役割を選ぶと役割別の質問と一緒に出る。版6の定義は変えない", () => {
+  assert.equal(ids7({}), "q1,q2,q3,q4,q5");
+  assert.equal(ids7({ interview: "はい" }), "q1,q2,q3,q4,q5");
+  assert.match(ids7({ q2: "編集" }), /^q1,q2,q3,q4,q5,f1,f2,f3,a1,.*,a7,use,use_reason,interview$/);
+  assert.match(ids7({ q2: "管理職" }), /^q1,q2,q3,q4,q5,m1,.*,m5,use,use_reason,interview$/);
+  assert.match(ids7({ q2: "記者", interview: "はい" }), /,interview,contact$/);
+  assert.match(ids6({}), /,use,use_reason,interview$/);
+  assert.equal(p7(base5).ok, true); // 必須は最初の3問だけ
+  assert.equal(p7({ q1: "制作会社", q3: "わからない", use: "ぜひ使いたい" }).ok, false);
 });
