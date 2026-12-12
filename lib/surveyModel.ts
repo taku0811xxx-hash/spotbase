@@ -38,7 +38,8 @@ export function visibleQuestions(
   branch: SurveyBranch
 ): SurveyQuestion[] {
   const audience = surveyAudience(answers, branch);
-  return questions.filter((q) => (!q.audience || q.audience === audience) && (!q.showIf || answers[q.showIf.id] === q.showIf.value));
+  return questions.filter((q) =>
+    (!q.audience || q.audience === audience) && (!q.afterBranch || !!audience) && (!q.showIf || answers[q.showIf.id] === q.showIf.value));
 }
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
