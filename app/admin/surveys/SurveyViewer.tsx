@@ -12,7 +12,7 @@ import {
 } from "@/lib/surveyContent";
 import {
   aggregateSurvey, filterSurveyRows, includesKeyword, isLongAnswer, summarizeSurvey,
-  surveyVersionOf, wantsInterview, type SurveyFilter, type SurveyRow,
+  surveyVersionOf, wantsInterview, type OptionCount, type SurveyFilter, type SurveyRow,
 } from "@/lib/surveyModel";
 
 export type Row = SurveyRow & { id: string; answers: Record<string, unknown>; createdAt: number };
@@ -43,14 +43,17 @@ function Bar({ pct }: { pct: number }) {
   );
 }
 
-function Distribution({ title, counts, answered }: { title: string; counts: { option: string; count: number; pct: number }[]; answered: number }) {
+function Distribution({ title, counts, answered }: { title: string; counts: OptionCount[]; answered: number }) {
   return (
     <div className="sb-card space-y-2 p-3">
       <h3 className="text-sm font-bold">{title}<span className="ml-2 text-xs font-normal opacity-70">回答 {answered} 件</span></h3>
       {answered === 0 ? <p className="text-xs opacity-70">回答なし</p> : (
         <ul className="space-y-1.5">
-          {counts.map((c) => (
+          {counts.map((c, i) => (
             <li key={c.option}>
+              {c.group !== counts[i - 1]?.group && (c.group
+                ? <h4 className="mb-1 mt-3 text-xs font-bold opacity-80">{c.group}</h4>
+                : i > 0 && <hr className="my-3 border-gray-300" />)}
               <div className="flex justify-between gap-2 text-sm"><span>{c.option}</span><span className="shrink-0">{c.count} 件({c.pct}%)</span></div>
               <Bar pct={c.pct} />
             </li>
