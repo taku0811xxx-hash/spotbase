@@ -330,6 +330,8 @@ try {
     await page.getByLabel("30分〜1時間").check();
     await page.locator('input[name="f3"]').nth(3).check();
     await page.locator('textarea[name="a1"]').fill("<b>テキストとして保存される</b>\n2行目");
+    await page.getByLabel("使ってみたい", { exact: true }).check();
+    await page.locator('textarea[name="use_reason"]').fill("スマホで見られることが決め手");
     await page.locator('input[name="interview"]').first().check();
     await page.locator('input[name="contact"]').fill("survey@example.com");
     await shot(page, "pc-field");
@@ -353,7 +355,7 @@ try {
     await page.waitForLoadState("networkidle");
     await shot(page, "sp-intro");
     await page.getByLabel("テレビ局").check();
-    await page.getByLabel("ディレクター", { exact: true }).check();
+    await page.getByLabel("アナウンサー", { exact: true }).check();
     await page.locator('textarea[name="a1"]').fill("送られない下書き");
     await page.getByLabel("管理職", { exact: true }).check();
     await page.getByLabel("201件以上").check();
@@ -375,16 +377,16 @@ try {
 
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
     const [f, m] = rs;
-    if (rs.length !== 2 || f.version !== 5 || f.answers.f3 !== 4 || f.answers.f1_other !== "虫が多い" || m.answers.q2 !== "管理職" || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
+    if (rs.length !== 2 || f.version !== 6 || f.answers.q2 !== "ディレクター" || f.answers.use !== "使ってみたい" || f.answers.use_reason !== "スマホで見られることが決め手" || f.answers.f3 !== 4 || f.answers.f1_other !== "虫が多い" || m.answers.q2 !== "管理職" || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
       || f.answers.a1 !== "<b>テキストとして保存される</b>\n2行目" || f.expireAt?.toMillis?.() !== f.createdAt + 365 * 86_400_000) {
       throw new Error("アンケートの保存内容が想定と違います");
     }
     const post = (data) => page.request.post(`${BASE}/api/survey`, { data });
-    const good = { version: 5, answers: { q1: "制作会社", q2: "制作進行", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
+    const good = { version: 6, answers: { q1: "制作会社", q2: "記者", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
     const other = { ...good.answers, contact: "x2@example.com" };
     const statuses = [await post(good), await post({ website: "x" }), await post({ ...good, elapsedMs: 100 }),
       await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, m1: "x" } }),
-      await post({ ...good, version: 4 })].map((r) => r.status());
+      await post({ ...good, version: 5 })].map((r) => r.status());
     if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 2) {
       throw new Error(`アンケートの濫用対策の確認に失敗しました: ${statuses}`);
     }
@@ -444,7 +446,13 @@ try {
         await view.getByRole("tab", { name: "回答者ごと" }).click();
         await view.getByRole("button", { name: "全文を表示" }).first().click();
         await view.getByText("A1 現場で困った経験があるものを").first().waitFor();
-        await shot(view, `${size}-admin-v5-person`);
+        await view.getByText("スマホで見られることが決め手").waitFor();
+        await shot(view, `${size}-admin-v6-person`);
+        await view.getByRole("tab", { name: "設問ごと" }).click();
+        await view.getByRole("heading", { name: /使いたいと思いますか/ }).first().waitFor();
+        await view.getByLabel("役割", { exact: true }).selectOption("管理職");
+        await view.getByText("表示中 1 件").waitFor();
+        await view.getByRole("button", { name: "条件をリセット" }).click();
         // 版を切り替えると、その版の設問で表示する(版ごとに混ぜない)
         await view.getByLabel("版").selectOption("2");
         await view.getByRole("tab", { name: "設問ごと" }).click();
@@ -473,7 +481,7 @@ try {
     }
     // 回答の削除: 確認ダイアログ → 削除。記録は回答IDと日時だけ。権限のない人は削除できない
     const before = (await db.collection("survey_responses").get()).size;
-    const victim = (await db.collection("survey_responses").where("version", "==", 5).where("audience", "==", "field").get()).docs[0];
+    const victim = (await db.collection("survey_responses").where("version", "==", 6).where("audience", "==", "field").get()).docs[0];
     for (const who of [null, "director", "other", "photo-only"]) {
       const res = await fetch(`${BASE}/api/admin/surveys/${victim.id}`, { method: "DELETE", headers: who ? { Authorization: `Bearer ${await token(who)}` } : {} });
       if (res.status !== (who ? 403 : 401)) throw new Error(`削除APIの権限が想定と違います: ${who} ${res.status}`);
@@ -510,6 +518,7 @@ try {
       await view.fill('input[type="email"]', "admin@demo.example.com");
       await view.fill('input[type="password"]', PASSWORD);
       await view.click('button[type="submit"]');
+      await view.getByLabel("版").selectOption("5");
       await view.getByText("以前の選択肢").waitFor();
       await view.getByText("車のルート・到着時間", { exact: true }).waitFor();
       await shot(view, `${size}-admin-retired`);
