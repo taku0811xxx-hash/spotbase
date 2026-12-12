@@ -450,7 +450,7 @@ try {
         await shot(view, `${size}-admin-v6-person`);
         await view.getByRole("tab", { name: "設問ごと" }).click();
         await view.getByRole("heading", { name: /使いたいと思いますか/ }).first().waitFor();
-        await view.getByLabel("役割", { exact: true }).selectOption("管理職");
+        await view.locator("label", { hasText: /^役割/ }).locator("select").selectOption("管理職");
         await view.getByText("表示中 1 件").waitFor();
         await view.getByRole("button", { name: "条件をリセット" }).click();
         // 版を切り替えると、その版の設問で表示する(版ごとに混ぜない)
