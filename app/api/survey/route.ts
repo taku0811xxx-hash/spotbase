@@ -5,7 +5,7 @@ import { nextSendCounter, type SendCounter } from "@/lib/inquiryModel";
 import { getClientIp } from "@/lib/rateLimitIp";
 import { SURVEY_BRANCH, SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_RETENTION_DAYS, SURVEY_VERSION } from "@/lib/surveyContent";
 import { isSurveyEnabled } from "@/lib/surveyEnabled";
-import { parseSurvey, SURVEY_HONEYPOT, SURVEY_IP_LIMIT, SURVEY_MIN_FILL_MS, surveyExpireAt } from "@/lib/surveyModel";
+import { parseSurvey, SURVEY_HONEYPOT, SURVEY_IP_LIMIT, SURVEY_MIN_FILL_MS, surveyExpireAt, usesRetiredOption } from "@/lib/surveyModel";
 
 // アンケートの回答(公開API。ログイン前の人が使うので verifyRequest の対象外)。
 // 保存するのは版・回答者の区分・回答・任意の連絡先・日時・削除期限(expireAt)だけ。送信元の制限用には、鍵付きハッシュと回数だけを持つ(IPそのものは保存しない)。
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     return fail(429, "送信が早すぎます。数秒おいて、もう一度お試しください");
   }
   // 古い版の画面を開いたままの送信は受け付けない(版を取り違えて保存しない)
-  if (body.version !== SURVEY_VERSION) return fail(409, "アンケートが更新されました。ページを再読み込みしてください");
+  if (body.version !== SURVEY_VERSION || usesRetiredOption(body.answers, SURVEY_QUESTIONS)) return fail(409, "アンケートが更新されました。ページを再読み込みしてください");
   const parsed = parseSurvey(body, SURVEY_QUESTIONS, { branch: SURVEY_BRANCH, otherMax: SURVEY_OTHER_MAX });
   if (!parsed.ok) return fail(400, parsed.error);
 

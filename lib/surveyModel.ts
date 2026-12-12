@@ -21,6 +21,16 @@ export const surveyAudience = (answers: Record<string, unknown>, branch: SurveyB
   return typeof v !== "string" || !v ? undefined : v === branch.managerValue ? "manager" : "field";
 };
 
+// 複数選択の、押したあとの選択。排他の選択肢を選ぶとほかが外れ、ほかを選ぶと排他の選択肢が外れる
+export function toggleOption(current: readonly string[], option: string, exclusive?: string): string[] {
+  if (current.includes(option)) return current.filter((o) => o !== option);
+  return option === exclusive ? [option] : [...current.filter((o) => o !== exclusive), option];
+}
+
+// 外した選択肢を含む回答か(更新前の画面のまま送信した)
+export const usesRetiredOption = (answers: unknown, questions: readonly SurveyQuestion[]) =>
+  questions.some((q) => q.retiredOptions?.some((o) => [(answers as Record<string, unknown> | null)?.[q.id]].flat().includes(o)));
+
 // いまの回答で表示する質問(分岐と showIf)。画面とサーバーで同じ判定を使う
 export function visibleQuestions(
   answers: Record<string, unknown>,
@@ -73,6 +83,7 @@ export function parseSurvey(
     } else if (q.type === "multi") {
       if (!Array.isArray(v) || v.length > (q.options?.length ?? 0) || v.some((x) => typeof x !== "string" || !q.options?.includes(x))) return bad;
       const chosen = new Set(v as string[]);
+      if (q.exclusiveOption && chosen.has(q.exclusiveOption) && chosen.size > 1) return { ok: false, error: `「${q.label}」の「${q.exclusiveOption}」は、ほかの選択肢と同時に選べません` };
       data.answers[q.id] = q.options!.filter((o) => chosen.has(o)); // 重複は除き、選択肢の順に並べる
     } else if (q.type === "scale") {
       if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 5) return bad;
@@ -98,8 +109,10 @@ export function parseSurvey(
 }
 
 export type QuestionStat =
-  | { id: string; label: string; kind: "choice"; answered: number; counts: { option: string; count: number; pct: number }[] }
-  | { id: string; label: string; kind: "scale"; answered: number; average: number | null; counts: { option: string; count: number; pct: number }[] };
+  | { id: string; label: string; kind: "choice"; answered: number; counts: OptionCount[] }
+  | { id: string; label: string; kind: "scale"; answered: number; average: number | null; counts: OptionCount[] };
+export type OptionCount = { option: string; count: number; pct: number; group?: string }; // group: 見出し。"" は見出しなし
+export const RETIRED_GROUP = "以前の選択肢";
 
 // 選択式と5段階の集計。割合は、その質問に答えた人数に対するもの(複数選択は合計が100%を超える)
 export function aggregateSurvey(
@@ -109,7 +122,7 @@ export function aggregateSurvey(
   const out: QuestionStat[] = [];
   for (const q of questions) {
     if (q.type !== "single" && q.type !== "multi" && q.type !== "scale") continue;
-    const options = q.type === "scale" ? ["1", "2", "3", "4", "5"] : [...(q.options ?? [])];
+    const options = q.type === "scale" ? ["1", "2", "3", "4", "5"] : [...(q.options ?? []), ...(q.retiredOptions ?? [])];
     const counts = new Map(options.map((o) => [o, 0]));
     let answered = 0;
     let sum = 0;
@@ -121,7 +134,12 @@ export function aggregateSurvey(
       for (const p of picks) counts.set(p, (counts.get(p) ?? 0) + 1);
       if (q.type === "scale") sum += Number(picks[0]);
     }
-    const list = options.map((option) => ({ option, count: counts.get(option) ?? 0, pct: answered ? Math.round(((counts.get(option) ?? 0) / answered) * 1000) / 10 : 0 }));
+    const list = options
+      .filter((option) => !q.retiredOptions?.includes(option) || counts.get(option)) // 外した選択肢は、回答があるときだけ出す
+      .map((option) => ({
+        option, count: counts.get(option) ?? 0, pct: answered ? Math.round(((counts.get(option) ?? 0) / answered) * 1000) / 10 : 0,
+        ...(q.optionGroups ? { group: q.retiredOptions?.includes(option) ? RETIRED_GROUP : (q.optionGroups.find((g) => g.options.includes(option))?.title ?? "") } : {}),
+      }));
     out.push(q.type === "scale"
       ? { id: q.id, label: q.label, kind: "scale", answered, average: answered ? Math.round((sum / answered) * 100) / 100 : null, counts: list }
       : { id: q.id, label: q.label, kind: "choice", answered, counts: list });

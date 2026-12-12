@@ -3,7 +3,7 @@
 // アンケートフォーム。検証はサーバー側が正。失敗しても入力は消さない。回答は必ずテキストとして扱う。
 import { Fragment, useEffect, useRef, useState } from "react";
 import { SURVEY_BRANCH, SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, surveyAudienceLabels, type SurveyQuestion } from "@/lib/surveyContent";
-import { SURVEY_HONEYPOT, surveyAudience, visibleQuestions } from "@/lib/surveyModel";
+import { SURVEY_HONEYPOT, surveyAudience, toggleOption, visibleQuestions } from "@/lib/surveyModel";
 
 type Value = string | string[] | number;
 const field = "w-full border border-ink bg-white px-3.5 py-3 text-base text-ink";
@@ -23,10 +23,8 @@ export default function SurveyForm({ retention }: { retention: string }) {
   }, []);
 
   const set = (id: string, v: Value) => setValues((prev) => ({ ...prev, [id]: v }));
-  const toggle = (id: string, option: string) => {
-    const cur = (values[id] as string[] | undefined) ?? [];
-    set(id, cur.includes(option) ? cur.filter((o) => o !== option) : [...cur, option]);
-  };
+  const toggle = (q: SurveyQuestion, option: string) =>
+    set(q.id, toggleOption((values[q.id] as string[] | undefined) ?? [], option, q.exclusiveOption));
 
   const shown = visibleQuestions(values, SURVEY_QUESTIONS, SURVEY_BRANCH);
   const audience = surveyAudience(values, SURVEY_BRANCH);
@@ -89,20 +87,23 @@ export default function SurveyForm({ retention }: { retention: string }) {
           {q.required && <span className="ml-2 text-sm text-accent-dark">必須</span>}
         </legend>
         {q.type === "multi" && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
-        {(q.type === "multi" || q.type === "single") && (
-          <div className="flex flex-wrap gap-2">
-            {q.options?.map((o) => (
-              <label key={o} className={choice}>
-                <input
-                  type={q.type === "multi" ? "checkbox" : "radio"} name={q.id} className="h-[18px] w-[18px]"
-                  checked={q.type === "multi" ? ((v as string[] | undefined) ?? []).includes(o) : v === o}
-                  onChange={() => (q.type === "multi" ? toggle(q.id, o) : set(q.id, o))}
-                />
-                <span>{o}</span>
-              </label>
-            ))}
+        {(q.type === "multi" || q.type === "single") && (q.optionGroups ?? [{ title: undefined, options: q.options ?? [] }]).map((g, i) => (
+          <div key={g.title ?? i} role={g.title ? "group" : undefined} aria-label={g.title} className={g.title || i === 0 ? "" : "mt-2"}>
+            {g.title && <p className="mb-1.5 text-sm font-bold text-ink-sub">{g.title}</p>}
+            <div className="flex flex-wrap gap-2">
+              {g.options.map((o) => (
+                <label key={o} className={choice}>
+                  <input
+                    type={q.type === "multi" ? "checkbox" : "radio"} name={q.id} className="h-[18px] w-[18px] shrink-0"
+                    checked={q.type === "multi" ? ((v as string[] | undefined) ?? []).includes(o) : v === o}
+                    onChange={() => (q.type === "multi" ? toggle(q, o) : set(q.id, o))}
+                  />
+                  <span>{o}</span>
+                </label>
+              ))}
+            </div>
           </div>
-        )}
+        ))}
         {otherPicked(q) && (
           <input aria-label={`${q.label}(その他の内容)`} placeholder="差し支えなければ、内容を教えてください" maxLength={SURVEY_OTHER_MAX}
             value={(values[`${q.id}_other`] as string) ?? ""} onChange={(e) => set(`${q.id}_other`, e.target.value)} className={field} />

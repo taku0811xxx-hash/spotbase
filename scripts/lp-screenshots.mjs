@@ -317,6 +317,14 @@ try {
     await page.getByLabel("51〜300人").check();
     await page.getByLabel("駐車場", { exact: true }).check();
     await page.getByLabel("電源", { exact: true }).check();
+    // 「特になし」は排他
+    const boxes = () => page.locator('input[name="f1"]:checked').count();
+    await page.getByLabel("特になし").check();
+    if (await boxes() !== 1) throw new Error("「特になし」でほかの選択が外れていません");
+    await page.getByLabel("駐車場", { exact: true }).check();
+    if (await boxes() !== 1 || await page.getByLabel("特になし").isChecked()) throw new Error("「特になし」が外れていません");
+    await shot(page, "pc-exclusive");
+    await page.getByLabel("電源", { exact: true }).check();
     await page.locator('input[name="f1"]').last().check(); // その他
     await page.getByLabel(/その他の内容/).fill("虫が多い");
     await page.getByLabel("30分〜1時間").check();
@@ -330,6 +338,15 @@ try {
     await send(page);
     await shot(page, "pc-done");
     await page.waitForTimeout(10_000); // 同じ送信元の連続送信の制限(10秒)を空ける
+    // 担当者向け(スマホ幅。送信はしない)
+    page = await open({ width: 390, height: 844 }, { scale: 1, mobile: true, login: null });
+    await page.goto(`${BASE}/survey`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("ディレクター", { exact: true }).check();
+    await page.getByLabel("電源", { exact: true }).check();
+    await page.getByLabel("特になし").check();
+    if (await page.locator('input[name="f1"]:checked').count() !== 1) throw new Error("「特になし」でほかの選択が外れていません");
+    await shot(page, "sp-field");
     // 管理職(スマホ幅)。切り替え前に書いた担当者向けの内容は送らない
     page = await open({ width: 390, height: 844 }, { scale: 1, mobile: true, login: null });
     await page.goto(`${BASE}/survey`);
@@ -485,6 +502,21 @@ try {
     const again = await fetch(`${BASE}/api/admin/surveys/${logs[0].responseId}`, { method: "DELETE", headers: { Authorization: `Bearer ${await token("admin")}` } });
     if (again.status !== 404) throw new Error(`削除済みのIDの扱いが想定と違います: ${again.status}`);
     console.log("回答の削除: OK");
+    // 外した選択肢の値が保存されている版5の回答も、そのまま表示・集計する
+    await db.collection("survey_responses").add({ version: 5, audience: "field", answers: { q1: "制作会社", q2: "ディレクター", q3: "〜10件", f1: ["車のルート・到着時間", "通信", "電源"] }, createdAt: Date.now() });
+    for (const [size, width] of [["pc", 1440], ["sp", 390]]) {
+      const view = await open({ width, height: 844 }, { scale: 1, login: null });
+      await view.goto(`${BASE}/admin/surveys`);
+      await view.fill('input[type="email"]', "admin@demo.example.com");
+      await view.fill('input[type="password"]', PASSWORD);
+      await view.click('button[type="submit"]');
+      await view.getByText("以前の選択肢").waitFor();
+      await view.getByText("車のルート・到着時間", { exact: true }).waitFor();
+      await shot(view, `${size}-admin-retired`);
+      await view.getByRole("tab", { name: "回答者ごと" }).click();
+      await view.getByText("車のルート・到着時間、通信、電源").waitFor();
+    }
+    console.log("以前の選択肢の表示: OK");
     console.log("アンケートの通し確認: OK");
   }
 } finally {
