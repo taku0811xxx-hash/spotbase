@@ -21,7 +21,8 @@ export default function SurveyPage() {
       <Reveal />
       <main className="mx-auto w-full max-w-[760px] px-5 pt-10 pb-20 sm:px-8">
         <h1 className="mb-4 font-display text-[26px] font-extrabold leading-snug sm:text-4xl"><J>{SURVEY_TITLE}</J></h1>
-        {SURVEY_INTRO.map((t) => <p key={t} className="mb-2 text-pretty text-ink-sub">{t}</p>)}
+        {/* 末尾は分けない(最後の行に1〜2文字と句点だけが落ちないように) */}
+        {SURVEY_INTRO.map((t) => <p key={t} className="mb-4 text-pretty text-ink-sub">{t.slice(0, -8)}<span className="whitespace-nowrap">{t.slice(-8)}</span></p>)}
         <div className="mt-10"><SurveyForm retention={SURVEY_BLANKS.retention} /></div>
       </main>
       <SiteFooter bordered neutral />
