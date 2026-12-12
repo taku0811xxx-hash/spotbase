@@ -11,6 +11,7 @@ export type SurveyQuestion = {
   maxLength?: number; // text / contact
   scaleLabels?: readonly [string, string]; // scale: 1 と 5 の説明
   no?: string; // 画面に出す番号(Q1、A1 など)。無ければ番号を付けない
+  optionHints?: Readonly<Record<string, string>>; // 選択肢の下に小さく出す補足(回答には含めない)
   otherOption?: string; // single / multi: この選択肢を選ぶと自由記述欄を出す(回答は `${id}_other`)
   optionGroups?: readonly { title?: string; options: readonly string[] }[]; // 見出しを付けて出す(見出しは保存しない)
   exclusiveOption?: string; // multi: この選択肢は、ほかと同時に選べない
@@ -134,12 +135,28 @@ const QUESTIONS_V5: readonly SurveyQuestion[] = QUESTIONS_V4.flatMap((q): Survey
   return q.id === "a1" ? [...ADDED_FIELD_V5, renumbered] : [renumbered];
 });
 
-export const SURVEY_VERSION = 5; // 現行の版
-export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4, 5: QUESTIONS_V5 };
+// 版6: 役割の選択肢を差し替え、共通部分の最後(面談の希望の直前)に「使いたいか」と理由を追加した
+const ROLE_V6 = {
+  options: ["ディレクター", "記者", "アナウンサー", "技術", SURVEY_BRANCH.managerValue, "その他"],
+  optionHints: { ディレクター: "ADを含む", 技術: "カメラ・音声・中継・編集など", 管理職: "部長・デスク・プロデューサーなど" },
+};
+const ADDED_COMMON_V6: readonly SurveyQuestion[] = [
+  { id: "use", label: "社内で現場の情報を共有できるアプリがあれば、使いたいと思いますか?", type: "single", required: false,
+    options: ["ぜひ使いたい", "使ってみたい", "どちらとも言えない", "あまり使いたくない", "使いたくない"] },
+  { id: "use_reason", type: "text", required: false, maxLength: 300,
+    label: "理由もお聞かせください。使うとしたら何が決め手になるか、使いたくない場合はその理由も、書いてください。" },
+];
+const QUESTIONS_V6: readonly SurveyQuestion[] = QUESTIONS_V5.flatMap((q): SurveyQuestion[] => {
+  if (q.id === "q2") return [{ ...q, ...ROLE_V6 }];
+  return q.id === "interview" ? [...ADDED_COMMON_V6, q] : [q];
+});
+
+export const SURVEY_VERSION = 6; // 現行の版
+export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4, 5: QUESTIONS_V5, 6: QUESTIONS_V6 };
 export const SURVEY_QUESTIONS = SURVEY_VERSIONS[SURVEY_VERSION];
 
 // 回答者の属性を表す質問(閲覧画面のまとめの分布と、回答に添えるラベル)
-export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"], 5: ["q1", "q2", "q3"] };
+export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"], 5: ["q1", "q2", "q3"], 6: ["q1", "q2", "q3"] };
 
 export const SURVEY_TITLE = "制作の現場についてのアンケート";
 export const SURVEY_INTRO = [
