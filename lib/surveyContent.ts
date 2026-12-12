@@ -12,6 +12,9 @@ export type SurveyQuestion = {
   scaleLabels?: readonly [string, string]; // scale: 1 と 5 の説明
   no?: string; // 画面に出す番号(Q1、A1 など)。無ければ番号を付けない
   otherOption?: string; // single / multi: この選択肢を選ぶと自由記述欄を出す(回答は `${id}_other`)
+  optionGroups?: readonly { title?: string; options: readonly string[] }[]; // 見出しを付けて出す(見出しは保存しない)
+  exclusiveOption?: string; // multi: この選択肢は、ほかと同時に選べない
+  retiredOptions?: readonly string[]; // 同じ版のまま外した選択肢。新しい回答では受け付けず、保存済みの回答の集計には出す
   audience?: SurveyAudience; // この区分の人にだけ出す。無ければ全員
   showIf?: { id: string; value: string }; // 別の質問がこの値のときだけ出す
 };
@@ -104,11 +107,19 @@ const ADDED_COMMON_V5: readonly SurveyQuestion[] = [
   { id: "q5", no: "Q5", label: "所属する組織の規模", type: "single", required: false,
     options: ["〜10人", "11〜50人", "51〜300人", "301人以上", "わからない"] },
 ];
+const F1_GROUPS = [
+  { title: "移動・到着", options: ["移動・ルート・到着時間(遅れを含む)", "駐車場"] },
+  { title: "現場の環境", options: ["電源", "通信(電波・回線)", "天候・日照", "危険箇所・安全面", "騒音・人通り・周辺への配慮", "トイレ・待機場所"] },
+  { title: "撮影・機材", options: ["カメラの位置・撮影ポジション", "機材・荷物の搬入経路(重い荷物の運搬)"] },
+  { title: "手続き・連絡", options: ["許可・届出(誰に、いつ、何を)", "現場の管理者・関係者の連絡先", "出演者・関係者への対応"] },
+  { title: "周辺", options: ["周辺の飲食店や宿泊施設"] },
+  { options: ["特になし", "その他"] },
+];
 const ADDED_FIELD_V5: readonly SurveyQuestion[] = [
   { id: "f1", no: "A1", audience: "field", type: "multi", required: false, otherOption: "その他",
     label: "現場で困った経験があるものを、すべて選んでください",
-    options: ["車のルート・到着時間", "駐車場", "電源", "通信", "許可・届出", "天候", "足場・安全", "カメラの位置・撮影ポジション",
-      "周辺の飲食店(昼食の店)", "買い出し・店探し", "荷物の運搬", "遅延・スケジュール", "関係者との連絡・調整", "特になし", "その他"] },
+    optionGroups: F1_GROUPS, options: F1_GROUPS.flatMap((g) => g.options), exclusiveOption: "特になし",
+    retiredOptions: ["車のルート・到着時間", "通信", "許可・届出", "天候", "足場・安全", "周辺の飲食店(昼食の店)", "買い出し・店探し", "荷物の運搬", "遅延・スケジュール", "関係者との連絡・調整"] },
   { id: "f2", no: "A2", audience: "field", type: "single", required: false,
     label: "ロケ先の下見・情報収集に、1件あたり、おおよそどれくらいの時間をかけていますか",
     options: ["〜15分", "15〜30分", "30分〜1時間", "1〜3時間", "3時間以上", "事前には調べない", "場合による"] },
