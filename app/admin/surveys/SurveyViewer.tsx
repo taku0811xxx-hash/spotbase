@@ -11,7 +11,7 @@ import {
   type SurveyAudience, type SurveyQuestion,
 } from "@/lib/surveyContent";
 import {
-  aggregateSurvey, filterSurveyRows, includesKeyword, isLongAnswer, summarizeSurvey,
+  aggregateSurvey, filterSurveyRows, includesKeyword, isLongAnswer, roleOptions, summarizeSurvey,
   surveyVersionOf, wantsInterview, type OptionCount, type SurveyFilter, type SurveyRow,
 } from "@/lib/surveyModel";
 
@@ -126,7 +126,7 @@ function Respondent({ r, questions, keyword, onDelete }: { r: Row; questions: re
 }
 
 export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDeleted: (id: string) => void }) {
-  const initial: SurveyFilter = { version: SURVEY_VERSION, audience: "", interview: "", keyword: "", order: "new" };
+  const initial: SurveyFilter = { version: SURVEY_VERSION, audience: "", role: "", interview: "", keyword: "", order: "new" };
   const [f, setF] = useState<SurveyFilter>(initial);
   const [tab, setTab] = useState<"question" | "person">("question");
   const [target, setTarget] = useState<Row | null>(null);
@@ -207,9 +207,9 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
       </section>
 
       <section aria-label="絞り込み" className="sb-card space-y-3 p-3">
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto]">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           <label className="text-xs font-bold">版
-            <select value={version} onChange={(e) => set({ version: Number(e.target.value) })} className={control}>
+            <select value={version} onChange={(e) => set({ version: Number(e.target.value), role: "" })} className={control}>
               {Object.keys(SURVEY_VERSIONS).map(Number).reverse().map((v) => (
                 <option key={v} value={v}>版{v}{v === SURVEY_VERSION ? "(現行)" : "(旧)"} {rows.filter((r) => surveyVersionOf(r) === v).length}件</option>
               ))}
@@ -232,7 +232,13 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
               </label>
             </>
           )}
-          <label className="col-span-2 text-xs font-bold lg:col-span-1">キーワード(自由記述)
+          <label className="text-xs font-bold">役割
+            <select value={f.role} onChange={(e) => set({ role: e.target.value })} className={control}>
+              <option value="">すべて</option>
+              {roleOptions(inVersion, questions).map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          </label>
+          <label className="col-span-2 text-xs font-bold">キーワード(自由記述)
             <input type="search" value={keyword} onChange={(e) => set({ keyword: e.target.value })} placeholder="例: 駐車場" className={control} />
           </label>
           <label className="text-xs font-bold">並び順

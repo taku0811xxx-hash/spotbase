@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SURVEY_BRANCH, SURVEY_INTRO, SURVEY_VERSION, SURVEY_VERSIONS, surveyAudienceLabels } from "../../lib/surveyContent.ts";
 import { SURVEY_BLANKS, SURVEY_RETENTION_DAYS } from "../../lib/surveyContent.ts";
-import { aggregateSurvey, filterSurveyRows, isLongAnswer, parseSurvey, summarizeSurvey, surveyExpireAt, toggleOption, usesRetiredOption, visibleQuestions } from "../../lib/surveyModel.ts";
+import { aggregateSurvey, filterSurveyRows, isLongAnswer, parseSurvey, roleOptions, summarizeSurvey, surveyExpireAt, toggleOption, usesRetiredOption, visibleQuestions } from "../../lib/surveyModel.ts";
 
 const SURVEY_QUESTIONS = SURVEY_VERSIONS[1]; // 以下の前半は版1(保存済みの回答の形)の確認
 const ok = { work: ["CM", "報道"], role: "カメラマン", org: "フリーランス", pain: 4 };
@@ -231,7 +231,7 @@ test("長い回答の判定", () => {
   assert.equal(isLongAnswer(["1\n2\n3\n4\n5\n6\n7"]), true);
 });
 
-// ---- 版5(現行) ----
+// ---- 版5 ----
 const V4 = SURVEY_VERSIONS[4];
 const V5 = SURVEY_VERSIONS[5];
 const base5 = { q1: "制作会社", q2: "ディレクター", q3: "11〜50件" };
@@ -239,8 +239,7 @@ const manager5 = { ...base5, q2: "管理職" };
 const p5 = (answers) => parseSurvey({ answers }, V5, { branch: SURVEY_BRANCH });
 const ids5 = (answers) => visibleQuestions(answers, V5, SURVEY_BRANCH).map((q) => q.id).join();
 
-test("版5が現行。追加した設問はすべて任意で、IDは旧版で使っていない", () => {
-  assert.equal(SURVEY_VERSION, 5);
+test("版5で追加した設問はすべて任意で、IDは旧版で使っていない", () => {
   const oldIds = new Set([1, 2, 3, 4].flatMap((v) => SURVEY_VERSIONS[v].map((q) => q.id)));
   const added = V5.filter((q) => ["q4", "q5", "f1", "f2", "f3"].includes(q.id));
   assert.equal(added.length, 5);
@@ -337,4 +336,51 @@ test("外した選択肢の値が保存されていても、そのまま集計�
   assert.equal(s.counts.find((c) => c.option === "電源").group, "現場の環境");
   assert.equal(s.counts.find((c) => c.option === "特になし").group, "");
   assert.deepEqual(filterSurveyRows(rows, { version: 5 }, V5).length, 2);
+});
+
+// ---- 版6(現行) ----
+const V6 = SURVEY_VERSIONS[6];
+const p6 = (answers) => parseSurvey({ answers }, V6, { branch: SURVEY_BRANCH });
+const ids6 = (answers) => visibleQuestions(answers, V6, SURVEY_BRANCH).map((q) => q.id).join();
+
+test("版6が現行。役割の選択肢と補足。補足は保存できない", () => {
+  assert.equal(SURVEY_VERSION, 6);
+  const q2 = V6.find((q) => q.id === "q2");
+  assert.deepEqual(q2.options, ["ディレクター", "記者", "アナウンサー", "技術", "管理職", "その他"]);
+  assert.deepEqual(Object.keys(q2.optionHints), ["ディレクター", "技術", "管理職"]);
+  for (const role of q2.options) {
+    const r = p6({ ...base5, q2: role });
+    assert.equal(r.data.answers.q2, role);
+    assert.equal(r.data.audience, role === "管理職" ? "manager" : "field", role);
+  }
+  for (const old of ["カメラ・技術", "制作進行", "ADを含む"]) assert.equal(p6({ ...base5, q2: old }).ok, false, old);
+});
+
+test("版6: 使いたいかと理由は、全員に出る任意の設問で、面談の希望の直前", () => {
+  const oldIds = new Set([1, 2, 3, 4, 5].flatMap((v) => SURVEY_VERSIONS[v].map((q) => q.id)));
+  for (const id of ["use", "use_reason"]) assert.equal(oldIds.has(id), false, id);
+  assert.match(ids6(base5), /,a7,use,use_reason,interview$/);
+  assert.match(ids6(manager5), /,m5,use,use_reason,interview$/);
+  assert.equal(p6(base5).ok, true);
+  const r = p6({ ...manager5, use: "どちらとも言えない", use_reason: "あ".repeat(300) });
+  assert.equal(r.data.answers.use, "どちらとも言えない");
+  assert.equal(r.data.answers.use_reason.length, 300);
+  assert.equal(p6({ ...base5, use: "使う" }).ok, false);
+  assert.equal(p6({ ...base5, use_reason: "あ".repeat(301) }).ok, false);
+  const s = aggregateSurvey([{ answers: r.data.answers }], V6).find((x) => x.id === "use");
+  assert.equal(s.counts.find((c) => c.option === "どちらとも言えない").count, 1);
+});
+
+test("役割の絞り込み: 版の選択肢と、リストに無い値も出る。そのまま数える", () => {
+  const rows = [
+    { id: 1, version: 5, answers: { q2: "カメラ・技術" } },
+    { id: 2, version: 5, answers: { q2: "昔の役割" } },
+    { id: 3, version: 6, answers: { q2: "記者" } },
+  ];
+  const v5 = filterSurveyRows(rows, { version: 5 });
+  assert.deepEqual(roleOptions(v5, V5), [...V5.find((q) => q.id === "q2").options, "昔の役割"]);
+  assert.ok(roleOptions([], V6).includes("アナウンサー"));
+  assert.deepEqual(filterSurveyRows(rows, { version: 5, role: "昔の役割" }).map((r) => r.id), [2]);
+  assert.equal(aggregateSurvey(v5, V5).find((s) => s.id === "q2").counts.find((c) => c.option === "昔の役割").count, 1);
+  assert.deepEqual(filterSurveyRows([{ id: 9, answers: { role: "カメラマン" } }], { version: 1, role: "カメラマン" }).map((r) => r.id), [9]);
 });

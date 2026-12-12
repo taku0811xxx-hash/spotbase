@@ -123,6 +123,11 @@ export function aggregateSurvey(
   for (const q of questions) {
     if (q.type !== "single" && q.type !== "multi" && q.type !== "scale") continue;
     const options = q.type === "scale" ? ["1", "2", "3", "4", "5"] : [...(q.options ?? []), ...(q.retiredOptions ?? [])];
+    // 役割だけは、リストに無い保存済みの値も、そのまま数えて出す
+    if (ROLE_IDS.includes(q.id)) for (const r of rows) {
+      const v = r.answers?.[q.id];
+      if (typeof v === "string" && v && !options.includes(v)) options.push(v);
+    }
     const counts = new Map(options.map((o) => [o, 0]));
     let answered = 0;
     let sum = 0;
@@ -156,6 +161,15 @@ export type SurveyRow = {
   createdAt?: number;
 };
 export const surveyVersionOf = (r: SurveyRow) => r.version ?? 1;
+// 役割の質問ID(版1は role、版2からは q2)
+const ROLE_IDS = ["q2", "role"];
+const roleOf = (r: SurveyRow) => r.answers?.q2 ?? r.answers?.role;
+// 役割の絞り込みの選択肢: その版の選択肢と、リストに無い保存済みの値
+export function roleOptions(rows: readonly SurveyRow[], questions: readonly SurveyQuestion[]): string[] {
+  const listed = questions.find((q) => ROLE_IDS.includes(q.id))?.options ?? [];
+  const saved = rows.map(roleOf).filter((v): v is string => typeof v === "string" && v !== "");
+  return [...new Set([...listed, ...saved])];
+}
 export const wantsInterview = (r: SurveyRow) => r.answers?.interview === "はい";
 
 // 全角・半角と大文字・小文字をそろえて比べる
@@ -172,6 +186,7 @@ export function freeTexts(r: SurveyRow, questions: readonly SurveyQuestion[]): s
 export type SurveyFilter = {
   version: number;
   audience?: string;
+  role?: string; // 役割の回答そのもの
   interview?: "" | "yes" | "no"; // no は「はい」以外(未回答を含む)
   keyword?: string;
   order?: "new" | "old";
@@ -179,13 +194,14 @@ export type SurveyFilter = {
 
 export function filterSurveyRows<T extends SurveyRow>(
   rows: readonly T[],
-  { version, audience, interview, keyword, order = "new" }: SurveyFilter,
+  { version, audience, role, interview, keyword, order = "new" }: SurveyFilter,
   questions: readonly SurveyQuestion[] = []
 ): T[] {
   return rows
     .filter((r) =>
       surveyVersionOf(r) === version &&
       (!audience || r.audience === audience) &&
+      (!role || roleOf(r) === role) &&
       (!interview || wantsInterview(r) === (interview === "yes")) &&
       (!keyword?.trim() || freeTexts(r, questions).some((t) => includesKeyword(t, keyword))))
     .sort((a, b) => ((a.createdAt ?? 0) - (b.createdAt ?? 0)) * (order === "old" ? 1 : -1));

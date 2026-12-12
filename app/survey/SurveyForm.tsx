@@ -91,16 +91,24 @@ export default function SurveyForm({ retention }: { retention: string }) {
           <div key={g.title ?? i} role={g.title ? "group" : undefined} aria-label={g.title} className={g.title || i === 0 ? "" : "mt-2"}>
             {g.title && <p className="mb-1.5 text-sm font-bold text-ink-sub">{g.title}</p>}
             <div className="flex flex-wrap gap-2">
-              {g.options.map((o) => (
+              {g.options.map((o) => {
+                const hint = q.optionHints?.[o];
+                const hintId = `${q.id}-${q.options?.indexOf(o)}`;
+                return (
                 <label key={o} className={choice}>
                   <input
                     type={q.type === "multi" ? "checkbox" : "radio"} name={q.id} className="h-[18px] w-[18px] shrink-0"
+                    aria-labelledby={hint ? `${hintId}-label` : undefined} aria-describedby={hint ? `${hintId}-hint` : undefined}
                     checked={q.type === "multi" ? ((v as string[] | undefined) ?? []).includes(o) : v === o}
                     onChange={() => (q.type === "multi" ? toggle(q, o) : set(q.id, o))}
                   />
-                  <span>{o}</span>
+                  <span>
+                    <span id={hint ? `${hintId}-label` : undefined}>{o}</span>
+                    {hint && <span id={`${hintId}-hint`} className="block text-xs text-ink-sub">{hint}</span>}
+                  </span>
                 </label>
-              ))}
+                );
+              })}
             </div>
           </div>
         ))}
@@ -148,7 +156,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
           {q.audience && q.audience !== shown[i - 1]?.audience && audience && (
             <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{surveyAudienceLabels(SURVEY_VERSION)[audience]}の方への質問</h2>
           )}
-          {q.id === "interview" && (
+          {q.id === "use" && (
             <>
               {!audience && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
               <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">最後に</h2>
