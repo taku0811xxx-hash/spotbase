@@ -11,14 +11,16 @@ export type SurveyQuestion = {
   maxLength?: number; // text / contact
   scaleLabels?: readonly [string, string]; // scale: 1 と 5 の説明
   no?: string; // 画面に出す番号(Q1、A1 など)。無ければ番号を付けない
-  otherOption?: string; // single: この選択肢を選ぶと自由記述欄を出す(回答は `${id}_other`)
+  otherOption?: string; // single / multi: この選択肢を選ぶと自由記述欄を出す(回答は `${id}_other`)
   audience?: SurveyAudience; // この区分の人にだけ出す。無ければ全員
   showIf?: { id: string; value: string }; // 別の質問がこの値のときだけ出す
 };
 
-export const SURVEY_AUDIENCE_LABELS: Record<SurveyAudience, string> = { field: "現場の担当者", manager: "決済管理者" };
-// この質問でこの値を選んだ人は決済管理者向け、それ以外は現場の担当者向け
-export const SURVEY_BRANCH = { id: "q2", managerValue: "管理職・決済に関わる立場" };
+// 回答者の区分の表示名。区分の値(field / manager)は版が違っても同じで、表示名だけが版5から変わる
+export const surveyAudienceLabels = (version: number): Record<SurveyAudience, string> =>
+  ({ field: "現場の担当者", manager: version >= 5 ? "管理職" : "決済管理者" });
+// この質問でこの値を選んだ人は管理職向け、それ以外は現場の担当者向け(現行の版の値。版2〜4は「管理職・決済に関わる立場」)
+export const SURVEY_BRANCH = { id: "q2", managerValue: "管理職" };
 export const SURVEY_OTHER_MAX = 200;
 
 // 版1(最初の版)。保存済みの回答の表示に使う。version の無い回答はこの版。
@@ -41,7 +43,7 @@ const QUESTIONS_V2: readonly SurveyQuestion[] = [
   { id: "q1", no: "Q1", label: "所属の種類", type: "single", required: true, otherOption: "その他",
     options: ["テレビ局", "制作会社", "中継・技術会社", "その他"] },
   { id: "q2", no: "Q2", label: "役割", type: "single", required: true, otherOption: "その他",
-    options: ["ディレクター", "カメラ・技術", "制作進行", SURVEY_BRANCH.managerValue, "その他"] },
+    options: ["ディレクター", "カメラ・技術", "制作進行", "管理職・決済に関わる立場", "その他"] },
   { id: "q3", no: "Q3", label: "ロケ・中継・取材の年間のおおよその件数", type: "single", required: true,
     options: ["〜10件", "11〜50件", "51〜200件", "201件以上", "わからない"] },
   { id: "a1", no: "A1", audience: "field", type: "text", required: false, maxLength: 1000,
@@ -94,16 +96,43 @@ const QUESTIONS_V4: readonly SurveyQuestion[] = [
   ...QUESTIONS_V3.filter((q) => q.id === "interview" || q.id === "contact"),
 ];
 
-export const SURVEY_VERSION = 4; // 現行の版
-export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4 };
+// 版5: 共通に地域と規模(q4, q5)、担当者向けの最初に3問(f1〜f3)を追加し、役割の「管理職・決済に関わる立場」を「管理職」にした。
+// 担当者向けの番号は画面の並び順(A1〜A10)。版4の A1〜A7 は、質問IDと文言を変えずに A4〜A10 になる。
+const ADDED_COMMON_V5: readonly SurveyQuestion[] = [
+  { id: "q4", no: "Q4", label: "活動の中心地域", type: "single", required: false,
+    options: ["首都圏", "関西圏", "その他の地方", "全国・海外にまたがる"] },
+  { id: "q5", no: "Q5", label: "所属する組織の規模", type: "single", required: false,
+    options: ["〜10人", "11〜50人", "51〜300人", "301人以上", "わからない"] },
+];
+const ADDED_FIELD_V5: readonly SurveyQuestion[] = [
+  { id: "f1", no: "A1", audience: "field", type: "multi", required: false, otherOption: "その他",
+    label: "現場で困った経験があるものを、すべて選んでください",
+    options: ["車のルート・到着時間", "駐車場", "電源", "通信", "許可・届出", "天候", "足場・安全", "カメラの位置・撮影ポジション",
+      "周辺の飲食店(昼食の店)", "買い出し・店探し", "荷物の運搬", "遅延・スケジュール", "関係者との連絡・調整", "特になし", "その他"] },
+  { id: "f2", no: "A2", audience: "field", type: "single", required: false,
+    label: "ロケ先の下見・情報収集に、1件あたり、おおよそどれくらいの時間をかけていますか",
+    options: ["〜15分", "15〜30分", "30分〜1時間", "1〜3時間", "3時間以上", "事前には調べない", "場合による"] },
+  { id: "f3", no: "A3", audience: "field", type: "scale", required: false, scaleLabels: ["ほとんど感じない", "とても感じる"],
+    label: "その情報収集の負担を、どれくらい感じていますか" },
+];
+const QUESTIONS_V5: readonly SurveyQuestion[] = QUESTIONS_V4.flatMap((q): SurveyQuestion[] => {
+  if (q.id === "q2") return [{ ...q, options: q.options!.map((o) => (o === "管理職・決済に関わる立場" ? SURVEY_BRANCH.managerValue : o)) }];
+  if (q.id === "q3") return [q, ...ADDED_COMMON_V5];
+  if (q.audience !== "field") return [q];
+  const renumbered = { ...q, no: `A${Number(q.no!.slice(1)) + ADDED_FIELD_V5.length}` };
+  return q.id === "a1" ? [...ADDED_FIELD_V5, renumbered] : [renumbered];
+});
+
+export const SURVEY_VERSION = 5; // 現行の版
+export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4, 5: QUESTIONS_V5 };
 export const SURVEY_QUESTIONS = SURVEY_VERSIONS[SURVEY_VERSION];
 
 // 回答者の属性を表す質問(閲覧画面のまとめの分布と、回答に添えるラベル)
-export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"] };
+export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"], 5: ["q1", "q2", "q3"] };
 
 export const SURVEY_TITLE = "制作の現場についてのアンケート";
 export const SURVEY_INTRO = [
-  "制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は3〜5分です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。",
+  "制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は5分前後です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。",
 ];
 
 // 空欄("")は運営者が入力する。SURVEY_ENABLED=true のとき、空欄が残っているとビルドが失敗する。

@@ -55,7 +55,8 @@ export function parseSurvey(
     if (!q.otherOption) continue;
     const v = raw[`${q.id}_other`];
     if (isEmpty(v)) continue;
-    if (typeof v !== "string" || raw[q.id] !== q.otherOption || CONTROL.test(v.trim())) return { ok: false, error: `「${q.label}」の入力が正しくありません` };
+    const picked = q.type === "multi" ? Array.isArray(raw[q.id]) && (raw[q.id] as unknown[]).includes(q.otherOption) : raw[q.id] === q.otherOption;
+    if (typeof v !== "string" || !picked || CONTROL.test(v.trim())) return { ok: false, error: `「${q.label}」の入力が正しくありません` };
     if ([...v.trim()].length > otherMax) return { ok: false, error: `「${q.label}」のその他は${otherMax}文字以内にしてください` };
     data.answers[`${q.id}_other`] = v.trim();
   }

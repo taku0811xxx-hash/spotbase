@@ -2,7 +2,7 @@
 
 // アンケートフォーム。検証はサーバー側が正。失敗しても入力は消さない。回答は必ずテキストとして扱う。
 import { Fragment, useEffect, useRef, useState } from "react";
-import { SURVEY_AUDIENCE_LABELS, SURVEY_BRANCH, SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, type SurveyQuestion } from "@/lib/surveyContent";
+import { SURVEY_BRANCH, SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, surveyAudienceLabels, type SurveyQuestion } from "@/lib/surveyContent";
 import { SURVEY_HONEYPOT, surveyAudience, visibleQuestions } from "@/lib/surveyModel";
 
 type Value = string | string[] | number;
@@ -31,6 +31,11 @@ export default function SurveyForm({ retention }: { retention: string }) {
   const shown = visibleQuestions(values, SURVEY_QUESTIONS, SURVEY_BRANCH);
   const audience = surveyAudience(values, SURVEY_BRANCH);
 
+  const otherPicked = (q: SurveyQuestion) => {
+    const v = values[q.id];
+    return !!q.otherOption && (Array.isArray(v) ? v.includes(q.otherOption) : v === q.otherOption);
+  };
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (sendingRef.current) return; // 二重送信を防ぐ
@@ -45,7 +50,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
     // 表示中の質問だけを送る(分岐を切り替える前に書いた内容は、画面には残すが送らない)
     const answers = Object.fromEntries(shown.flatMap((q) => [
       [q.id, values[q.id]],
-      ...(q.otherOption && values[q.id] === q.otherOption ? [[`${q.id}_other`, values[`${q.id}_other`]]] : []),
+      ...(otherPicked(q) ? [[`${q.id}_other`, values[`${q.id}_other`]]] : []),
     ]));
     const hp = new FormData(e.currentTarget).get(SURVEY_HONEYPOT);
     try {
@@ -98,7 +103,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
             ))}
           </div>
         )}
-        {q.otherOption && v === q.otherOption && (
+        {otherPicked(q) && (
           <input aria-label={`${q.label}(その他の内容)`} placeholder="差し支えなければ、内容を教えてください" maxLength={SURVEY_OTHER_MAX}
             value={(values[`${q.id}_other`] as string) ?? ""} onChange={(e) => set(`${q.id}_other`, e.target.value)} className={field} />
         )}
@@ -140,7 +145,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
       {shown.map((q, i) => (
         <Fragment key={q.id}>
           {q.audience && q.audience !== shown[i - 1]?.audience && audience && (
-            <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{SURVEY_AUDIENCE_LABELS[audience]}の方への質問</h2>
+            <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{surveyAudienceLabels(SURVEY_VERSION)[audience]}の方への質問</h2>
           )}
           {q.id === "interview" && (
             <>
