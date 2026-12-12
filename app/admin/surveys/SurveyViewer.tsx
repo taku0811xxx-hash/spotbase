@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { authFetch } from "@/lib/authFetch";
 import {
-  SURVEY_AUDIENCE_LABELS, SURVEY_PROFILE_IDS, SURVEY_VERSION, SURVEY_VERSIONS,
+  SURVEY_PROFILE_IDS, SURVEY_VERSION, SURVEY_VERSIONS, surveyAudienceLabels,
   type SurveyAudience, type SurveyQuestion,
 } from "@/lib/surveyContent";
 import {
@@ -27,7 +27,7 @@ const answerOf = (r: Row, id: string) => {
   return other ? `${show(r.answers[id])}(${show(other)})` : show(r.answers[id]);
 };
 const when = (t: number) => new Date(t).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" });
-const audienceLabel = (r: Row) => SURVEY_AUDIENCE_LABELS[r.audience as SurveyAudience];
+const audienceLabel = (r: Row) => surveyAudienceLabels(surveyVersionOf(r))[r.audience as SurveyAudience];
 const label = (q: SurveyQuestion) => (q.no ? `${q.no} ${q.label}` : q.label);
 
 // 回答者の属性のラベル(所属の種類・役割・年間の件数)
@@ -133,6 +133,7 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
   const version = f.version;
   const questions = SURVEY_VERSIONS[version];
   const branched = questions.some((q) => q.audience); // 区分と面談の絞り込みは、分岐のある版だけ
+  const audienceLabels = surveyAudienceLabels(version);
   const keyword = f.keyword ?? "";
   const set = (patch: Partial<SurveyFilter>) => setF((prev) => ({ ...prev, ...patch }));
   const effective = useMemo<SurveyFilter>(() => (branched ? f : { ...f, audience: "", interview: "" }), [branched, f]);
@@ -188,7 +189,7 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {[
             ["回答", `${summary.total} 件`],
-            ...(branched ? [["現場の担当者", `${summary.field} 件`], ["決済管理者", `${summary.manager} 件`], ["面談の希望あり", `${summary.interview} 件`]] : []),
+            ...(branched ? [[audienceLabels.field, `${summary.field} 件`], [audienceLabels.manager, `${summary.manager} 件`], ["面談の希望あり", `${summary.interview} 件`]] : []),
             ["最新の回答", summary.latestAt ? when(summary.latestAt) : "—"],
           ].map(([k, v]) => (
             <div key={k} className="sb-card p-3">
@@ -216,7 +217,7 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
               <label className="text-xs font-bold">回答者
                 <select value={f.audience} onChange={(e) => set({ audience: e.target.value })} className={control}>
                   <option value="">すべて</option>
-                  {Object.entries(SURVEY_AUDIENCE_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  {Object.entries(audienceLabels).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
               </label>
               <label className="text-xs font-bold">面談の希望
@@ -259,7 +260,7 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
           {answeredQs.map(({ q, items, stat, answered }) => (
             <div key={q.id} className="space-y-2">
               <h3 className="text-base font-bold leading-snug">{label(q)}<span className="ml-2 text-xs font-normal opacity-70">回答 {answered} 件</span></h3>
-              {stat && <Distribution title="集計" counts={stat.counts} answered={stat.answered} />}
+              {stat && <Distribution title={stat.kind === "scale" && stat.average !== null ? `集計(平均 ${stat.average}。1 = ${q.scaleLabels?.[0]}、5 = ${q.scaleLabels?.[1]})` : "集計"} counts={stat.counts} answered={stat.answered} />}
               {q.type === "text" || items.length > 0 ? (
                 <ul className="space-y-2">
                   {items.map(({ r, value }) => (

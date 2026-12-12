@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SURVEY_BRANCH, SURVEY_INTRO, SURVEY_VERSION, SURVEY_VERSIONS } from "../../lib/surveyContent.ts";
+import { SURVEY_BRANCH, SURVEY_INTRO, SURVEY_VERSION, SURVEY_VERSIONS, surveyAudienceLabels } from "../../lib/surveyContent.ts";
 import { SURVEY_BLANKS, SURVEY_RETENTION_DAYS } from "../../lib/surveyContent.ts";
 import { aggregateSurvey, filterSurveyRows, isLongAnswer, parseSurvey, summarizeSurvey, surveyExpireAt, visibleQuestions } from "../../lib/surveyModel.ts";
 
@@ -91,16 +91,16 @@ test("保存期間の説明文は、日数と食い違わない", () => {
   assert.equal(SURVEY_BLANKS.retention, "回答から1年後に削除します(削除は、期限から数日かかる場合があります)。");
 });
 
-// ---- 版3(現行) ----
-const V2 = SURVEY_VERSIONS[SURVEY_VERSION]; // 現行の版(版4)
+// ---- 版2〜4 ----
+const V2 = SURVEY_VERSIONS[4]; // 版4(以下の v2〜v4 の確認に使う)
+const OLD_BRANCH = { id: "q2", managerValue: "管理職・決済に関わる立場" }; // 版2〜4の分岐
 const V3 = SURVEY_VERSIONS[3];
 const base = { q1: "制作会社", q2: "ディレクター", q3: "11〜50件" };
-const manager = { ...base, q2: SURVEY_BRANCH.managerValue };
-const p2 = (answers) => parseSurvey({ answers }, V2, { branch: SURVEY_BRANCH });
-const ids = (answers) => visibleQuestions(answers, V2, SURVEY_BRANCH).map((q) => q.id).join();
+const manager = { ...base, q2: OLD_BRANCH.managerValue };
+const p2 = (answers) => parseSurvey({ answers }, V2, { branch: OLD_BRANCH });
+const ids = (answers) => visibleQuestions(answers, V2, OLD_BRANCH).map((q) => q.id).join();
 
-test("版4が現行で「結果の共有」はない。版1〜版3の設問は残る。IDは重複せず、製品名を含まない", () => {
-  assert.equal(SURVEY_VERSION, 4);
+test("版4に「結果の共有」はない。版1〜版3の設問は残る。IDは重複せず、製品名を含まない", () => {
   assert.equal(V2.some((q) => q.id === "result"), false);
   assert.equal(SURVEY_VERSIONS[2].some((q) => q.id === "result"), true);
   assert.deepEqual(SURVEY_VERSIONS[1].map((q) => q.id), ["work", "role", "org", "trouble", "share", "pain", "wish", "try", "email"]);
@@ -161,7 +161,7 @@ test("版3: 削除した「結果の共有」は送られても保存しない",
 });
 
 test("冒頭の説明文", () => {
-  assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は3〜5分です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。"]);
+  assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は5分前後です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。"]);
 });
 
 test("版4: 担当者向けの設問・最後の設問は版3のまま。管理者向けだけ差し替わる", () => {
@@ -184,7 +184,7 @@ test("版4: 管理者向けの回答の保存。版3の質問IDは保存しな�
 });
 
 test("旧版(版3)の回答は、版3の定義で検証でき、集計もできる", () => {
-  const old = parseSurvey({ answers: { ...manager, b5: "月1万円まで" } }, V3, { branch: SURVEY_BRANCH });
+  const old = parseSurvey({ answers: { ...manager, b5: "月1万円まで" } }, V3, { branch: OLD_BRANCH });
   assert.equal(old.ok, true);
   assert.equal(old.data.answers.b5, "月1万円まで");
   const rows = [{ version: 3, audience: "manager", answers: { ...manager, b5: "x" } }];
@@ -229,4 +229,70 @@ test("長い回答の判定", () => {
   assert.equal(isLongAnswer(["短い"]), false);
   assert.equal(isLongAnswer(["あ".repeat(201)]), true);
   assert.equal(isLongAnswer(["1\n2\n3\n4\n5\n6\n7"]), true);
+});
+
+// ---- 版5(現行) ----
+const V4 = SURVEY_VERSIONS[4];
+const V5 = SURVEY_VERSIONS[5];
+const base5 = { q1: "制作会社", q2: "ディレクター", q3: "11〜50件" };
+const manager5 = { ...base5, q2: "管理職" };
+const p5 = (answers) => parseSurvey({ answers }, V5, { branch: SURVEY_BRANCH });
+const ids5 = (answers) => visibleQuestions(answers, V5, SURVEY_BRANCH).map((q) => q.id).join();
+
+test("版5が現行。追加した設問はすべて任意で、IDは旧版で使っていない", () => {
+  assert.equal(SURVEY_VERSION, 5);
+  const oldIds = new Set([1, 2, 3, 4].flatMap((v) => SURVEY_VERSIONS[v].map((q) => q.id)));
+  const added = V5.filter((q) => ["q4", "q5", "f1", "f2", "f3"].includes(q.id));
+  assert.equal(added.length, 5);
+  assert.ok(added.every((q) => !q.required && !oldIds.has(q.id)));
+  assert.equal(new Set(V5.map((q) => q.id)).size, V5.length);
+  assert.equal(ids5(base5), "q1,q2,q3,q4,q5,f1,f2,f3,a1,a2,a3,a4,a5,a6,a7,interview");
+  assert.equal(ids5(manager5), "q1,q2,q3,q4,q5,m1,m2,m3,m4,m5,interview");
+});
+
+test("版5: A1〜A10 の番号。版4の担当者向けは文言そのまま、管理職向けは版4と同じ", () => {
+  const field = V5.filter((q) => q.audience === "field");
+  assert.deepEqual(field.map((q) => q.no), Array.from({ length: 10 }, (_, i) => `A${i + 1}`));
+  const strip = (qs) => qs.map(({ no, ...q }) => q);
+  assert.deepEqual(strip(field.slice(3)), strip(V4.filter((q) => q.audience === "field")));
+  assert.deepEqual(V5.filter((q) => q.audience === "manager"), V4.filter((q) => q.audience === "manager"));
+  assert.doesNotMatch(JSON.stringify(V5), /決済|spotbase|ここトレ/i);
+});
+
+test("「管理職」の分岐と表示名。版4までは元の表示名", () => {
+  assert.equal(p5(manager5).data.audience, "manager");
+  assert.equal(p5(manager5).data.answers.q2, "管理職");
+  assert.equal(p5({ ...base5, q2: "管理職・決済に関わる立場" }).ok, false);
+  assert.equal(p5({ ...manager5, f1: ["電源"] }).ok, false);
+  assert.equal(surveyAudienceLabels(5).manager, "管理職");
+  assert.equal(surveyAudienceLabels(4).manager, "決済管理者");
+  assert.ok(V4.find((q) => q.id === "q2").options.includes("管理職・決済に関わる立場"));
+});
+
+test("版5: 単一選択・複数選択・5段階の検証と、複数選択の「その他」", () => {
+  const r = p5({ ...base5, q4: "関西圏", q5: "わからない", f1: ["その他", "電源", "電源"], f1_other: " 虫 ", f2: "場合による", f3: 4 });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data.answers, { ...base5, q4: "関西圏", q5: "わからない", f1: ["電源", "その他"], f1_other: "虫", f2: "場合による", f3: 4 });
+  const bad = [
+    { q4: "北海道" }, { q5: ["〜10人"] }, { f1: "電源" }, { f1: ["宇宙"] }, { f2: "2時間" }, { f3: 0 }, { f3: 6 }, { f3: "3" },
+    { f1: ["電源"], f1_other: "x" }, { f1_other: "x" }, { f1: ["その他"], f1_other: "あ".repeat(201) },
+  ];
+  for (const patch of bad) assert.equal(p5({ ...base5, ...patch }).ok, false, JSON.stringify(patch).slice(0, 80));
+  assert.equal(p5({ ...base5, f1: ["その他"], f1_other: "あ".repeat(200) }).ok, true);
+});
+
+test("版5: 集計。複数選択は割合、時間は分布、5段階は平均。版4の回答と混ぜない", () => {
+  const rows = [
+    { id: 1, version: 5, audience: "field", answers: { ...base5, f1: ["電源", "通信"], f2: "〜15分", f3: 5 } },
+    { id: 2, version: 5, audience: "field", answers: { ...base5, f1: ["電源"], f2: "1〜3時間", f3: 2 } },
+    { id: 3, version: 4, audience: "manager", answers: { q2: "管理職・決済に関わる立場" } },
+  ];
+  const s = Object.fromEntries(aggregateSurvey(filterSurveyRows(rows, { version: 5 }), V5).map((x) => [x.id, x]));
+  assert.equal(s.f1.counts.find((c) => c.option === "電源").pct, 100);
+  assert.equal(s.f1.counts.find((c) => c.option === "通信").pct, 50);
+  assert.equal(s.f2.counts.find((c) => c.option === "1〜3時間").count, 1);
+  assert.equal(s.f3.average, 3.5);
+  assert.equal(s.q2.answered, 2);
+  const v4 = aggregateSurvey(filterSurveyRows(rows, { version: 4 }), V4).find((x) => x.id === "q2");
+  assert.equal(v4.counts.find((c) => c.option === "管理職・決済に関わる立場").count, 1);
 });
