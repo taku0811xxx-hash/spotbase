@@ -1,11 +1,11 @@
 "use client";
 
 // アンケートフォーム。検証はサーバー側が正。失敗しても入力は消さない。回答は必ずテキストとして扱う。
-import { Fragment, useEffect, useRef, useState } from "react";
-import { SURVEY_BRANCH, SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, surveyAudienceLabels, type SurveyQuestion } from "@/lib/surveyContent";
-import { SURVEY_HONEYPOT, surveyAudience, toggleOption, visibleQuestions } from "@/lib/surveyModel";
+import { useEffect, useRef, useState } from "react";
+import { SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, type SurveyQuestion } from "@/lib/surveyContent";
+import { SURVEY_HONEYPOT, toggleOption, visibleQuestions } from "@/lib/surveyModel";
 
-type Value = string | string[] | number;
+type Value = string | string[];
 const field = "w-full border border-ink bg-white px-3.5 py-3 text-base text-ink";
 const choice = "flex min-h-11 items-center gap-2.5 border border-chip-line bg-white px-3 py-2 text-[15px]";
 
@@ -26,8 +26,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
   const toggle = (q: SurveyQuestion, option: string) =>
     set(q.id, toggleOption((values[q.id] as string[] | undefined) ?? [], option, q.exclusiveOption, q.maxSelections));
 
-  const shown = visibleQuestions(values, SURVEY_QUESTIONS, SURVEY_BRANCH);
-  const audience = surveyAudience(values, SURVEY_BRANCH);
+  const shown = visibleQuestions(values, SURVEY_QUESTIONS);
 
   const otherPicked = (q: SurveyQuestion) => {
     const v = values[q.id];
@@ -45,7 +44,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
     sendingRef.current = true;
     setSending(true);
     setError("");
-    // 表示中の質問だけを送る(分岐を切り替える前に書いた内容は、画面には残すが送らない)
+    // 表示中の質問だけを送る(面談の希望を変える前に書いた連絡先は、画面には残すが送らない)
     const answers = Object.fromEntries(shown.flatMap((q) => [
       [q.id, values[q.id]],
       ...(otherPicked(q) ? [[`${q.id}_other`, values[`${q.id}_other`]]] : []),
@@ -87,16 +86,15 @@ export default function SurveyForm({ retention }: { retention: string }) {
           {q.no && <span className="mr-2 text-accent-dark">{q.no}</span>}{q.label}
           {q.required && <span className="ml-2 text-sm text-accent-dark">必須</span>}
         </legend>
-        {q.type === "multi" && !q.maxSelections && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
+        {q.hint && <p className="text-sm text-ink-sub">{q.hint}</p>}
+        {q.type === "multi" && !q.hint && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
         {full && <p role="status" className="text-sm text-ink-sub">{q.maxSelections}つ選んでいます。変えるときは、どれかの選択を外してください</p>}
-        {(q.type === "multi" || q.type === "single") && (q.optionGroups ?? [{ title: undefined, options: q.options ?? [] }]).map((g, i) => (
-          <div key={g.title ?? i} role={g.title ? "group" : undefined} aria-label={g.title} className={g.title || i === 0 ? "" : "mt-2"}>
-            {g.title && <p className="mb-1.5 text-sm font-bold text-ink-sub">{g.title}</p>}
-            <div className="flex flex-wrap gap-2">
-              {g.options.map((o) => {
-                const hint = q.optionHints?.[o];
-                const hintId = `${q.id}-${q.options?.indexOf(o)}`;
-                return (
+        {(q.type === "multi" || q.type === "single") && (
+          <div className="flex flex-wrap gap-2">
+            {(q.options ?? []).map((o) => {
+              const hint = q.optionHints?.[o];
+              const hintId = `${q.id}-${q.options?.indexOf(o)}`;
+              return (
                 <label key={o} className={`${choice} has-[:disabled]:opacity-40`}>
                   <input
                     type={q.type === "multi" ? "checkbox" : "radio"} name={q.id} className="h-[18px] w-[18px] shrink-0"
@@ -110,11 +108,10 @@ export default function SurveyForm({ retention }: { retention: string }) {
                     {hint && <span id={`${hintId}-hint`} className="block text-xs text-ink-sub">{hint}</span>}
                   </span>
                 </label>
-                );
-              })}
-            </div>
+              );
+            })}
           </div>
-        ))}
+        )}
         {otherPicked(q) && (
           <input aria-label={`${q.label}(その他の内容)`} placeholder="差し支えなければ、内容を教えてください" maxLength={SURVEY_OTHER_MAX}
             value={(values[`${q.id}_other`] as string) ?? ""} onChange={(e) => set(`${q.id}_other`, e.target.value)} className={field} />
@@ -125,27 +122,11 @@ export default function SurveyForm({ retention }: { retention: string }) {
             <p className="text-sm text-ink-sub">お話を伺うご連絡にだけ使います。閲覧できるのは運営者の管理者だけです。</p>
           </>
         )}
-        {q.type === "scale" && (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {[1, 2, 3, 4, 5].map((n2) => (
-                <label key={n2} className={`${choice} min-w-14 justify-center`}>
-                  <input type="radio" name={q.id} className="h-[18px] w-[18px]" checked={v === n2} onChange={() => set(q.id, n2)} />
-                  <span>{n2}</span>
-                </label>
-              ))}
-            </div>
-            <p className="text-sm text-ink-sub">1 = {q.scaleLabels?.[0]}　〜　5 = {q.scaleLabels?.[1]}</p>
-          </>
-        )}
         {q.type === "text" && (
           <>
             <textarea name={q.id} aria-label={q.label} rows={4} maxLength={q.maxLength} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={field} />
             <p className="text-right text-sm text-ink-sub">{((v as string) ?? "").length} / {q.maxLength}</p>
           </>
-        )}
-        {q.type === "email" && (
-          <input name={q.id} type="email" maxLength={254} autoComplete="email" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={field} />
         )}
       </fieldset>
     );
@@ -154,16 +135,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
   return (
     // method="post": スクリプトの読み込み前に押されても、入力内容をURLに載せない
     <form method="post" onSubmit={submit} className="flex flex-col gap-8">
-      {shown.map((q, i) => (
-        <Fragment key={q.id}>
-          {q.audience && q.audience !== shown[i - 1]?.audience && audience && (
-            <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">{surveyAudienceLabels(SURVEY_VERSION)[audience]}の方への質問</h2>
-          )}
-          {q.id === "use" && <h2 className="border-b-2 border-ink pb-1 text-xl font-bold">最後に</h2>}
-          {renderField(q)}
-        </Fragment>
-      ))}
-      {!audience && SURVEY_QUESTIONS.some((q) => q.audience) && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
+      {shown.map(renderField)}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <input name={SURVEY_HONEYPOT} tabIndex={-1} autoComplete="off" />
       </div>

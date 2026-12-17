@@ -1,8 +1,5 @@
 // アンケートの入力の検証と集計(外部依存なし)。画面とAPIで共有する。クライアントの検証は信用しない。
-import type { SurveyAudience, SurveyQuestion } from "./surveyContent";
-
-// lib/inquiryModel.ts の EMAIL_PATTERN と同じ(単体テストが拡張子なしの import を解決できないため、ここに置く)
-const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
+import type { SurveyQuestion } from "./surveyContent";
 
 // 保存した回答の削除期限(保存時刻 + 保存日数)。Firestore に Date を渡すと Timestamp として保存される。
 export const surveyExpireAt = (now: number, days: number) => new Date(now + days * 86_400_000);
@@ -12,14 +9,8 @@ export const SURVEY_MIN_FILL_MS = 5000; // 表示から送信までの最短時�
 // 同じ職場(同じIP)から複数人が回答することがあるので、IPごとの制限はお問い合わせより緩くする
 export const SURVEY_IP_LIMIT = { intervalMs: 10_000, perDay: 20 };
 
-export type SurveyAnswer = string | string[] | number;
-export type SurveyData = { answers: Record<string, SurveyAnswer>; email?: string; contact?: string; audience?: SurveyAudience };
-export type SurveyBranch = { id: string; managerValue: string };
-
-export const surveyAudience = (answers: Record<string, unknown>, branch: SurveyBranch): SurveyAudience | undefined => {
-  const v = answers[branch.id];
-  return typeof v !== "string" || !v ? undefined : v === branch.managerValue ? "manager" : "field";
-};
+export type SurveyAnswer = string | string[];
+export type SurveyData = { answers: Record<string, SurveyAnswer>; contact?: string };
 
 // 複数選択の、押したあとの選択。排他の選択肢を選ぶとほかが外れ、ほかを選ぶと排他の選択肢が外れる。
 // 上限まで選んでいるときは、新しい選択を受け付けない
@@ -30,20 +21,9 @@ export function toggleOption(current: readonly string[], option: string, exclusi
   return max && kept.length >= max ? [...current] : [...kept, option];
 }
 
-// 外した選択肢を含む回答か(更新前の画面のまま送信した)
-export const usesRetiredOption = (answers: unknown, questions: readonly SurveyQuestion[]) =>
-  questions.some((q) => q.retiredOptions?.some((o) => [(answers as Record<string, unknown> | null)?.[q.id]].flat().includes(o)));
-
-// いまの回答で表示する質問(分岐と showIf)。画面とサーバーで同じ判定を使う
-export function visibleQuestions(
-  answers: Record<string, unknown>,
-  questions: readonly SurveyQuestion[],
-  branch: SurveyBranch
-): SurveyQuestion[] {
-  const audience = surveyAudience(answers, branch);
-  return questions.filter((q) =>
-    (!q.audience || q.audience === audience) && (!q.afterBranch || !!audience) && (!q.showIf || answers[q.showIf.id] === q.showIf.value));
-}
+// いまの回答で表示する質問(showIf)。画面とサーバーで同じ判定を使う
+export const visibleQuestions = (answers: Record<string, unknown>, questions: readonly SurveyQuestion[]) =>
+  questions.filter((q) => !q.showIf || answers[q.showIf.id] === q.showIf.value);
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const isEmpty = (v: unknown) =>
@@ -52,19 +32,15 @@ const isEmpty = (v: unknown) =>
 export function parseSurvey(
   body: unknown,
   questions: readonly SurveyQuestion[],
-  { branch, otherMax = 200 }: { branch?: SurveyBranch; otherMax?: number } = {}
+  { otherMax = 200 }: { otherMax?: number } = {}
 ): { ok: true; data: SurveyData } | { ok: false; error: string } {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const raw = (b.answers && typeof b.answers === "object" && !Array.isArray(b.answers) ? b.answers : {}) as Record<string, unknown>;
   const data: SurveyData = { answers: {} };
-  let shown = questions;
-  if (branch && questions.some((q) => q.id === branch.id)) {
-    shown = visibleQuestions(raw, questions, branch);
-    // 表示されないはずの質問への回答は、黙って捨てずに拒否する
-    const hidden = questions.find((q) => !shown.includes(q) && !isEmpty(raw[q.id]));
-    if (hidden) return { ok: false, error: `「${hidden.label}」は、選んだ内容では回答できません` };
-    if (questions.some((q) => q.audience)) data.audience = surveyAudience(raw, branch); // 分岐のない版は区分を持たない
-  }
+  const shown = visibleQuestions(raw, questions);
+  // 表示されないはずの質問への回答は、黙って捨てずに拒否する
+  const hidden = questions.find((q) => !shown.includes(q) && !isEmpty(raw[q.id]));
+  if (hidden) return { ok: false, error: `「${hidden.label}」は、選んだ内容では回答できません` };
   for (const q of questions) {
     if (!q.otherOption) continue;
     const v = raw[`${q.id}_other`];
@@ -90,88 +66,71 @@ export function parseSurvey(
       if (q.exclusiveOption && chosen.has(q.exclusiveOption) && chosen.size > 1) return { ok: false, error: `「${q.label}」の「${q.exclusiveOption}」は、ほかの選択肢と同時に選べません` };
       if (q.maxSelections && chosen.size > q.maxSelections) return { ok: false, error: `「${q.label}」は${q.maxSelections}つまで選べます` };
       data.answers[q.id] = q.options!.filter((o) => chosen.has(o)); // 重複は除き、選択肢の順に並べる
-    } else if (q.type === "scale") {
-      if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 5) return bad;
-      data.answers[q.id] = v;
     } else if (q.type === "text") {
       if (typeof v !== "string") return bad;
       const t = v.replace(/\r\n?/g, "\n").trim();
       if ([...t].length > (q.maxLength ?? 1000)) return { ok: false, error: `「${q.label}」は${q.maxLength ?? 1000}文字以内にしてください` };
       data.answers[q.id] = t;
-    } else if (q.type === "contact") {
+    } else {
       if (typeof v !== "string" || CONTROL.test(v.trim())) return bad;
       const t = v.trim();
       if ([...t].length > (q.maxLength ?? 200)) return { ok: false, error: `「${q.label}」は${q.maxLength ?? 200}文字以内にしてください` };
       data.contact = t; // 連絡先は個人情報。回答とは分けて持つ
-    } else {
-      if (typeof v !== "string") return bad;
-      const t = v.trim();
-      if (t.length > 254 || CONTROL.test(t) || !EMAIL_PATTERN.test(t)) return { ok: false, error: "メールアドレスの形式が正しくありません" };
-      data.email = t; // メールは回答とは分けて持つ(集計に使わない)
     }
   }
   return { ok: true, data };
 }
 
-export type QuestionStat =
-  | { id: string; label: string; kind: "choice"; answered: number; counts: OptionCount[] }
-  | { id: string; label: string; kind: "scale"; answered: number; average: number | null; counts: OptionCount[] };
-export type OptionCount = { option: string; count: number; pct: number; group?: string }; // group: 見出し。"" は見出しなし
-export const RETIRED_GROUP = "以前の選択肢";
+export type QuestionStat = { id: string; label: string; answered: number; counts: OptionCount[] };
+export type OptionCount = { option: string; count: number; pct: number };
 
-// 選択式と5段階の集計。割合は、その質問に答えた人数に対するもの(複数選択は合計が100%を超える)
+// 選択式の集計。割合は、その質問に答えた人数に対するもの(複数選択は合計が100%を超える)
 export function aggregateSurvey(
   rows: { answers?: Record<string, unknown> }[],
   questions: readonly SurveyQuestion[]
 ): QuestionStat[] {
-  const out: QuestionStat[] = [];
-  for (const q of questions) {
-    if (q.type !== "single" && q.type !== "multi" && q.type !== "scale") continue;
-    const options = q.type === "scale" ? ["1", "2", "3", "4", "5"] : [...(q.options ?? []), ...(q.retiredOptions ?? [])];
+  return questions.filter((q) => q.type === "single" || q.type === "multi").map((q) => {
+    const options = [...(q.options ?? [])];
     // 役割だけは、リストに無い保存済みの値も、そのまま数えて出す
-    if (ROLE_IDS.includes(q.id)) for (const r of rows) {
+    if (q.id === ROLE_ID) for (const r of rows) {
       const v = r.answers?.[q.id];
       if (typeof v === "string" && v && !options.includes(v)) options.push(v);
     }
     const counts = new Map(options.map((o) => [o, 0]));
     let answered = 0;
-    let sum = 0;
     for (const r of rows) {
       const v = r.answers?.[q.id];
       const picks = (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]).map(String).filter((x) => counts.has(x));
       if (picks.length === 0) continue;
       answered++;
       for (const p of picks) counts.set(p, (counts.get(p) ?? 0) + 1);
-      if (q.type === "scale") sum += Number(picks[0]);
     }
-    const list = options
-      .filter((option) => !q.retiredOptions?.includes(option) || counts.get(option)) // 外した選択肢は、回答があるときだけ出す
-      .map((option) => ({
-        option, count: counts.get(option) ?? 0, pct: answered ? Math.round(((counts.get(option) ?? 0) / answered) * 1000) / 10 : 0,
-        ...(q.optionGroups ? { group: q.retiredOptions?.includes(option) ? RETIRED_GROUP : (q.optionGroups.find((g) => g.options.includes(option))?.title ?? "") } : {}),
-      }));
-    out.push(q.type === "scale"
-      ? { id: q.id, label: q.label, kind: "scale", answered, average: answered ? Math.round((sum / answered) * 100) / 100 : null, counts: list }
-      : { id: q.id, label: q.label, kind: "choice", answered, counts: list });
-  }
-  return out;
+    const list = options.map((option) => {
+      const count = counts.get(option) ?? 0;
+      return { option, count, pct: answered ? Math.round((count / answered) * 1000) / 10 : 0 };
+    });
+    return { id: q.id, label: q.label, answered, counts: list };
+  });
 }
 
 export type SurveyRow = {
   version?: number; // 無ければ版1
   audience?: string;
   answers?: Record<string, unknown>;
-  email?: string; // 版1の連絡先
+  email?: string; // 版1(定義なし)の連絡先
   contact?: string;
   createdAt?: number;
 };
 export const surveyVersionOf = (r: SurveyRow) => r.version ?? 1;
-// 役割の質問ID(版1は role、版2からは q2)
-const ROLE_IDS = ["q2", "role"];
-const roleOf = (r: SurveyRow) => r.answers?.q2 ?? r.answers?.role;
+// 定義の無い版(削除した版)の回答を、保存された質問IDのまま表示するための仮の定義
+export const fallbackQuestions = (rows: readonly SurveyRow[]): SurveyQuestion[] =>
+  [...new Set(rows.flatMap((r) => Object.keys(r.answers ?? {})))].map((id) => ({ id, label: id, type: "text", required: false }));
+// 役割の質問ID
+const ROLE_ID = "q2";
+const roleOf = (r: SurveyRow) => r.answers?.q2;
 // 役割の絞り込みの選択肢: その版の選択肢と、リストに無い保存済みの値
 export function roleOptions(rows: readonly SurveyRow[], questions: readonly SurveyQuestion[]): string[] {
-  const listed = questions.find((q) => ROLE_IDS.includes(q.id))?.options ?? [];
+  const listed = questions.find((q) => q.id === ROLE_ID)?.options ?? [];
   const saved = rows.map(roleOf).filter((v): v is string => typeof v === "string" && v !== "");
   return [...new Set([...listed, ...saved])];
 }
