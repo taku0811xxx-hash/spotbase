@@ -24,7 +24,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
 
   const set = (id: string, v: Value) => setValues((prev) => ({ ...prev, [id]: v }));
   const toggle = (q: SurveyQuestion, option: string) =>
-    set(q.id, toggleOption((values[q.id] as string[] | undefined) ?? [], option, q.exclusiveOption));
+    set(q.id, toggleOption((values[q.id] as string[] | undefined) ?? [], option, q.exclusiveOption, q.maxSelections));
 
   const shown = visibleQuestions(values, SURVEY_QUESTIONS, SURVEY_BRANCH);
   const audience = surveyAudience(values, SURVEY_BRANCH);
@@ -80,13 +80,15 @@ export default function SurveyForm({ retention }: { retention: string }) {
   // コンポーネントにしない(描画のたびに作り直され、入力欄のフォーカスが外れるため)
   function renderField(q: SurveyQuestion) {
     const v = values[q.id];
+    const full = !!q.maxSelections && Array.isArray(v) && v.length >= q.maxSelections;
     return (
       <fieldset key={q.id} className="flex flex-col gap-2.5 border-0 p-0">
         <legend className="mb-1 text-[17px] font-bold">
           {q.no && <span className="mr-2 text-accent-dark">{q.no}</span>}{q.label}
           {q.required && <span className="ml-2 text-sm text-accent-dark">必須</span>}
         </legend>
-        {q.type === "multi" && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
+        {q.type === "multi" && !q.maxSelections && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
+        {full && <p role="status" className="text-sm text-ink-sub">{q.maxSelections}つ選んでいます。変えるときは、どれかの選択を外してください</p>}
         {(q.type === "multi" || q.type === "single") && (q.optionGroups ?? [{ title: undefined, options: q.options ?? [] }]).map((g, i) => (
           <div key={g.title ?? i} role={g.title ? "group" : undefined} aria-label={g.title} className={g.title || i === 0 ? "" : "mt-2"}>
             {g.title && <p className="mb-1.5 text-sm font-bold text-ink-sub">{g.title}</p>}
@@ -95,11 +97,12 @@ export default function SurveyForm({ retention }: { retention: string }) {
                 const hint = q.optionHints?.[o];
                 const hintId = `${q.id}-${q.options?.indexOf(o)}`;
                 return (
-                <label key={o} className={choice}>
+                <label key={o} className={`${choice} has-[:disabled]:opacity-40`}>
                   <input
                     type={q.type === "multi" ? "checkbox" : "radio"} name={q.id} className="h-[18px] w-[18px] shrink-0"
                     aria-labelledby={hint ? `${hintId}-label` : undefined} aria-describedby={hint ? `${hintId}-hint` : undefined}
                     checked={q.type === "multi" ? ((v as string[] | undefined) ?? []).includes(o) : v === o}
+                    disabled={full && o !== q.exclusiveOption && !(v as string[]).includes(o)}
                     onChange={() => (q.type === "multi" ? toggle(q, o) : set(q.id, o))}
                   />
                   <span>
@@ -160,7 +163,7 @@ export default function SurveyForm({ retention }: { retention: string }) {
           {renderField(q)}
         </Fragment>
       ))}
-      {!audience && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
+      {!audience && SURVEY_QUESTIONS.some((q) => q.audience) && <p className="text-ink-sub">Q2(役割)を選ぶと、続きの質問が表示されます。</p>}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <input name={SURVEY_HONEYPOT} tabIndex={-1} autoComplete="off" />
       </div>

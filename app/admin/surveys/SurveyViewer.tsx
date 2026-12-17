@@ -82,6 +82,25 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
+// 面談の希望者と連絡先(分岐のない版。連絡先は任意なので、無い人もいる)
+function Interviewees({ rows }: { rows: Row[] }) {
+  if (rows.length === 0) return <p className="sb-card p-3 text-sm opacity-70">面談を希望した人はいません</p>;
+  return (
+    <ul aria-label="面談を希望した人" className="space-y-2">
+      {rows.map((r) => (
+        <li key={r.id} className="sb-card flex flex-wrap items-center justify-between gap-2 p-3">
+          <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+            {profileChips(r).map((c, i) => <span key={i} className={chip}>{c}</span>)}
+            <span className="break-all font-bold">{r.contact || "連絡先の入力なし"}</span>
+            <span className="text-xs opacity-70">{when(r.createdAt)}</span>
+          </p>
+          {r.contact && <CopyButton value={r.contact} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Respondent({ r, questions, keyword, onDelete }: { r: Row; questions: readonly SurveyQuestion[]; keyword: string; onDelete: () => void }) {
   const profile = new Set(SURVEY_PROFILE_IDS[surveyVersionOf(r)] ?? []);
   const body = questions.filter((q) => q.type !== "email" && q.type !== "contact" && q.id !== "interview" && !profile.has(q.id) && r.answers[q.id] !== undefined);
@@ -135,11 +154,12 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
 
   const version = f.version;
   const questions = SURVEY_VERSIONS[version];
-  const branched = questions.some((q) => q.audience); // 区分と面談の絞り込みは、分岐のある版だけ
+  const branched = questions.some((q) => q.audience); // 区分の絞り込みは、分岐のある版だけ
+  const hasInterview = questions.some((q) => q.id === "interview");
   const audienceLabels = surveyAudienceLabels(version);
   const keyword = f.keyword ?? "";
   const set = (patch: Partial<SurveyFilter>) => setF((prev) => ({ ...prev, ...patch }));
-  const effective = useMemo<SurveyFilter>(() => (branched ? f : { ...f, audience: "", interview: "" }), [branched, f]);
+  const effective = useMemo<SurveyFilter>(() => ({ ...f, audience: branched ? f.audience : "", interview: hasInterview ? f.interview : "" }), [branched, hasInterview, f]);
 
   const inVersion = useMemo(() => rows.filter((r) => surveyVersionOf(r) === version), [rows, version]);
   const filtered = useMemo(() => filterSurveyRows(rows, effective, questions), [rows, effective, questions]);
@@ -192,7 +212,8 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {[
             ["回答", `${summary.total} 件`],
-            ...(branched ? [[audienceLabels.field, `${summary.field} 件`], [audienceLabels.manager, `${summary.manager} 件`], ["面談の希望あり", `${summary.interview} 件`]] : []),
+            ...(branched ? [[audienceLabels.field, `${summary.field} 件`], [audienceLabels.manager, `${summary.manager} 件`]] : []),
+            ...(hasInterview ? [["面談の希望あり", `${summary.interview} 件`]] : []),
             ["最新の回答", summary.latestAt ? when(summary.latestAt) : "—"],
           ].map(([k, v]) => (
             <div key={k} className="sb-card p-3">
@@ -216,21 +237,21 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
             </select>
           </label>
           {branched && (
-            <>
-              <label className="text-xs font-bold">回答者
-                <select value={f.audience} onChange={(e) => set({ audience: e.target.value })} className={control}>
-                  <option value="">すべて</option>
-                  {Object.entries(audienceLabels).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-              </label>
-              <label className="text-xs font-bold">面談の希望
-                <select value={f.interview} onChange={(e) => set({ interview: e.target.value as SurveyFilter["interview"] })} className={control}>
-                  <option value="">すべて</option>
-                  <option value="yes">「はい」だけ</option>
-                  <option value="no">「はい」以外</option>
-                </select>
-              </label>
-            </>
+            <label className="text-xs font-bold">回答者
+              <select value={f.audience} onChange={(e) => set({ audience: e.target.value })} className={control}>
+                <option value="">すべて</option>
+                {Object.entries(audienceLabels).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+          )}
+          {hasInterview && (
+            <label className="text-xs font-bold">面談の希望
+              <select value={f.interview} onChange={(e) => set({ interview: e.target.value as SurveyFilter["interview"] })} className={control}>
+                <option value="">すべて</option>
+                <option value="yes">「はい」だけ</option>
+                <option value="no">「はい」以外</option>
+              </select>
+            </label>
           )}
           <label className="text-xs font-bold">役割
             <select value={f.role} onChange={(e) => set({ role: e.target.value })} className={control}>
@@ -265,7 +286,7 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
 
       {filtered.length > 0 && tab === "question" && (
         <section className="space-y-5">
-          <p className="text-xs opacity-70">所属・役割・年間の件数の分布は、上のまとめにあります。</p>
+          <p className="text-xs opacity-70">{profileIds.includes("q1") || profileIds.includes("org") ? "所属・" : ""}役割・年間の件数の分布は、上のまとめにあります。</p>
           {answeredQs.map(({ q, items, stat, answered }) => (
             <div key={q.id} className="space-y-2">
               <h3 className="text-base font-bold leading-snug">{label(q)}<span className="ml-2 text-xs font-normal opacity-70">回答 {answered} 件</span></h3>
@@ -284,6 +305,7 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
                   ))}
                 </ul>
               ) : null}
+              {q.id === "interview" && !branched && <Interviewees rows={filtered.filter(wantsInterview)} />}
             </div>
           ))}
           {emptyQs.length > 0 && (

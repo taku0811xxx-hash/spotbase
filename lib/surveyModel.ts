@@ -21,10 +21,13 @@ export const surveyAudience = (answers: Record<string, unknown>, branch: SurveyB
   return typeof v !== "string" || !v ? undefined : v === branch.managerValue ? "manager" : "field";
 };
 
-// 複数選択の、押したあとの選択。排他の選択肢を選ぶとほかが外れ、ほかを選ぶと排他の選択肢が外れる
-export function toggleOption(current: readonly string[], option: string, exclusive?: string): string[] {
+// 複数選択の、押したあとの選択。排他の選択肢を選ぶとほかが外れ、ほかを選ぶと排他の選択肢が外れる。
+// 上限まで選んでいるときは、新しい選択を受け付けない
+export function toggleOption(current: readonly string[], option: string, exclusive?: string, max?: number): string[] {
   if (current.includes(option)) return current.filter((o) => o !== option);
-  return option === exclusive ? [option] : [...current.filter((o) => o !== exclusive), option];
+  if (option === exclusive) return [option];
+  const kept = current.filter((o) => o !== exclusive);
+  return max && kept.length >= max ? [...current] : [...kept, option];
 }
 
 // 外した選択肢を含む回答か(更新前の画面のまま送信した)
@@ -60,7 +63,7 @@ export function parseSurvey(
     // 表示されないはずの質問への回答は、黙って捨てずに拒否する
     const hidden = questions.find((q) => !shown.includes(q) && !isEmpty(raw[q.id]));
     if (hidden) return { ok: false, error: `「${hidden.label}」は、選んだ内容では回答できません` };
-    data.audience = surveyAudience(raw, branch);
+    if (questions.some((q) => q.audience)) data.audience = surveyAudience(raw, branch); // 分岐のない版は区分を持たない
   }
   for (const q of questions) {
     if (!q.otherOption) continue;
@@ -85,6 +88,7 @@ export function parseSurvey(
       if (!Array.isArray(v) || v.length > (q.options?.length ?? 0) || v.some((x) => typeof x !== "string" || !q.options?.includes(x))) return bad;
       const chosen = new Set(v as string[]);
       if (q.exclusiveOption && chosen.has(q.exclusiveOption) && chosen.size > 1) return { ok: false, error: `「${q.label}」の「${q.exclusiveOption}」は、ほかの選択肢と同時に選べません` };
+      if (q.maxSelections && chosen.size > q.maxSelections) return { ok: false, error: `「${q.label}」は${q.maxSelections}つまで選べます` };
       data.answers[q.id] = q.options!.filter((o) => chosen.has(o)); // 重複は除き、選択肢の順に並べる
     } else if (q.type === "scale") {
       if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 5) return bad;
