@@ -86,7 +86,7 @@ function CopyButton({ value }: { value: string }) {
 function Interviewees({ rows }: { rows: Row[] }) {
   if (rows.length === 0) return <p className="sb-card p-3 text-sm opacity-70">面談を希望した人はいません</p>;
   return (
-    <ul aria-label="面談の希望者" className="space-y-2">
+    <ul aria-label="面談を希望した人" className="space-y-2">
       {rows.map((r) => (
         <li key={r.id} className="sb-card flex flex-wrap items-center justify-between gap-2 p-3">
           <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">

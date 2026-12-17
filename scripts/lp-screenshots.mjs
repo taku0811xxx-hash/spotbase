@@ -297,101 +297,87 @@ try {
     await page.route("**/api/survey", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "アンケートが更新されました。ページを再読み込みしてください" }) }));
     await page.goto(`${BASE}/survey`);
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("制作会社").check();
-    await page.getByLabel("ディレクター", { exact: true }).check();
+    await page.getByLabel("記者", { exact: true }).check();
     await page.getByLabel("11〜50件").check();
     await page.waitForTimeout(5500);
     await page.click('button:has-text("送信する")');
     await page.getByText("アンケートが更新されました。ページを再読み込みしてから").waitFor();
     await page.getByRole("button", { name: "再読み込みする" }).waitFor();
     await shot(page, "sp-stale");
-    // 現場の担当者(PC幅)
-    page = await open({ width: 1440, height: 900 }, { scale: 1, login: null });
-    await page.goto(`${BASE}/survey`);
-    await page.waitForLoadState("networkidle");
+    const form = async (width, mobile) => {
+      page = await open({ width, height: mobile ? 844 : 900 }, { scale: 1, mobile, login: null });
+      await page.goto(`${BASE}/survey`);
+      await page.waitForLoadState("networkidle");
+    };
+    const nextSlot = () => page.waitForTimeout(10_000); // 同じ送信元の連続送信の制限(10秒)を空ける
+    // (a) 必須2問だけ。質問は最初から全部出ている
+    await form(1440, false);
     await shot(page, "pc-intro");
-    if (await page.locator('input[name="use"], input[name="interview"], textarea[name="use_reason"]').count()) throw new Error("役割の選択前に「最後に」の設問が出ています");
-    await page.getByLabel("制作会社").check();
-    await page.getByLabel("ディレクター", { exact: true }).check();
+    if (await page.locator("form fieldset").count() !== 8 || await page.locator('input[name="contact"]').count()) throw new Error("最初の質問の一覧が想定と違います");
+    await page.getByLabel("記者", { exact: true }).check();
     await page.getByLabel("11〜50件").check();
-    await page.getByLabel("首都圏").check();
-    await page.getByLabel("51〜300人").check();
-    await page.getByLabel("駐車場", { exact: true }).check();
-    await page.getByLabel("電源", { exact: true }).check();
-    // 「特になし」は排他
-    const boxes = () => page.locator('input[name="f1"]:checked').count();
-    await page.getByLabel("特になし").check();
-    if (await boxes() !== 1) throw new Error("「特になし」でほかの選択が外れていません");
-    await page.getByLabel("駐車場", { exact: true }).check();
-    if (await boxes() !== 1 || await page.getByLabel("特になし").isChecked()) throw new Error("「特になし」が外れていません");
-    await shot(page, "pc-exclusive");
-    await page.getByLabel("電源", { exact: true }).check();
-    await page.locator('input[name="f1"]').last().check(); // その他
-    await page.getByLabel(/その他の内容/).fill("虫が多い");
-    await page.getByLabel("30分〜1時間").check();
-    await page.locator('input[name="f3"]').nth(3).check();
-    await page.locator('textarea[name="a1"]').fill("<b>テキストとして保存される</b>\n2行目");
-    await page.getByLabel("使ってみたい", { exact: true }).check();
-    await page.locator('textarea[name="use_reason"]').fill("スマホで見られることが決め手");
-    await page.locator('input[name="interview"]').first().check();
-    await page.locator('input[name="contact"]').fill("survey@example.com");
-    await shot(page, "pc-field");
-    const text = await page.locator("main").innerText();
-    if (text.includes("任意") || text.split("必須").length - 1 !== 4) throw new Error("必須・任意の表記が想定と違います"); // 説明文の1つ + Q1〜Q3
     await send(page);
-    await shot(page, "pc-done");
-    await page.waitForTimeout(10_000); // 同じ送信元の連続送信の制限(10秒)を空ける
-    // 担当者向け(スマホ幅。送信はしない)
-    page = await open({ width: 390, height: 844 }, { scale: 1, mobile: true, login: null });
-    await page.goto(`${BASE}/survey`);
-    await page.waitForLoadState("networkidle");
-    await page.getByLabel("編集", { exact: true }).check();
-    await page.getByRole("heading", { name: "最後に" }).waitFor();
-    await page.getByLabel("0件(現場に出ない)").check();
-    await page.getByLabel("電源", { exact: true }).check();
-    await page.getByLabel("特になし").check();
-    if (await page.locator('input[name="f1"]:checked').count() !== 1) throw new Error("「特になし」でほかの選択が外れていません");
-    await shot(page, "sp-field");
-    // 管理職(スマホ幅)。切り替え前に書いた担当者向けの内容は送らない
-    page = await open({ width: 390, height: 844 }, { scale: 1, mobile: true, login: null });
-    await page.goto(`${BASE}/survey`);
-    await page.waitForLoadState("networkidle");
-    await shot(page, "sp-intro");
-    if (await page.getByRole("heading", { name: "最後に" }).count()) throw new Error("役割の選択前に「最後に」が出ています");
-    await page.getByLabel("テレビ局").check();
-    await page.getByLabel("アナウンサー", { exact: true }).check();
-    await page.locator('textarea[name="a1"]').fill("送られない下書き");
-    await page.getByLabel("管理職", { exact: true }).check();
-    await page.getByLabel("201件以上").check();
-    await page.locator('textarea[name="m5"]').fill("導入を見送った。理由は運用の負荷。");
+    await nextSlot();
+    // (b) 全項目。段階は2つまで、排他の選択肢
+    await form(1440, false);
+    await page.getByLabel("ディレクター", { exact: true }).check();
+    await page.getByLabel("51〜200件").check();
+    const picked = (id) => page.locator(`input[name="${id}"]:checked`).count();
+    await page.getByLabel("事前準備・情報収集").check();
+    await page.getByLabel("現場での連絡・共有").check();
+    if (!await page.getByLabel("現場での取材・撮影").isDisabled()) throw new Error("3つ目が選べます");
+    await shot(page, "pc-max");
+    await page.getByLabel("その他・特にない").check();
+    if (await picked("s1") !== 1) throw new Error("「その他・特にない」でほかが外れていません");
+    await page.getByLabel("移動・現場への到着").check();
+    if (await picked("s1") !== 1 || await page.getByLabel("その他・特にない").isChecked()) throw new Error("「その他・特にない」が外れていません");
+    await page.getByLabel("事前準備・情報収集").check();
+    await page.locator('textarea[name="s2"]').fill("<b>テキストとして保存される</b>\n2行目");
+    await page.getByLabel("LINE", { exact: true }).check();
+    await page.getByLabel("特になし", { exact: true }).check();
+    if (await picked("s3") !== 1) throw new Error("「特になし」でほかが外れていません");
+    await page.getByLabel("LINE", { exact: true }).check();
+    await page.getByLabel("紙", { exact: true }).check();
+    if (await picked("s3") !== 2) throw new Error("「特になし」が外れていません");
+    await page.locator('textarea[name="s4"]').fill("電源が足りなかった");
+    await page.locator('textarea[name="s5"]').fill("報告書を自動で作りたい");
     await page.locator('input[name="interview"]').nth(1).check();
     if (await page.locator('input[name="contact"]').count()) throw new Error("面談「いいえ」で連絡先欄が出ています");
-    await shot(page, "sp-manager");
+    await shot(page, "pc-full");
+    await send(page);
+    await shot(page, "pc-done");
+    await nextSlot();
+    // (c) 面談「はい」+連絡先(スマホ幅)
+    await form(390, true);
+    await page.getByLabel("管理職", { exact: true }).check();
+    await page.getByLabel("201件以上").check();
+    await page.locator('input[name="interview"]').first().check();
+    await page.locator('input[name="contact"]').fill("survey@example.com");
+    await shot(page, "sp-interview");
+    await send(page);
+    await nextSlot();
+    // (d) 0件(スマホ幅)
+    await form(390, true);
+    await page.getByLabel("編集", { exact: true }).check();
+    await page.getByLabel("0件(現場に出ない)").check();
     await send(page);
     await shot(page, "sp-done");
-    // 管理職向けの流れ(PC幅。送信はしない)
-    page = await open({ width: 1440, height: 900 }, { scale: 1, login: null });
-    await page.goto(`${BASE}/survey`);
-    await page.waitForLoadState("networkidle");
-    await page.getByLabel("制作会社").check();
-    await page.getByLabel("管理職", { exact: true }).check();
-    await page.getByLabel("51〜200件").check();
-    await page.locator('textarea[name="m1"]').fill("引き継ぎ漏れで、許可の期限切れに気づかず撮影が止まった。");
-    await shot(page, "pc-manager");
 
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
-    const [f, m] = rs;
-    if (rs.length !== 2 || f.version !== 7 || f.answers.q2 !== "ディレクター" || f.answers.use !== "使ってみたい" || f.answers.use_reason !== "スマホで見られることが決め手" || f.answers.f3 !== 4 || f.answers.f1_other !== "虫が多い" || m.answers.q2 !== "管理職" || f.audience !== "field" || f.contact !== "survey@example.com" || m.audience !== "manager" || "a1" in m.answers || "contact" in m
-      || f.answers.a1 !== "<b>テキストとして保存される</b>\n2行目" || f.expireAt?.toMillis?.() !== f.createdAt + 365 * 86_400_000) {
+    const [a, b, c, d] = rs;
+    if (rs.length !== 4 || rs.some((r) => r.version !== 8 || "audience" in r) || JSON.stringify(a.answers) === "{}" || Object.keys(a.answers).sort().join() !== "q2,q3"
+      || b.answers.s1.join() !== "事前準備・情報収集,移動・現場への到着" || b.answers.s3.join() !== "LINE,紙" || b.answers.s2 !== "<b>テキストとして保存される</b>\n2行目"
+      || b.answers.interview !== "いいえ" || "contact" in b || c.contact !== "survey@example.com" || c.answers.interview !== "はい" || d.answers.q3 !== "0件(現場に出ない)"
+      || b.expireAt?.toMillis?.() !== b.createdAt + 365 * 86_400_000) {
       throw new Error("アンケートの保存内容が想定と違います");
     }
     const post = (data) => page.request.post(`${BASE}/api/survey`, { data });
-    const good = { version: 7, answers: { q1: "制作会社", q2: "編集", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
+    const good = { version: 8, answers: { q2: "編集", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
     const other = { ...good.answers, contact: "x2@example.com" };
     const statuses = [await post(good), await post({ website: "x" }), await post({ ...good, elapsedMs: 100 }),
-      await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, m1: "x" } }),
-      await post({ ...good, version: 6 })].map((r) => r.status());
-    if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 2) {
+      await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, s1: ["事前準備・情報収集", "移動・現場への到着", "現場での取材・撮影"] } }),
+      await post({ ...good, version: 7 })].map((r) => r.status());
+    if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 4) {
       throw new Error(`アンケートの濫用対策の確認に失敗しました: ${statuses}`);
     }
     const limits = (await db.collection("contact_rate_limits").get()).docs.map((d) => d.id).filter((id) => id.startsWith("survey-"));
@@ -399,6 +385,7 @@ try {
     // 版1の回答(version なし)が、旧版として残って読めること
     await db.collection("survey_responses").add({ answers: { work: ["報道"], role: "カメラマン", org: "フリーランス", pain: 4 }, email: "old@example.com", createdAt: Date.now() - DAY });
     await db.collection("survey_responses").add({ version: 2, audience: "field", answers: { q1: "テレビ局", q2: "ディレクター", q3: "〜10件", result: "はい" }, createdAt: Date.now() - DAY });
+    await db.collection("survey_responses").add({ version: 7, audience: "field", answers: { q1: "制作会社", q2: "ディレクター", q3: "〜10件", use: "使ってみたい", use_reason: "スマホで見られることが決め手" }, createdAt: Date.now() - DAY });
     // 回答を返すのは、運営者の組織の管理者だけ
     await getAuth().createUser({ uid: "photo-only", email: "photo-only@demo.example.com", password: PASSWORD, emailVerified: true }); // users なし(ここトレ!の会員)
     const token = async (name) => (await (await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
@@ -427,9 +414,10 @@ try {
       await view.fill('input[type="password"]', PASSWORD);
       await view.click('button[type="submit"]');
       if (who === "admin") {
-        await view.getByText("表示中 2 件").waitFor();
+        await view.getByText("表示中 4 件").waitFor();
+        await view.getByRole("list", { name: "面談を希望した人" }).getByText("survey@example.com").waitFor();
+        await view.getByRole("heading", { name: /困りやすい段階/ }).waitFor();
         await shot(view, `${size}-admin`);
-        await view.getByText("集計(平均 4").waitFor();
         // 面談の希望「はい」だけ → 回答者ごとに、目立つ印と連絡先(コピーのボタン)
         await view.getByLabel("面談の希望").selectOption("yes");
         await view.getByText("表示中 1 件").waitFor();
@@ -439,7 +427,7 @@ try {
         await view.getByRole("button", { name: "コピー" }).waitFor();
         await shot(view, `${size}-admin-person`);
         await view.getByRole("button", { name: "条件をリセット" }).click();
-        await view.getByText("表示中 2 件").waitFor();
+        await view.getByText("表示中 4 件").waitFor();
         // キーワードは自由記述だけが対象(HTMLとして解釈されず、テキストのまま出る)
         await view.getByLabel("キーワード").fill("太字");
         await view.getByText("表示中 0 件").waitFor();
@@ -447,19 +435,15 @@ try {
         await view.getByText("表示中 1 件").waitFor();
         if (await view.locator("main b").count()) throw new Error("回答がHTMLとして解釈されています");
         await view.getByRole("button", { name: "条件をリセット" }).click();
-        await view.getByRole("tab", { name: "回答者ごと" }).click();
-        await view.getByRole("button", { name: "全文を表示" }).first().click();
-        await view.getByText("A1 現場で困った経験があるものを").first().waitFor();
-        await view.getByText("スマホで見られることが決め手").waitFor();
-        await shot(view, `${size}-admin-v7-person`);
-        await view.getByRole("tab", { name: "設問ごと" }).click();
-        await view.getByRole("heading", { name: /使いたいと思いますか/ }).first().waitFor();
         await view.locator("label", { hasText: /^役割/ }).locator("select").selectOption("管理職");
         await view.getByText("表示中 1 件").waitFor();
         await view.getByRole("button", { name: "条件をリセット" }).click();
         // 版を切り替えると、その版の設問で表示する(版ごとに混ぜない)
-        await view.getByLabel("版").selectOption("2");
+        await view.getByLabel("版").selectOption("7");
         await view.getByRole("tab", { name: "設問ごと" }).click();
+        await view.getByRole("heading", { name: /使いたいと思いますか/ }).first().waitFor();
+        await view.getByText("スマホで見られることが決め手").waitFor();
+        await view.getByLabel("版").selectOption("2");
         await view.getByText("結果の共有を希望しますか").first().waitFor();
         await view.getByLabel("版").selectOption("1");
         await view.getByRole("tab", { name: "回答者ごと" }).click();
@@ -478,14 +462,14 @@ try {
         await view.fill('input[type="email"]', "admin@demo.example.com");
         await view.fill('input[type="password"]', PASSWORD);
         await view.click('button[type="submit"]');
-        await view.getByText("表示中 2 件").waitFor();
+        await view.getByText("表示中 4 件").waitFor();
       }
       if (new URL(view.url()).pathname !== "/admin/surveys") throw new Error("ページが移動しました");
       console.log(`閲覧画面(${who}, ${width}px): OK`);
     }
     // 回答の削除: 確認ダイアログ → 削除。記録は回答IDと日時だけ。権限のない人は削除できない
     const before = (await db.collection("survey_responses").get()).size;
-    const victim = (await db.collection("survey_responses").where("version", "==", 7).where("audience", "==", "field").get()).docs[0];
+    const victim = (await db.collection("survey_responses").where("contact", "==", "survey@example.com").get()).docs[0];
     for (const who of [null, "director", "other", "photo-only"]) {
       const res = await fetch(`${BASE}/api/admin/surveys/${victim.id}`, { method: "DELETE", headers: who ? { Authorization: `Bearer ${await token(who)}` } : {} });
       if (res.status !== (who ? 403 : 401)) throw new Error(`削除APIの権限が想定と違います: ${who} ${res.status}`);
@@ -496,7 +480,7 @@ try {
     await del.fill('input[type="email"]', "admin@demo.example.com");
     await del.fill('input[type="password"]', PASSWORD);
     await del.click('button[type="submit"]');
-    await del.getByText("表示中 2 件").waitFor();
+    await del.getByText("表示中 4 件").waitFor();
     await del.getByRole("tab", { name: "回答者ごと" }).click();
     await del.getByRole("button", { name: "この回答を削除" }).first().click();
     await del.getByText("元に戻せません").waitFor();
@@ -505,7 +489,7 @@ try {
     if ((await db.collection("survey_responses").get()).size !== before) throw new Error("確認で戻ったのに回答が消えました");
     await del.getByRole("button", { name: "この回答を削除" }).first().click();
     await del.getByRole("button", { name: "削除する" }).click();
-    await del.getByText("表示中 1 件").waitFor();
+    await del.getByText("表示中 3 件").waitFor();
     const left = await db.collection("survey_responses").get();
     const logs = (await db.collection("survey_deletions").get()).docs.map((d) => d.data());
     if (left.size !== before - 1 || logs.length !== 1 || Object.keys(logs[0]).sort().join() !== "deletedAt,responseId" || JSON.stringify(logs).includes("@")) {
