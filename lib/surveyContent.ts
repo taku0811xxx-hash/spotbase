@@ -77,7 +77,7 @@ const QUESTIONS_V8: readonly SurveyQuestion[] = [
     label: "現場の情報を、いまどうやって共有していますか(複数選択可)" },
   { id: "s4", no: "Q6", type: "text", required: false, maxLength: 1000, label: "最近の現場で、想定外だったことやヒヤッとしたことがあれば教えてください" },
   { id: "s5", no: "Q7", type: "text", required: false, maxLength: 1000,
-    label: "業務の中で、「こうなったらいいな」「ここが改善されれば楽なのに」と思うことがあれば教えてください(現場に限らず、業務全体で構いません)" },
+    label: "業務の中で、「こうなったらいいな」「ここが改善されれば楽なのに」と思うことがあれば教えてください" },
   { id: "interview", no: "Q8", label: "後日、10〜15分ほどお話を伺えますか", type: "single", required: false, options: ["はい", "いいえ"] },
   { id: "contact", label: "ご連絡先(メールアドレスなど)", type: "contact", required: false, maxLength: 200,
     showIf: { id: "interview", value: "はい" } },
