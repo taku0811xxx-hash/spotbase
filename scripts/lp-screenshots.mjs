@@ -323,15 +323,19 @@ try {
     await page.getByLabel("ディレクター", { exact: true }).check();
     await page.getByLabel("51〜200件").check();
     const picked = (id) => page.locator(`input[name="${id}"]:checked`).count();
-    await page.getByLabel("事前準備・情報収集").check();
-    await page.getByLabel("現場での連絡・共有").check();
-    if (!await page.getByLabel("現場での取材・撮影").isDisabled()) throw new Error("3つ目が選べます");
+    await page.getByLabel("企画・リサーチ").check();
+    await page.getByLabel("ロケハン・事前準備").check();
+    await page.getByLabel("納品・放送・公開").check();
+    if (!await page.getByLabel("現場での取材・撮影").isDisabled()) throw new Error("4つ目が選べます");
+    await page.getByLabel("納品・放送・公開").uncheck();
+    if (await page.getByLabel("現場での取材・撮影").isDisabled()) throw new Error("選択を外しても再選択できません");
+    await page.getByLabel("納品・放送・公開").check();
     await shot(page, "pc-max");
     await page.getByLabel("その他・特にない").check();
     if (await picked("s1") !== 1) throw new Error("「その他・特にない」でほかが外れていません");
     await page.getByLabel("移動・現場への到着").check();
     if (await picked("s1") !== 1 || await page.getByLabel("その他・特にない").isChecked()) throw new Error("「その他・特にない」が外れていません");
-    await page.getByLabel("事前準備・情報収集").check();
+    await page.getByLabel("企画・リサーチ").check();
     await page.locator('textarea[name="s2"]').fill("<b>テキストとして保存される</b>\n2行目");
     await page.getByLabel("LINE", { exact: true }).check();
     await page.getByLabel("特になし", { exact: true }).check();
@@ -366,7 +370,7 @@ try {
     const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
     const [a, b, c, d] = rs;
     if (rs.length !== 4 || rs.some((r) => r.version !== 8 || "audience" in r) || JSON.stringify(a.answers) === "{}" || Object.keys(a.answers).sort().join() !== "q2,q3"
-      || b.answers.s1.join() !== "事前準備・情報収集,移動・現場への到着" || b.answers.s3.join() !== "LINE,紙" || b.answers.s2 !== "<b>テキストとして保存される</b>\n2行目"
+      || b.answers.s1.join() !== "企画・リサーチ,移動・現場への到着" || b.answers.s3.join() !== "LINE,紙" || b.answers.s2 !== "<b>テキストとして保存される</b>\n2行目"
       || b.answers.interview !== "いいえ" || "contact" in b || c.contact !== "survey@example.com" || c.answers.interview !== "はい" || d.answers.q3 !== "0件(現場に出ない)"
       || b.expireAt?.toMillis?.() !== b.createdAt + 365 * 86_400_000) {
       throw new Error("アンケートの保存内容が想定と違います");
@@ -375,7 +379,7 @@ try {
     const good = { version: 8, answers: { q2: "編集", q3: "わからない", interview: "はい", contact: "survey@example.com" }, elapsedMs: 6000 };
     const other = { ...good.answers, contact: "x2@example.com" };
     const statuses = [await post(good), await post({ website: "x" }), await post({ ...good, elapsedMs: 100 }),
-      await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, s1: ["事前準備・情報収集", "移動・現場への到着", "現場での取材・撮影"] } }),
+      await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, s1: ["企画・リサーチ", "移動・現場への到着", "現場での取材・撮影", "編集"] } }),
       await post({ ...good, version: 7 })].map((r) => r.status());
     if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 4) {
       throw new Error(`アンケートの濫用対策の確認に失敗しました: ${statuses}`);

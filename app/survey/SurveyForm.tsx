@@ -87,7 +87,8 @@ export default function SurveyForm({ retention }: { retention: string }) {
           {q.no && <span className="mr-2 text-accent-dark">{q.no}</span>}{q.label}
           {q.required && <span className="ml-2 text-sm text-accent-dark">必須</span>}
         </legend>
-        {q.type === "multi" && !q.maxSelections && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
+        {q.hint && <p className="text-sm text-ink-sub">{q.hint}</p>}
+        {q.type === "multi" && !q.hint && <p className="text-sm text-ink-sub">当てはまるものをすべて選んでください</p>}
         {full && <p role="status" className="text-sm text-ink-sub">{q.maxSelections}つ選んでいます。変えるときは、どれかの選択を外してください</p>}
         {(q.type === "multi" || q.type === "single") && (q.optionGroups ?? [{ title: undefined, options: q.options ?? [] }]).map((g, i) => (
           <div key={g.title ?? i} role={g.title ? "group" : undefined} aria-label={g.title} className={g.title || i === 0 ? "" : "mt-2"}>

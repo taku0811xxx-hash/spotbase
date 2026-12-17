@@ -450,9 +450,9 @@ test("版8: 必須2問だけで通り、区分は持たない", () => {
 });
 
 test("版8: 全項目の保存の形", () => {
-  const r = p8({ ...base8, s1: ["現場での連絡・共有", "事前準備・情報収集"], s2: " 駐車場 ", s3: ["口頭", "LINE"], s4: "a\r\nb", s5: "自動化", interview: "はい", contact: " a@example.com " });
+  const r = p8({ ...base8, s1: ["編集", "企画・リサーチ"], s2: " 駐車場 ", s3: ["口頭", "LINE"], s4: "a\r\nb", s5: "自動化", interview: "はい", contact: " a@example.com " });
   assert.deepEqual(r.data, {
-    answers: { ...base8, s1: ["事前準備・情報収集", "現場での連絡・共有"], s2: "駐車場", s3: ["LINE", "口頭"], s4: "a\nb", s5: "自動化", interview: "はい" },
+    answers: { ...base8, s1: ["企画・リサーチ", "編集"], s2: "駐車場", s3: ["LINE", "口頭"], s4: "a\nb", s5: "自動化", interview: "はい" },
     contact: "a@example.com",
   });
   for (const patch of [{ q1: "制作会社" }, { s2: "あ".repeat(1001) }, { s3: ["FAX"] }, { contact: "a@example.com" }, { interview: "いいえ", contact: "x" }, { interview: "はい", contact: "a\nb" }]) {
@@ -462,17 +462,21 @@ test("版8: 全項目の保存の形", () => {
   }
 });
 
-test("版8: 段階は2つまで。「その他・特にない」と「特になし」は排他", () => {
-  const [a, b, c] = s1.options;
-  assert.equal(p8({ ...base8, s1: [a, b] }).ok, true);
-  assert.equal(p8({ ...base8, s1: [a, b, c] }).ok, false);
+test("版8: 段階は3つまで。「その他・特にない」と「特になし」は排他", () => {
+  const [a, b, c, d] = s1.options;
+  assert.deepEqual(s1.options, ["企画・リサーチ", "ロケハン・事前準備", "移動・現場への到着", "現場での取材・撮影", "素材の整理・受け渡し", "編集", "チェック・確認(試写、修正対応、関係者の確認など)", "納品・放送・公開", "その他・特にない"]);
+  assert.deepEqual([s1.label, s1.hint, s1.maxSelections], ["制作の流れのうち、あなた(または周りの人)が困りやすい段階はどこですか", "最大3つまで", 3]);
+  assert.equal(V8.find((q) => q.id === "s2").label, "選んだ段階で、具体的にどんなことに困りますか");
+  assert.equal(p8({ ...base8, s1: [a, b, c] }).ok, true);
+  assert.equal(p8({ ...base8, s1: [a, b, c, d] }).ok, false);
   assert.equal(p8({ ...base8, s1: [a, "その他・特にない"] }).ok, false);
   assert.equal(p8({ ...base8, s3: ["LINE", "特になし"] }).ok, false);
   assert.equal(p8({ ...base8, s3: ["特になし"] }).ok, true);
   const t = (cur, o) => toggleOption(cur, o, s1.exclusiveOption, s1.maxSelections);
-  assert.deepEqual(t([a, b], c), [a, b]);
-  assert.deepEqual(t([a, b], a), [b]);
-  assert.deepEqual(t([b], c), [b, c]);
+  assert.deepEqual(t([a, b], c), [a, b, c]);
+  assert.deepEqual(t([a, b, c], d), [a, b, c]);
+  assert.deepEqual(t([a, b, c], a), [b, c]);
+  assert.deepEqual(t([b, c], d), [b, c, d]);
   assert.deepEqual(t([a, b], "その他・特にない"), ["その他・特にない"]);
   assert.deepEqual(t(["その他・特にない"], a), [a]);
   assert.deepEqual(toggleOption(["LINE", "メール"], "特になし", "特になし"), ["特になし"]);

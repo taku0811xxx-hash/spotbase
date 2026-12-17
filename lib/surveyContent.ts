@@ -16,6 +16,7 @@ export type SurveyQuestion = {
   optionGroups?: readonly { title?: string; options: readonly string[] }[]; // 見出しを付けて出す(見出しは保存しない)
   exclusiveOption?: string; // multi: この選択肢は、ほかと同時に選べない
   maxSelections?: number; // multi: 選べる数の上限
+  hint?: string; // 質問文の下に小さく出す補足
   retiredOptions?: readonly string[]; // 同じ版のまま外した選択肢。新しい回答では受け付けず、保存済みの回答の集計には出す
   audience?: SurveyAudience; // この区分の人にだけ出す。無ければ全員
   afterBranch?: boolean; // 全員向けだが、区分が決まる(役割を選ぶ)まで出さない
@@ -169,13 +170,14 @@ const QUESTIONS_V7: readonly SurveyQuestion[] = QUESTIONS_V6.map((q) => {
 // 役割(q2)・件数(q3)・面談(interview, contact)は版7と同じ文言と選択肢。番号は画面の並び順なので、質問IDとは一致しない。
 const fromV7 = (id: string, patch: Partial<SurveyQuestion>): SurveyQuestion =>
   ({ ...QUESTIONS_V7.find((q) => q.id === id)!, afterBranch: undefined, ...patch });
-const STAGES_V8 = ["事前準備・情報収集", "移動・現場への到着", "現場での取材・撮影", "現場での連絡・共有", "撤収・事後処理(素材の整理、報告など)", "その他・特にない"];
+const STAGES_V8 = ["企画・リサーチ", "ロケハン・事前準備", "移動・現場への到着", "現場での取材・撮影", "素材の整理・受け渡し", "編集",
+  "チェック・確認(試写、修正対応、関係者の確認など)", "納品・放送・公開", "その他・特にない"];
 const QUESTIONS_V8: readonly SurveyQuestion[] = [
   fromV7("q2", { no: "Q1" }),
   fromV7("q3", { no: "Q2" }),
-  { id: "s1", no: "Q3", type: "multi", required: false, options: STAGES_V8, maxSelections: 2, exclusiveOption: "その他・特にない",
-    label: "現場の流れのうち、あなた(または周りの人)が困りやすい段階はどこですか(最大2つまで)" },
-  { id: "s2", no: "Q4", type: "text", required: false, maxLength: 1000, label: "その段階で、具体的にどんなことに困りますか" },
+  { id: "s1", no: "Q3", type: "multi", required: false, options: STAGES_V8, maxSelections: 3, hint: "最大3つまで", exclusiveOption: "その他・特にない",
+    label: "制作の流れのうち、あなた(または周りの人)が困りやすい段階はどこですか" },
+  { id: "s2", no: "Q4", type: "text", required: false, maxLength: 1000, label: "選んだ段階で、具体的にどんなことに困りますか" },
   { id: "s3", no: "Q5", type: "multi", required: false, exclusiveOption: "特になし",
     options: ["LINE", "メール", "紙", "Excel・スプレッドシート", "口頭", "社内システム", "その他", "特になし"],
     label: "現場の情報を、いまどうやって共有していますか(複数選択可)" },
