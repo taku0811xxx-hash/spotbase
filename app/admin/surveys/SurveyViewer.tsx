@@ -7,11 +7,11 @@ import { useMemo, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { authFetch } from "@/lib/authFetch";
 import {
-  SURVEY_PROFILE_IDS, SURVEY_VERSION, SURVEY_VERSIONS, surveyAudienceLabels,
+  SURVEY_AUDIENCE_LABELS, SURVEY_PROFILE_IDS, SURVEY_VERSION, SURVEY_VERSIONS,
   type SurveyAudience, type SurveyQuestion,
 } from "@/lib/surveyContent";
 import {
-  aggregateSurvey, filterSurveyRows, includesKeyword, isLongAnswer, roleOptions, summarizeSurvey,
+  aggregateSurvey, fallbackQuestions, filterSurveyRows, includesKeyword, isLongAnswer, roleOptions, summarizeSurvey,
   surveyVersionOf, wantsInterview, type OptionCount, type SurveyFilter, type SurveyRow,
 } from "@/lib/surveyModel";
 
@@ -27,12 +27,13 @@ const answerOf = (r: Row, id: string) => {
   return other ? `${show(r.answers[id])}(${show(other)})` : show(r.answers[id]);
 };
 const when = (t: number) => new Date(t).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" });
-const audienceLabel = (r: Row) => surveyAudienceLabels(surveyVersionOf(r))[r.audience as SurveyAudience];
+// 区分があるのは版4だけ(削除した版の回答には出さない)
+const audienceLabel = (r: Row) => (SURVEY_VERSIONS[surveyVersionOf(r)] ? SURVEY_AUDIENCE_LABELS[r.audience as SurveyAudience] : undefined);
 const label = (q: SurveyQuestion) => (q.no ? `${q.no} ${q.label}` : q.label);
 
 // 回答者の属性のラベル(所属の種類・役割・年間の件数)
 function profileChips(r: Row): string[] {
-  return (SURVEY_PROFILE_IDS[surveyVersionOf(r)] ?? []).filter((id) => r.answers[id] !== undefined).map((id) => answerOf(r, id));
+  return (SURVEY_PROFILE_IDS[surveyVersionOf(r)] ?? []).filter((id) => r.answers?.[id] !== undefined).map((id) => answerOf(r, id));
 }
 
 function Bar({ pct }: { pct: number }) {
@@ -49,11 +50,8 @@ function Distribution({ title, counts, answered }: { title: string; counts: Opti
       <h3 className="text-sm font-bold">{title}<span className="ml-2 text-xs font-normal opacity-70">回答 {answered} 件</span></h3>
       {answered === 0 ? <p className="text-xs opacity-70">回答なし</p> : (
         <ul className="space-y-1.5">
-          {counts.map((c, i) => (
+          {counts.map((c) => (
             <li key={c.option}>
-              {c.group !== counts[i - 1]?.group && (c.group
-                ? <h4 className="mb-1 mt-3 text-xs font-bold opacity-80">{c.group}</h4>
-                : i > 0 && <hr className="my-3 border-gray-300" />)}
               <div className="flex justify-between gap-2 text-sm"><span>{c.option}</span><span className="shrink-0">{c.count} 件({c.pct}%)</span></div>
               <Bar pct={c.pct} />
             </li>
@@ -103,7 +101,7 @@ function Interviewees({ rows }: { rows: Row[] }) {
 
 function Respondent({ r, questions, keyword, onDelete }: { r: Row; questions: readonly SurveyQuestion[]; keyword: string; onDelete: () => void }) {
   const profile = new Set(SURVEY_PROFILE_IDS[surveyVersionOf(r)] ?? []);
-  const body = questions.filter((q) => q.type !== "email" && q.type !== "contact" && q.id !== "interview" && !profile.has(q.id) && r.answers[q.id] !== undefined);
+  const body = questions.filter((q) => q.type !== "contact" && q.id !== "interview" && !profile.has(q.id) && r.answers?.[q.id] !== undefined);
   const contact = r.contact || r.email;
   const yes = wantsInterview(r);
   const long = isLongAnswer(body.map((q) => show(r.answers[q.id])));
@@ -115,7 +113,7 @@ function Respondent({ r, questions, keyword, onDelete }: { r: Row; questions: re
         {yes && <span className="rounded bg-ink px-2 py-0.5 text-xs font-bold text-paper">面談の希望あり</span>}
         {audienceLabel(r) && <span className={`${chip} font-bold`}>{audienceLabel(r)}</span>}
         {profileChips(r).map((c, i) => <span key={i} className={chip}>{c}</span>)}
-        {r.answers.interview === "いいえ" && <span className={chip}>面談 いいえ</span>}
+        {r.answers?.interview === "いいえ" && <span className={chip}>面談 いいえ</span>}
         <span className="ml-auto text-xs opacity-70">{when(r.createdAt)}</span>
       </div>
       {contact && (
@@ -153,15 +151,18 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
   const [deleteError, setDeleteError] = useState("");
 
   const version = f.version;
-  const questions = SURVEY_VERSIONS[version];
+  const defined = !!SURVEY_VERSIONS[version];
+  const inVersion = useMemo(() => rows.filter((r) => surveyVersionOf(r) === version), [rows, version]);
+  const questions = useMemo(() => SURVEY_VERSIONS[version] ?? fallbackQuestions(inVersion), [version, inVersion]);
+  // 定義のある版と、回答だけが残っている版
+  const versions = [...new Set([...Object.keys(SURVEY_VERSIONS).map(Number), ...rows.map(surveyVersionOf)])].sort((a, b) => b - a);
   const branched = questions.some((q) => q.audience); // 区分の絞り込みは、分岐のある版だけ
   const hasInterview = questions.some((q) => q.id === "interview");
-  const audienceLabels = surveyAudienceLabels(version);
+  const audienceLabels = SURVEY_AUDIENCE_LABELS;
   const keyword = f.keyword ?? "";
   const set = (patch: Partial<SurveyFilter>) => setF((prev) => ({ ...prev, ...patch }));
   const effective = useMemo<SurveyFilter>(() => ({ ...f, audience: branched ? f.audience : "", interview: hasInterview ? f.interview : "" }), [branched, hasInterview, f]);
 
-  const inVersion = useMemo(() => rows.filter((r) => surveyVersionOf(r) === version), [rows, version]);
   const filtered = useMemo(() => filterSurveyRows(rows, effective, questions), [rows, effective, questions]);
   const summary = useMemo(() => summarizeSurvey(filtered), [filtered]);
   const profileIds = SURVEY_PROFILE_IDS[version] ?? [];
@@ -171,11 +172,11 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
   // 「設問ごと」: プロフィール以外の質問。自由記述は回答のある設問だけを出し、ないものは末尾にまとめる
   const perQuestion = useMemo(() => {
     const stats = new Map(aggregateSurvey(filtered, questions).map((s) => [s.id, s]));
-    return questions.filter((q) => q.type !== "email" && q.type !== "contact" && !profileIds.includes(q.id)).map((q) => {
+    return questions.filter((q) => q.type !== "contact" && !profileIds.includes(q.id)).map((q) => {
       if (q.type === "text") {
         const items = filtered
-          .filter((r) => typeof r.answers[q.id] === "string" && (!keyword.trim() || includesKeyword(String(r.answers[q.id]), keyword)))
-          .map((r) => ({ r, value: String(r.answers[q.id]) }));
+          .filter((r) => r.answers?.[q.id] !== undefined && (!keyword.trim() || includesKeyword(show(r.answers[q.id]), keyword)))
+          .map((r) => ({ r, value: show(r.answers[q.id]) }));
         return { q, items, stat: undefined, answered: items.length };
       }
       const stat = stats.get(q.id);
@@ -223,7 +224,7 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
           ))}
         </dl>
         <div className="grid gap-2 md:grid-cols-3">
-          {profileStats.map((s) => s.kind === "choice" && <Distribution key={s.id} title={s.label} counts={s.counts} answered={s.answered} />)}
+          {profileStats.map((s) => <Distribution key={s.id} title={s.label} counts={s.counts} answered={s.answered} />)}
         </div>
       </section>
 
@@ -231,8 +232,8 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           <label className="text-xs font-bold">版
             <select value={version} onChange={(e) => set({ version: Number(e.target.value), role: "" })} className={control}>
-              {Object.keys(SURVEY_VERSIONS).map(Number).reverse().map((v) => (
-                <option key={v} value={v}>版{v}{v === SURVEY_VERSION ? "(現行)" : "(旧)"} {rows.filter((r) => surveyVersionOf(r) === v).length}件</option>
+              {versions.map((v) => (
+                <option key={v} value={v}>版{v}{v === SURVEY_VERSION ? "(現行)" : SURVEY_VERSIONS[v] ? "(旧)" : "(定義なし)"} {rows.filter((r) => surveyVersionOf(r) === v).length}件</option>
               ))}
             </select>
           </label>
@@ -282,15 +283,17 @@ export default function SurveyViewer({ rows, onDeleted }: { rows: Row[]; onDelet
         ))}
       </div>
 
+      {!defined && <p role="status" className="sb-card p-4 text-sm">版{version}は設問の定義なし。保存されている項目名と値を、そのまま表示します。</p>}
+
       {filtered.length === 0 && <p className="sb-card p-4">該当する回答はありません</p>}
 
       {filtered.length > 0 && tab === "question" && (
         <section className="space-y-5">
-          <p className="text-xs opacity-70">{profileIds.includes("q1") || profileIds.includes("org") ? "所属・" : ""}役割・年間の件数の分布は、上のまとめにあります。</p>
+          {defined && <p className="text-xs opacity-70">{profileIds.includes("q1") ? "所属・" : ""}役割・年間の件数の分布は、上のまとめにあります。</p>}
           {answeredQs.map(({ q, items, stat, answered }) => (
             <div key={q.id} className="space-y-2">
               <h3 className="text-base font-bold leading-snug">{label(q)}<span className="ml-2 text-xs font-normal opacity-70">回答 {answered} 件</span></h3>
-              {stat && <Distribution title={stat.kind === "scale" && stat.average !== null ? `集計(平均 ${stat.average}。1 = ${q.scaleLabels?.[0]}、5 = ${q.scaleLabels?.[1]})` : "集計"} counts={stat.counts} answered={stat.answered} />}
+              {stat && <Distribution title="集計" counts={stat.counts} answered={stat.answered} />}
               {q.type === "text" || items.length > 0 ? (
                 <ul className="space-y-2">
                   {items.map(({ r, value }) => (

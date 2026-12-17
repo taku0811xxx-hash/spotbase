@@ -362,7 +362,7 @@ try {
     await nextSlot();
     // (d) 0件(スマホ幅)
     await form(390, true);
-    await page.getByLabel("編集", { exact: true }).check();
+    await page.getByRole("radio", { name: "編集", exact: true }).check();
     await page.getByLabel("0件(現場に出ない)").check();
     await send(page);
     await shot(page, "sp-done");
@@ -386,10 +386,10 @@ try {
     }
     const limits = (await db.collection("contact_rate_limits").get()).docs.map((d) => d.id).filter((id) => id.startsWith("survey-"));
     if (limits.some((id) => /\d+\.\d+|@/.test(id))) throw new Error("カウンタの記録が想定と違います");
-    // 版1の回答(version なし)が、旧版として残って読めること
-    await db.collection("survey_responses").add({ answers: { work: ["報道"], role: "カメラマン", org: "フリーランス", pain: 4 }, email: "old@example.com", createdAt: Date.now() - DAY });
-    await db.collection("survey_responses").add({ version: 2, audience: "field", answers: { q1: "テレビ局", q2: "ディレクター", q3: "〜10件", result: "はい" }, createdAt: Date.now() - DAY });
-    await db.collection("survey_responses").add({ version: 7, audience: "field", answers: { q1: "制作会社", q2: "ディレクター", q3: "〜10件", use: "使ってみたい", use_reason: "スマホで見られることが決め手" }, createdAt: Date.now() - DAY });
+    // 版4の回答と、定義を削除した版(版1は version なし、版7)の回答
+    await db.collection("survey_responses").add({ answers: { work: ["報道"], role: "カメラマン" }, email: "old@example.com", createdAt: Date.now() - DAY });
+    await db.collection("survey_responses").add({ version: 4, audience: "manager", answers: { q1: "テレビ局", q2: "管理職・決済に関わる立場", q3: "〜10件", m1: "許可の期限切れに気づかなかった" }, createdAt: Date.now() - DAY });
+    await db.collection("survey_responses").add({ version: 7, audience: "field", answers: { q1: "制作会社", q2: "ディレクター", use_reason: "スマホで見られることが決め手" }, createdAt: Date.now() - DAY });
     // 回答を返すのは、運営者の組織の管理者だけ
     await getAuth().createUser({ uid: "photo-only", email: "photo-only@demo.example.com", password: PASSWORD, emailVerified: true }); // users なし(ここトレ!の会員)
     const token = async (name) => (await (await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
@@ -443,12 +443,23 @@ try {
         await view.getByText("表示中 1 件").waitFor();
         await view.getByRole("button", { name: "条件をリセット" }).click();
         // 版を切り替えると、その版の設問で表示する(版ごとに混ぜない)
-        await view.getByLabel("版").selectOption("7");
+        await view.getByLabel("版").selectOption("4");
         await view.getByRole("tab", { name: "設問ごと" }).click();
-        await view.getByRole("heading", { name: /使いたいと思いますか/ }).first().waitFor();
+        await view.getByRole("heading", { name: /B1 現場の運用で/ }).waitFor();
+        await view.getByText("許可の期限切れに気づかなかった").waitFor();
+        await view.getByLabel("回答者").selectOption("manager");
+        await view.getByText("表示中 1 件").waitFor();
+        await shot(view, `${size}-admin-v4`);
+        await view.getByRole("tab", { name: "回答者ごと" }).click();
+        await view.getByRole("article").getByText("決済管理者").waitFor();
+        await view.getByRole("button", { name: "条件をリセット" }).click();
+        // 定義を削除した版は「定義なし」で、落ちずに表示する
+        await view.getByLabel("版").selectOption("7");
+        await view.getByText("版7は設問の定義なし").waitFor();
         await view.getByText("スマホで見られることが決め手").waitFor();
-        await view.getByLabel("版").selectOption("2");
-        await view.getByText("結果の共有を希望しますか").first().waitFor();
+        await view.getByRole("tab", { name: "設問ごと" }).click();
+        await view.getByRole("heading", { name: /use_reason/ }).waitFor();
+        await shot(view, `${size}-admin-undefined`);
         await view.getByLabel("版").selectOption("1");
         await view.getByRole("tab", { name: "回答者ごと" }).click();
         await view.getByText("old@example.com").waitFor();
@@ -502,22 +513,6 @@ try {
     const again = await fetch(`${BASE}/api/admin/surveys/${logs[0].responseId}`, { method: "DELETE", headers: { Authorization: `Bearer ${await token("admin")}` } });
     if (again.status !== 404) throw new Error(`削除済みのIDの扱いが想定と違います: ${again.status}`);
     console.log("回答の削除: OK");
-    // 外した選択肢の値が保存されている版5の回答も、そのまま表示・集計する
-    await db.collection("survey_responses").add({ version: 5, audience: "field", answers: { q1: "制作会社", q2: "ディレクター", q3: "〜10件", f1: ["車のルート・到着時間", "通信", "電源"] }, createdAt: Date.now() });
-    for (const [size, width] of [["pc", 1440], ["sp", 390]]) {
-      const view = await open({ width, height: 844 }, { scale: 1, login: null });
-      await view.goto(`${BASE}/admin/surveys`);
-      await view.fill('input[type="email"]', "admin@demo.example.com");
-      await view.fill('input[type="password"]', PASSWORD);
-      await view.click('button[type="submit"]');
-      await view.getByLabel("版").selectOption("5");
-      await view.getByText("以前の選択肢").waitFor();
-      await view.getByText("車のルート・到着時間", { exact: true }).waitFor();
-      await shot(view, `${size}-admin-retired`);
-      await view.getByRole("tab", { name: "回答者ごと" }).click();
-      await view.getByText("車のルート・到着時間、通信、電源").waitFor();
-    }
-    console.log("以前の選択肢の表示: OK");
     console.log("アンケートの通し確認: OK");
   }
 } finally {
