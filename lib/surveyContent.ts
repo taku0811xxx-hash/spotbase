@@ -15,6 +15,7 @@ export type SurveyQuestion = {
   otherOption?: string; // single / multi: この選択肢を選ぶと自由記述欄を出す(回答は `${id}_other`)
   optionGroups?: readonly { title?: string; options: readonly string[] }[]; // 見出しを付けて出す(見出しは保存しない)
   exclusiveOption?: string; // multi: この選択肢は、ほかと同時に選べない
+  maxSelections?: number; // multi: 選べる数の上限
   retiredOptions?: readonly string[]; // 同じ版のまま外した選択肢。新しい回答では受け付けず、保存済みの回答の集計には出す
   audience?: SurveyAudience; // この区分の人にだけ出す。無ければ全員
   afterBranch?: boolean; // 全員向けだが、区分が決まる(役割を選ぶ)まで出さない
@@ -164,16 +165,37 @@ const QUESTIONS_V7: readonly SurveyQuestion[] = QUESTIONS_V6.map((q) => {
   return ENDING_IDS_V7.includes(q.id) ? { ...q, afterBranch: true } : q;
 });
 
-export const SURVEY_VERSION = 7; // 現行の版
-export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4, 5: QUESTIONS_V5, 6: QUESTIONS_V6, 7: QUESTIONS_V7 };
+// 版8: 現場の課題の棚卸しを中心にした短い構成。分岐はなく、全員に同じ質問を最初から出す。
+// 役割(q2)・件数(q3)・面談(interview, contact)は版7と同じ文言と選択肢。番号は画面の並び順なので、質問IDとは一致しない。
+const fromV7 = (id: string, patch: Partial<SurveyQuestion>): SurveyQuestion =>
+  ({ ...QUESTIONS_V7.find((q) => q.id === id)!, afterBranch: undefined, ...patch });
+const STAGES_V8 = ["事前準備・情報収集", "移動・現場への到着", "現場での取材・撮影", "現場での連絡・共有", "撤収・事後処理(素材の整理、報告など)", "その他・特にない"];
+const QUESTIONS_V8: readonly SurveyQuestion[] = [
+  fromV7("q2", { no: "Q1" }),
+  fromV7("q3", { no: "Q2" }),
+  { id: "s1", no: "Q3", type: "multi", required: false, options: STAGES_V8, maxSelections: 2, exclusiveOption: "その他・特にない",
+    label: "現場の流れのうち、あなた(または周りの人)が困りやすい段階はどこですか(最大2つまで)" },
+  { id: "s2", no: "Q4", type: "text", required: false, maxLength: 1000, label: "その段階で、具体的にどんなことに困りますか" },
+  { id: "s3", no: "Q5", type: "multi", required: false, exclusiveOption: "特になし",
+    options: ["LINE", "メール", "紙", "Excel・スプレッドシート", "口頭", "社内システム", "その他", "特になし"],
+    label: "現場の情報を、いまどうやって共有していますか(複数選択可)" },
+  { id: "s4", no: "Q6", type: "text", required: false, maxLength: 1000, label: "最近の現場で、想定外だったことやヒヤッとしたことがあれば教えてください" },
+  { id: "s5", no: "Q7", type: "text", required: false, maxLength: 1000,
+    label: "業務の中で、「こうなったらいいな」「ここが改善されれば楽なのに」と思うことがあれば教えてください(現場に限らず、業務全体で構いません)" },
+  fromV7("interview", { no: "Q8" }),
+  fromV7("contact", {}),
+];
+
+export const SURVEY_VERSION = 8; // 現行の版
+export const SURVEY_VERSIONS: Record<number, readonly SurveyQuestion[]> = { 1: QUESTIONS_V1, 2: QUESTIONS_V2, 3: QUESTIONS_V3, 4: QUESTIONS_V4, 5: QUESTIONS_V5, 6: QUESTIONS_V6, 7: QUESTIONS_V7, 8: QUESTIONS_V8 };
 export const SURVEY_QUESTIONS = SURVEY_VERSIONS[SURVEY_VERSION];
 
 // 回答者の属性を表す質問(閲覧画面のまとめの分布と、回答に添えるラベル)
-export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"], 5: ["q1", "q2", "q3"], 6: ["q1", "q2", "q3"], 7: ["q1", "q2", "q3"] };
+export const SURVEY_PROFILE_IDS: Record<number, readonly string[]> = { 1: ["org", "role", "work"], 2: ["q1", "q2", "q3"], 3: ["q1", "q2", "q3"], 4: ["q1", "q2", "q3"], 5: ["q1", "q2", "q3"], 6: ["q1", "q2", "q3"], 7: ["q1", "q2", "q3"], 8: ["q2", "q3"] };
 
 export const SURVEY_TITLE = "制作の現場についてのアンケート";
 export const SURVEY_INTRO = [
-  "制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は5分前後です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。",
+  "制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間の目安は約5分です。必須は2問だけで、ほかは任意です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。",
   "私自身、放送局で番組制作に携わっていました。そのときに困ったこと、大変だったことを解決できるツールを目指して、開発を進めています。現場の皆さんの困りごとを伺い、より使いやすいものにしていきたいと考えています。",
 ];
 

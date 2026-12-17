@@ -161,7 +161,7 @@ test("版3: 削除した「結果の共有」は送られても保存しない",
 });
 
 test("冒頭の説明文", () => {
-  assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間は5分前後です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。必須の3問以外は、答えられるものだけで構いません。", "私自身、放送局で番組制作に携わっていました。そのときに困ったこと、大変だったことを解決できるツールを目指して、開発を進めています。現場の皆さんの困りごとを伺い、より使いやすいものにしていきたいと考えています。"]);
+  assert.deepEqual(SURVEY_INTRO, ["制作の現場で、どんな課題やトラブルがあるかを教えてください。所要時間の目安は約5分です。必須は2問だけで、ほかは任意です。会社名・個人名は記載不要で、結果は統計やまとめた形でのみ使い、個別の回答を外部に出すことはありません。", "私自身、放送局で番組制作に携わっていました。そのときに困ったこと、大変だったことを解決できるツールを目指して、開発を進めています。現場の皆さんの困りごとを伺い、より使いやすいものにしていきたいと考えています。"]);
 });
 
 test("版4: 担当者向けの設問・最後の設問は版3のまま。管理者向けだけ差し替わる", () => {
@@ -384,13 +384,12 @@ test("役割の絞り込み: 版の選択肢と、リストに無い値も出る
   assert.deepEqual(filterSurveyRows([{ id: 9, answers: { role: "カメラマン" } }], { version: 1, role: "カメラマン" }).map((r) => r.id), [9]);
 });
 
-// ---- 版7(現行) ----
+// ---- 版7 ----
 const V7 = SURVEY_VERSIONS[7];
 const p7 = (answers) => parseSurvey({ answers }, V7, { branch: SURVEY_BRANCH });
 const ids7 = (answers) => visibleQuestions(answers, V7, SURVEY_BRANCH).map((q) => q.id).join();
 
-test("版7が現行。役割に「編集」。補足と分岐", () => {
-  assert.equal(SURVEY_VERSION, 7);
+test("版7: 役割に「編集」。補足と分岐", () => {
   const q2 = V7.find((q) => q.id === "q2");
   assert.deepEqual(q2.options, ["ディレクター", "記者", "アナウンサー", "技術", "編集", "管理職", "その他"]);
   assert.equal(q2.optionHints["技術"], "カメラ・音声・中継など");
@@ -415,4 +414,84 @@ test("版7: 「最後に」の設問は、役割を選ぶと役割別の質問�
   assert.match(ids6({}), /,use,use_reason,interview$/);
   assert.equal(p7(base5).ok, true); // 必須は最初の3問だけ
   assert.equal(p7({ q1: "制作会社", q3: "わからない", use: "ぜひ使いたい" }).ok, false);
+});
+
+// ---- 版8(現行) ----
+const V8 = SURVEY_VERSIONS[8];
+const base8 = { q2: "記者", q3: "11〜50件" };
+const p8 = (answers) => parseSurvey({ answers }, V8, { branch: SURVEY_BRANCH });
+const ids8 = (answers) => visibleQuestions(answers, V8, SURVEY_BRANCH).map((q) => q.id).join();
+const s1 = V8.find((q) => q.id === "s1");
+
+test("版8が現行。質問の形と順番。分岐と後出しはない", () => {
+  assert.equal(SURVEY_VERSION, 8);
+  assert.deepEqual(V8.map((q) => [q.id, q.no, q.type, q.required]), [
+    ["q2", "Q1", "single", true], ["q3", "Q2", "single", true], ["s1", "Q3", "multi", false], ["s2", "Q4", "text", false],
+    ["s3", "Q5", "multi", false], ["s4", "Q6", "text", false], ["s5", "Q7", "text", false], ["interview", "Q8", "single", false],
+    ["contact", undefined, "contact", false],
+  ]);
+  assert.ok(V8.every((q) => !q.audience && !q.afterBranch));
+  assert.ok(V8.filter((q) => q.type === "text").every((q) => q.maxLength === 1000));
+  assert.equal(ids8({}), "q2,q3,s1,s2,s3,s4,s5,interview");
+  assert.equal(ids8({ q2: "管理職", interview: "はい" }), "q2,q3,s1,s2,s3,s4,s5,interview,contact");
+  const oldIds = new Set([1, 2, 3, 4, 5, 6, 7].flatMap((v) => SURVEY_VERSIONS[v].map((q) => q.id)));
+  for (const id of ["s1", "s2", "s3", "s4", "s5"]) assert.equal(oldIds.has(id), false, id);
+  const V7 = SURVEY_VERSIONS[7];
+  for (const id of ["q2", "q3", "interview", "contact"]) {
+    const strip = ({ no, afterBranch, ...q }) => q;
+    assert.deepEqual(strip(V8.find((q) => q.id === id)), strip(V7.find((q) => q.id === id)), id);
+  }
+});
+
+test("版8: 必須2問だけで通り、区分は持たない", () => {
+  assert.deepEqual(p8(base8).data, { answers: base8 });
+  assert.deepEqual(p8({ ...base8, q2: "管理職", q3: "0件(現場に出ない)" }).data, { answers: { q2: "管理職", q3: "0件(現場に出ない)" } });
+  for (const k of ["q2", "q3"]) assert.equal(p8({ ...base8, [k]: "" }).ok, false, k);
+});
+
+test("版8: 全項目の保存の形", () => {
+  const r = p8({ ...base8, s1: ["現場での連絡・共有", "事前準備・情報収集"], s2: " 駐車場 ", s3: ["口頭", "LINE"], s4: "a\r\nb", s5: "自動化", interview: "はい", contact: " a@example.com " });
+  assert.deepEqual(r.data, {
+    answers: { ...base8, s1: ["事前準備・情報収集", "現場での連絡・共有"], s2: "駐車場", s3: ["LINE", "口頭"], s4: "a\nb", s5: "自動化", interview: "はい" },
+    contact: "a@example.com",
+  });
+  for (const patch of [{ q1: "制作会社" }, { s2: "あ".repeat(1001) }, { s3: ["FAX"] }, { contact: "a@example.com" }, { interview: "いいえ", contact: "x" }, { interview: "はい", contact: "a\nb" }]) {
+    const res = p8({ ...base8, ...patch });
+    if ("q1" in patch) assert.equal("q1" in res.data.answers, false); // この版に無い項目は保存しない
+    else assert.equal(res.ok, false, JSON.stringify(patch).slice(0, 80));
+  }
+});
+
+test("版8: 段階は2つまで。「その他・特にない」と「特になし」は排他", () => {
+  const [a, b, c] = s1.options;
+  assert.equal(p8({ ...base8, s1: [a, b] }).ok, true);
+  assert.equal(p8({ ...base8, s1: [a, b, c] }).ok, false);
+  assert.equal(p8({ ...base8, s1: [a, "その他・特にない"] }).ok, false);
+  assert.equal(p8({ ...base8, s3: ["LINE", "特になし"] }).ok, false);
+  assert.equal(p8({ ...base8, s3: ["特になし"] }).ok, true);
+  const t = (cur, o) => toggleOption(cur, o, s1.exclusiveOption, s1.maxSelections);
+  assert.deepEqual(t([a, b], c), [a, b]);
+  assert.deepEqual(t([a, b], a), [b]);
+  assert.deepEqual(t([b], c), [b, c]);
+  assert.deepEqual(t([a, b], "その他・特にない"), ["その他・特にない"]);
+  assert.deepEqual(t(["その他・特にない"], a), [a]);
+  assert.deepEqual(toggleOption(["LINE", "メール"], "特になし", "特になし"), ["特になし"]);
+});
+
+test("版8: 集計と絞り込みは版ごと。版7の回答と混ぜない", () => {
+  const rows = [
+    { id: 1, version: 8, createdAt: 2, answers: { ...base8, s1: [s1.options[0]], s3: ["LINE", "紙"], s2: "電源", interview: "はい" } },
+    { id: 2, version: 8, createdAt: 1, answers: { ...base8, q2: "技術", s3: ["LINE"] } },
+    { id: 3, version: 7, createdAt: 3, audience: "field", answers: { q1: "制作会社", q2: "記者", q3: "〜10件" } },
+  ];
+  const v8 = filterSurveyRows(rows, { version: 8 }, V8);
+  const s = Object.fromEntries(aggregateSurvey(v8, V8).map((x) => [x.id, x]));
+  assert.deepEqual(Object.keys(s), ["q2", "q3", "s1", "s3", "interview"]);
+  assert.equal(s.q2.answered, 2);
+  assert.equal(s.s3.counts.find((x) => x.option === "LINE").count, 2);
+  assert.equal(s.s3.counts.find((x) => x.option === "紙").pct, 50);
+  assert.deepEqual(filterSurveyRows(rows, { version: 8, interview: "yes" }, V8).map((r) => r.id), [1]);
+  assert.deepEqual(filterSurveyRows(rows, { version: 8, keyword: "電源" }, V8).map((r) => r.id), [1]);
+  assert.deepEqual(roleOptions(v8, V8), V8[0].options);
+  assert.deepEqual(filterSurveyRows(rows, { version: 7 }).map((r) => r.id), [3]);
 });
