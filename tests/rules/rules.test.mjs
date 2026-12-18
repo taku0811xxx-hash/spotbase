@@ -214,6 +214,33 @@ for (const uid of NO_ORG_USERS) {
   });
 }
 
+// ================= ここトレ！: 撮影ポイント(shot)・おすすめ時間帯・季節の任意フィールド =================
+// 追加したのは photo_spots ドキュメントの任意フィールドだけ。ルールは所有者・公開範囲しか見ないので、
+// ルールの変更は不要であることを確認する(本人は付けて作成・更新できる。他人は更新できない。非公開は読めない)。
+test("photo_spots: shot / bestTime / bestMonths 付きの作成・更新が通り、他人は更新できない", async () => {
+  const doc = {
+    postedBy: "alice", visibility: "public", lat: 35.1, lng: 139.2, name: "t",
+    shot: { position: { lat: 35.1, lng: 139.19 }, bearing: 80, focalLength35mm: 24, fovHorizontalDeg: 73.7, note: "橋の北側" },
+    bestTime: { start: "16:00", end: "17:30" }, bestMonths: [10, 11],
+  };
+  const a = env.authenticatedContext("alice").firestore();
+  await assertSucceeds(a.doc("photo_spots/shot1").set(doc));
+  await assertSucceeds(a.doc("photo_spots/shot1").update({ shot: { bearing: 90 }, bestMonths: [12] }));
+  // 公開の投稿は、他人・未ログインでも読める(shot 付きでも変わらない)
+  await assertSucceeds(env.authenticatedContext("bob").firestore().doc("photo_spots/shot1").get());
+  await assertSucceeds(env.unauthenticatedContext().firestore().doc("photo_spots/shot1").get());
+  // 他人は更新・削除できない
+  await assertFails(env.authenticatedContext("bob").firestore().doc("photo_spots/shot1").update({ shot: { bearing: 1 } }));
+  await assertFails(env.authenticatedContext("bob").firestore().doc("photo_spots/shot1").delete());
+  // 他人の名義では作成できない
+  await assertFails(env.authenticatedContext("bob").firestore().doc("photo_spots/shot2").set(doc));
+  // 非公開の投稿は、shot 付きでも本人以外は読めない
+  await assertSucceeds(a.doc("photo_spots/shot3").set({ ...doc, visibility: "private" }));
+  await assertFails(env.authenticatedContext("bob").firestore().doc("photo_spots/shot3").get());
+  await assertFails(env.unauthenticatedContext().firestore().doc("photo_spots/shot3").get());
+  await assertSucceeds(a.doc("photo_spots/shot3").get());
+});
+
 // ================= 同じ組織のユーザーの正常な操作 =================
 test("組織あり: クルー位置送信(user_locations)・オフライン更新・履歴(location_histories)が通る", async () => {
   const db = env.authenticatedContext("alice").firestore();

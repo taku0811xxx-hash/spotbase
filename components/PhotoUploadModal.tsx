@@ -13,7 +13,9 @@ import {
 import { createPhotoSpot } from "@/lib/photoSpots";
 import type { PhotoSpotTimeOfDay, PhotoSpotVisibility } from "@/lib/types/photoSpot";
 import { geocodeQueryPoi, reverseGeocodePoi, type PoiGeocodeResult } from "@/lib/geocode";
-import { parseExif } from "@/lib/exifParser";
+import { parseExif, type ParsedExif } from "@/lib/exifParser";
+import PhotoShotEditor from "@/components/PhotoShotEditor";
+import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, type ShotAuto, type ShotDraft } from "@/lib/photoShot";
 import { useAuth } from "@/components/AuthProvider";
 import { Capacitor } from "@capacitor/core";
 import { pickPhotosFromLibrary } from "@/lib/nativePhotoPicker";
@@ -139,6 +141,11 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   const replaceOnNextPickRef = useRef(false);
 
   const [description, setDescription] = useState("");
+  // 撮影ポイント(shot)。代表(1枚目)の写真の EXIF から自動入力し、投稿者が確認した内容だけ保存する
+  const [shotParsed, setShotParsed] = useState<ParsedExif | null>(null); // 1枚目の写真の EXIF
+  const [shotSeed, setShotSeed] = useState<{ draft: ShotDraft; auto: ShotAuto } | null>(null); // 編集の初期値
+  const [shotOpen, setShotOpen] = useState(false);
+  const [shotConfirmed, setShotConfirmed] = useState<ShotDraft | null>(null);
 
   const [addressResults, setAddressResults] = useState<PoiGeocodeResult[]>([]);
   const [searchingAddress, setSearchingAddress] = useState(false);
@@ -186,10 +193,18 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
     // 新しく追加した写真(の先頭)をファーストビューに表示する
     setCurrentIndex(startIndex);
 
+    // 1枚目の写真が変わる(置き換え)ときは、撮影ポイントの下書きも捨てる
+    if (startIndex === 0) {
+      setShotParsed(null);
+      setShotSeed(null);
+      setShotOpen(false);
+      setShotConfirmed(null);
+    }
     await Promise.all(
       imageFiles.map(async (file, offset) => {
         const targetIndex = startIndex + offset;
         const parsed = await parseExif(file);
+        if (targetIndex === 0) setShotParsed(parsed);
         setPhotos((prev) =>
           prev.map((p, i) => {
             if (i !== targetIndex) return p;
@@ -370,6 +385,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
         // 固定文言は表示しない)。
         name: photos[0].data.locationName.trim(),
         description: description.trim() || undefined,
+        // 投稿者が「この内容にする」で確認した撮影ポイントだけを保存する
+        shot: shotConfirmed ? draftToShot(shotConfirmed) : undefined,
         visibility,
         // 写真ごとの位置情報・メモ・周辺情報・撮影条件をそれぞれ個別に紐付けて保存する
         photos: photos.map((p) => ({
@@ -799,6 +816,81 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   placeholder="駐車場・飲食店・トイレの有無・徒歩アクセスなど"
                   className="w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm"
                 />
+              </div>
+
+              {/* 6. 撮影ポイント(任意。同じように撮るための情報。EXIF から自動入力して確認する) */}
+              <div>
+                <label className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-xs font-bold mr-1.5">
+                    6
+                  </span>
+                  撮影ポイント(任意){photos.length > 1 ? "(1枚目の写真)" : ""}
+                </label>
+                {shotOpen && photos[0]?.data.position ? (
+                  <PhotoShotEditor
+                    spot={photos[0].data.position}
+                    initial={shotSeed!.draft}
+                    auto={shotSeed!.auto}
+                    onConfirm={(draft) => {
+                      setShotConfirmed(draftToShot(draft) ? draft : null);
+                      setShotOpen(false);
+                    }}
+                    onSkip={() => {
+                      setShotConfirmed(null);
+                      setShotOpen(false);
+                    }}
+                  />
+                ) : shotConfirmed ? (
+                  <div className="rounded-photo-control border border-photo-line bg-photo-surface-sub p-3 text-sm text-photo-body">
+                    <p className="font-semibold">撮影ポイントを追加します</p>
+                    <p className="text-xs text-photo-muted mt-1">
+                      {[
+                        shotConfirmed.position ? "撮影位置あり" : null,
+                        shotConfirmed.bearing !== null && shotConfirmed.position ? `向き ${compassLabel(shotConfirmed.bearing)}` : null,
+                        shotConfirmed.focalLength35mm
+                          ? `35mm換算 ${shotConfirmed.focalLength35mm}mm${fovFromFocal35(Number(shotConfirmed.focalLength35mm)) ? `(画角 約${fovFromFocal35(Number(shotConfirmed.focalLength35mm))}°)` : ""}`
+                          : shotConfirmed.focalLengthMm
+                            ? `${shotConfirmed.focalLengthMm}mm`
+                            : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" ・ ")}
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={() => setShotOpen(true)} className="min-h-11 px-3 rounded-photo-control border border-photo-line-strong text-xs">
+                        編集する
+                      </button>
+                      <button type="button" onClick={() => setShotConfirmed(null)} className="min-h-11 px-3 rounded-photo-control text-xs text-photo-muted">
+                        使わない
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-photo-control border border-photo-line bg-photo-surface-sub p-3">
+                    <p className="text-xs text-photo-muted">
+                      どこから・どの向き・何mmで撮ったかを残すと、ほかの人が同じように撮れます。
+                      {shotParsed && (shotParsed.position || shotParsed.focalLength35mm || shotParsed.bearing !== undefined)
+                        ? "写真から読み取れた値を入れて、確認できます。"
+                        : "この写真からは撮影情報を読み取れなかったので、地図で位置を指定できます。"}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={!photos[0]?.data.position || photos[0].exifChecking}
+                      onClick={() => {
+                        const spotPos = photos[0].data.position;
+                        if (!spotPos) return;
+                        setShotSeed(draftFromExif(shotParsed ?? {}, spotPos));
+                        setShotOpen(true);
+                      }}
+                      className="mt-2 min-h-11 px-4 rounded-photo-control border border-photo-accent-line text-photo-accent text-sm font-semibold disabled:opacity-50"
+                    >
+                      撮影ポイントを確認する
+                    </button>
+                    {!photos[0]?.data.position && (
+                      <p className="text-photo-caption text-photo-faint mt-1">先に、撮影場所(地図)を設定してください</p>
+                    )}
+                  </div>
+                )}
               </div>
             </>
           )}

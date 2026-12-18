@@ -1,6 +1,7 @@
 // 「ここトレ！」撮影ポイント(shot)の計算と検査。外部に依存しない純粋な関数だけを置く
 // (単体テスト: tests/unit/photoShot.test.mjs)。
 import type { PhotoSpotShot } from "./types/photoSpot";
+import type { ParsedExif } from "./exifParser";
 
 const RAD = Math.PI / 180;
 const EARTH_RADIUS_M = 6371008.8;
@@ -105,4 +106,112 @@ export function sanitizeShot(raw: unknown): PhotoSpotShot | undefined {
     if (note) out.note = note;
   }
   return Object.keys(out).length > 0 ? out : undefined;
+}
+
+// ---- 投稿フォームでの下書き(EXIF からの自動入力と、保存用の shot への変換) ----
+type LatLng = { lat: number; lng: number };
+
+export type ShotDraft = {
+  position: LatLng | null;
+  bearing: number | null;
+  focalLengthMm: string;
+  focalLength35mm: string;
+  aperture: string;
+  shutter: string;
+  iso: string;
+  note: string;
+};
+
+// 自動で入れた項目(画面に「自動」を出す対象)。向きは、由来(EXIF / スポットの方向)も持つ。
+export type ShotAuto = {
+  position: boolean;
+  bearing: "exif" | "spot" | null;
+  focalLengthMm: boolean;
+  focalLength35mm: boolean;
+  aperture: boolean;
+  shutter: boolean;
+  iso: boolean;
+};
+
+export const EMPTY_SHOT_DRAFT: ShotDraft = {
+  position: null,
+  bearing: null,
+  focalLengthMm: "",
+  focalLength35mm: "",
+  aperture: "",
+  shutter: "",
+  iso: "",
+  note: "",
+};
+
+const metersBetween = (a: LatLng, b: LatLng) => {
+  const dLat = (a.lat - b.lat) * 111_000;
+  const dLng = (a.lng - b.lng) * 111_000 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+};
+
+// 撮影位置から見たスポットの方向。位置がほぼ同じ(5m未満)なら方向は決まらないので null
+export function bearingToSpot(position: LatLng | null, spot: LatLng | null): number | null {
+  if (!position || !spot || metersBetween(position, spot) < 5) return null;
+  return Math.round(bearingBetween(position, spot)) % 360;
+}
+
+// EXIF から下書きを作る。
+//  位置: EXIF の GPS(無ければ未設定。地図にピンを置いてもらう)
+//  向き: EXIF の GPSImgDirection、無ければ撮影位置からスポットへの方向
+//  画角は入力させない(35mm換算の焦点距離から計算する。保存時・表示時)
+export function draftFromExif(parsed: ParsedExif, spot: LatLng | null): { draft: ShotDraft; auto: ShotAuto } {
+  const position = parsed.position ?? null;
+  let bearing: number | null = null;
+  let bearingSrc: ShotAuto["bearing"] = null;
+  if (parsed.bearing !== undefined) {
+    bearing = parsed.bearing;
+    bearingSrc = "exif";
+  } else {
+    const toSpot = bearingToSpot(position, spot);
+    if (toSpot !== null) {
+      bearing = toSpot;
+      bearingSrc = "spot";
+    }
+  }
+  const draft: ShotDraft = {
+    position,
+    bearing,
+    focalLengthMm: parsed.focalLengthMm !== undefined ? String(parsed.focalLengthMm) : "",
+    focalLength35mm: parsed.focalLength35mm !== undefined ? String(parsed.focalLength35mm) : "",
+    aperture: parsed.fNumber !== undefined ? String(parsed.fNumber) : "",
+    shutter: parsed.exposureTime ?? "",
+    iso: parsed.iso !== undefined ? String(parsed.iso) : "",
+    note: "",
+  };
+  const auto: ShotAuto = {
+    position: position !== null,
+    bearing: bearingSrc,
+    focalLengthMm: draft.focalLengthMm !== "",
+    focalLength35mm: draft.focalLength35mm !== "",
+    aperture: draft.aperture !== "",
+    shutter: draft.shutter !== "",
+    iso: draft.iso !== "",
+  };
+  return { draft, auto };
+}
+
+const num = (s: string) => {
+  const n = Number(s.trim().replace(/^f\/?/i, ""));
+  return s.trim() !== "" && Number.isFinite(n) ? n : undefined;
+};
+
+// 下書き → 保存用の shot(検査済み)。有効な項目が無ければ undefined。
+// 位置は、投稿者が確認した下書きの値だけが入る(EXIF の生の値をそのまま保存する経路は無い)。
+export function draftToShot(draft: ShotDraft): PhotoSpotShot | undefined {
+  return sanitizeShot({
+    position: draft.position ?? undefined,
+    bearing: draft.position && draft.bearing !== null ? draft.bearing : undefined,
+    focalLengthMm: num(draft.focalLengthMm),
+    focalLength35mm: num(draft.focalLength35mm),
+    aperture: num(draft.aperture),
+    shutter: draft.shutter.trim() || undefined,
+    iso: num(draft.iso),
+    note: draft.note,
+  });
 }

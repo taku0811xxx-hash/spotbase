@@ -21,13 +21,18 @@ import {
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { auth, db, storage } from "./firebase";
 import { compressImage } from "./imageCompression";
+import { assertNoImageMetadata } from "./exifGuard";
+import { sanitizeShot } from "./photoShot";
+import { sanitizeBestTime, sanitizeMonths } from "./photoBestTime";
 import type {
   PhotoSpot,
   PhotoSpotCameraGear,
   PhotoSpotEquipmentTag,
   PhotoSpotExif,
   PhotoSpotLicenseType,
+  PhotoSpotBestTime,
   PhotoSpotPhotoItem,
+  PhotoSpotShot,
   PhotoSpotSubjectTag,
   PhotoSpotVisibility,
 } from "./types/photoSpot";
@@ -64,6 +69,9 @@ export type NewPhotoSpotInput = {
   accessNote?: string;
   subjectTags?: PhotoSpotSubjectTag[];
   equipmentTags?: PhotoSpotEquipmentTag[];
+  shot?: PhotoSpotShot; // 撮影ポイント(任意。代表=先頭の写真に対応。投稿者が確認した値だけ)
+  bestTime?: PhotoSpotBestTime; // おすすめ時間帯(任意)
+  bestMonths?: number[]; // おすすめの季節(1〜12。任意)
   isFree?: boolean; // 無料ダウンロードを許可するか
   allowCommercial?: boolean; // 商用利用を許可するか
   postedBy: string; // 投稿者のuid(photo_users)。firestore.rulesの本人判定に使う
@@ -109,6 +117,8 @@ async function uploadPhotoSpotPhotos(uid: string, spotId: string, files: File[])
       if (compressedResult.file.size === 0) {
         throw new Error(`圧縮後の画像データが空です(${file.name})`);
       }
+      // 位置情報などの撮影データが残っていないことを、送る直前に確かめる(残っていれば中止)
+      await assertNoImageMetadata(compressedResult.file, file.name);
       const storageRef = ref(
         storage,
         `photo_posts/${uid}/${spotId}/${Date.now()}-${i}-${compressedResult.file.name}`
@@ -192,6 +202,10 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
   // 既存箇所向けの後方互換フィールド)。addressは正式住所が取れていればそれを、
   // 無ければ場所名(施設名等)をそのまま使う。
   const primary = photos[0];
+  // 撮影ポイント・おすすめ時間帯・季節は、保存の前に検査して整える(不正な値は捨てる)
+  const shot = sanitizeShot(input.shot);
+  const bestTime = sanitizeBestTime(input.bestTime);
+  const bestMonths = sanitizeMonths(input.bestMonths);
 
   try {
     await setDoc(spotRef, {
@@ -205,6 +219,9 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
       visibility: input.visibility,
       ...(primary.cameraGear ? { cameraGear: primary.cameraGear } : {}),
       ...(primary.exif ? { exif: primary.exif } : {}),
+      ...(shot ? { shot } : {}),
+      ...(bestTime ? { bestTime } : {}),
+      ...(bestMonths ? { bestMonths } : {}),
       accessNote: input.accessNote ?? "",
       subjectTags: input.subjectTags ?? [],
       equipmentTags: input.equipmentTags ?? [],
