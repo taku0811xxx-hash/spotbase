@@ -201,7 +201,7 @@ export default function LoginPage() {
   // photo: 下部ナビは出さず、ヘッダーからホーム(/)へ戻れるようにする
   if (APP_MODE === "photo") {
     return (
-      <div className="min-h-screen bg-photo-surface-sub flex flex-col">
+      <div className="min-h-dvh bg-photo-surface-sub flex flex-col">
         <PhotoHeader backHref="/" />
         <div className="flex-1 flex items-center justify-center p-4">{card}</div>
       </div>

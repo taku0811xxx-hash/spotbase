@@ -33,7 +33,7 @@ export default function SupportPage() {
     "photo-input";
 
   return (
-    <div className="min-h-screen bg-photo-surface-sub">
+    <div className="min-h-dvh bg-photo-surface-sub">
       <div className="max-w-xl mx-auto px-4 py-8 space-y-6">
         <h1 className="text-xl font-bold text-photo-ink">ここトレ！ サポート・お問い合わせ</h1>
         <p className="text-sm text-photo-body leading-relaxed">

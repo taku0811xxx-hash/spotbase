@@ -421,7 +421,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
       dismissible={false}
       size="lg"
       overlayClassName="p-4 overflow-x-hidden"
-      panelClassName="max-h-[90vh] overflow-y-auto overflow-x-hidden shadow-photo-modal"
+      panelClassName="max-h-[90dvh] overflow-y-auto overflow-x-hidden shadow-photo-modal"
     >
         <div className="sticky top-0 bg-photo-surface border-b border-photo-line-soft px-5 py-4 flex items-center justify-between rounded-t-photo-sheet">
           <h2 className="text-lg font-bold text-photo-ink">写真を投稿</h2>

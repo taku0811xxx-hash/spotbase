@@ -62,7 +62,7 @@ export default function PhotoNearbyInfoSheet({ spot, photo, onClose, onSaved }: 
       nested
       placement="sheet"
       size="md"
-      panelClassName="max-h-[85vh] overflow-y-auto shadow-photo-modal"
+      panelClassName="max-h-[85dvh] overflow-y-auto shadow-photo-modal"
     >
         <div className="sticky top-0 bg-photo-surface border-b border-photo-line-soft px-5 py-4 flex items-center justify-between rounded-t-photo-sheet">
           <h2 className="text-base font-bold text-photo-ink">周辺情報を追加・編集</h2>

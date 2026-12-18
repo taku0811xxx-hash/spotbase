@@ -112,7 +112,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
       dismissible={false}
       size="xl"
       overlayClassName="p-4"
-      panelClassName="max-h-[90vh] overflow-y-auto shadow-photo-modal"
+      panelClassName="max-h-[90dvh] overflow-y-auto shadow-photo-modal"
     >
         <div className="sticky top-0 bg-photo-surface border-b border-photo-line-soft px-5 py-4 flex items-center justify-between rounded-t-photo-sheet">
           <h2 className="text-lg font-bold text-photo-ink truncate pr-2">
@@ -142,12 +142,12 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               PC/Web版は枠を写真の実アスペクト比に合わせて可変させ、黒帯余白を
               最小限にしつつ画面内で最大限大きく表示する(max-h-[70vh]で上限のみ設定)。
               いいね/保存数は写真の右下に重ねて表示する。 */}
-          <div className="relative w-full h-64 md:h-auto md:min-h-[420px] md:max-h-[80vh] rounded-photo-control overflow-hidden bg-photo-page flex items-center justify-center">
+          <div className="relative w-full h-64 md:h-auto md:min-h-[420px] md:max-h-[80dvh] rounded-photo-control overflow-hidden bg-photo-page flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={photo.url}
               alt={photo.locationName || getSpotTitle(spot)}
-              className="w-full h-full md:w-full md:h-auto md:max-h-[80vh] object-contain"
+              className="w-full h-full md:w-full md:h-auto md:max-h-[80dvh] object-contain"
             />
             <div className="absolute bottom-2 right-2">
               <LikeSaveButtons spotId={spot.id} url={photo.url} size="md" />

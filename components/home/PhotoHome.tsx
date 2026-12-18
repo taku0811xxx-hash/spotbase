@@ -76,7 +76,7 @@ export default function PhotoHome() {
 
   if (authLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-photo-page text-sm text-photo-muted">
+      <div className="h-dvh flex items-center justify-center bg-photo-page text-sm text-photo-muted">
         読み込み中...
       </div>
     );
