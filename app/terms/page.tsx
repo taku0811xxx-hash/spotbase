@@ -42,25 +42,25 @@ const SECTIONS: { title: string; body: string[] }[] = [
 
 export default function TermsPage() {
   return (
-    <div className="min-h-dvh bg-photo-surface-sub">
+    <div className="min-h-dvh bg-gray-50">
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-        <h1 className="text-xl font-bold text-photo-ink">ここトレ！ 利用規約</h1>
-        <p className="text-sm font-semibold text-photo-danger">
+        <h1 className="text-xl font-bold text-gray-900">ここトレ！ 利用規約</h1>
+        <p className="text-sm font-semibold text-red-600">
           不適切なコンテンツの投稿や他者への嫌がらせ行為は禁止です。違反した場合は、投稿の削除やアカウント停止等の措置を行います。
         </p>
         {SECTIONS.map((s) => (
           <section key={s.title} className="space-y-1">
-            <h2 className="font-semibold text-photo-ink">{s.title}</h2>
+            <h2 className="font-semibold text-gray-900">{s.title}</h2>
             {s.body.map((line) => (
-              <p key={line} className="text-sm text-photo-body leading-relaxed">
+              <p key={line} className="text-sm text-gray-700 leading-relaxed">
                 {line}
               </p>
             ))}
           </section>
         ))}
         <div className="flex gap-4 text-sm">
-          <Link href="/" className="text-photo-accent hover:underline">← ホームへ戻る</Link>
-          <Link href="/support" className="text-photo-accent hover:underline">サポート</Link>
+          <Link href="/" className="text-orange-600 hover:underline">← ホームへ戻る</Link>
+          <Link href="/support" className="text-orange-600 hover:underline">サポート</Link>
         </div>
       </div>
     </div>

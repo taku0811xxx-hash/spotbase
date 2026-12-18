@@ -68,26 +68,26 @@ export default function LoginPage() {
     }
   }
 
-  // pro のログインは従来どおり青のフォーカス色。photo は photo-input(orange)
+  // フォーカス色: pro は従来どおり青。photo はオレンジ(photo-input)。
   const inputClass =
     APP_MODE === "photo"
       ? "photo-input"
       : "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow";
 
   const card = (
-      <div className="w-full max-w-sm bg-photo-surface rounded-photo-card border border-photo-line shadow-photo-card overflow-hidden">
+      <div className="w-full max-w-sm bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="bg-gray-900 sb-auth-band py-6 flex justify-center">
-          <Logo className="text-photo-on-accent" size="lg" />
+          <Logo className="text-white" size="lg" />
         </div>
         <div className="p-8">
-          <p className="text-sm text-photo-muted text-center mb-6">
+          <p className="text-sm text-gray-500 text-center mb-6">
             {APP_MODE === "photo" ? "撮りたい写真が必ず見つかる" : "現場情報を蓄積、共有するアプリ"}
           </p>
 
           {!resetMode ? (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="photo-label">
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   ID(メールアドレス)
                 </label>
                 <input
@@ -99,7 +99,7 @@ export default function LoginPage() {
                 />
               </div>
               <div>
-                <label className="photo-label">
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   パスワード
                 </label>
                 <input
@@ -111,14 +111,14 @@ export default function LoginPage() {
                 />
               </div>
               {error && (
-                <div className="bg-photo-danger-soft border border-photo-danger-line text-photo-danger-strong text-sm rounded-photo-control px-3 py-2">
+                <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2">
                   {error}
                 </div>
               )}
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full bg-photo-link text-photo-on-accent rounded-photo-control py-2.5 font-medium shadow-photo-card hover:bg-blue-700 hover:shadow-photo-float hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
+                className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium shadow-sm hover:bg-blue-700 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
               >
                 {submitting ? "ログイン中..." : "ログイン"}
               </button>
@@ -128,20 +128,20 @@ export default function LoginPage() {
                   setResetMode(true);
                   setResetEmail(email);
                 }}
-                className="w-full text-center text-xs text-photo-muted hover:text-photo-body hover:underline"
+                className="w-full text-center text-xs text-gray-500 hover:text-gray-700 hover:underline"
               >
                 パスワードをお忘れの方はこちら
               </button>
               {/* 自己登録が可能なのは「ここトレ！」のみ。SpotBase本体(pro)は招待制。 */}
               {APP_MODE === "pro" && (
-                <p className="text-center text-xs text-photo-muted">
+                <p className="text-center text-xs text-gray-500">
                   はじめての方は、招待のメールからパスワードを設定してログインしてください。
                 </p>
               )}
               {APP_MODE === "photo" && (
                 <Link
                   href="/signup"
-                  className="block text-center text-xs text-photo-muted hover:text-photo-body hover:underline"
+                  className="block text-center text-xs text-gray-500 hover:text-gray-700 hover:underline"
                 >
                   アカウントをお持ちでない方はこちら(新規会員登録)
                 </Link>
@@ -149,11 +149,11 @@ export default function LoginPage() {
             </form>
           ) : (
             <form onSubmit={handleResetSubmit} className="space-y-4">
-              <p className="text-xs text-photo-muted">
+              <p className="text-xs text-gray-500">
                 登録済みのID(メールアドレス)を入力してください。パスワード再設定用のリンクを送ります。
               </p>
               <div>
-                <label className="photo-label">
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   ID(メールアドレス)
                 </label>
                 <input
@@ -165,19 +165,19 @@ export default function LoginPage() {
                 />
               </div>
               {resetMessage && (
-                <div className="bg-green-50 border border-green-200 text-green-700 text-sm rounded-photo-control px-3 py-2">
+                <div className="bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg px-3 py-2">
                   {resetMessage}
                 </div>
               )}
               {resetError && (
-                <div className="bg-photo-danger-soft border border-photo-danger-line text-photo-danger-strong text-sm rounded-photo-control px-3 py-2">
+                <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2">
                   {resetError}
                 </div>
               )}
               <button
                 type="submit"
                 disabled={resetSubmitting}
-                className="w-full bg-photo-link text-photo-on-accent rounded-photo-control py-2.5 font-medium shadow-photo-card hover:bg-blue-700 hover:shadow-photo-float transition-all duration-150 disabled:opacity-50"
+                className="w-full bg-blue-600 text-white rounded-lg py-2.5 font-medium shadow-sm hover:bg-blue-700 hover:shadow-md transition-all duration-150 disabled:opacity-50"
               >
                 {resetSubmitting ? "送信中..." : "再設定メールを送る"}
               </button>
@@ -188,7 +188,7 @@ export default function LoginPage() {
                   setResetMessage("");
                   setResetError("");
                 }}
-                className="w-full text-center text-xs text-photo-muted hover:text-photo-body hover:underline"
+                className="w-full text-center text-xs text-gray-500 hover:text-gray-700 hover:underline"
               >
                 ログイン画面に戻る
               </button>
@@ -201,12 +201,13 @@ export default function LoginPage() {
   // photo: 下部ナビは出さず、ヘッダーからホーム(/)へ戻れるようにする
   if (APP_MODE === "photo") {
     return (
-      <div className="min-h-dvh bg-photo-surface-sub flex flex-col">
+      <div className="min-h-dvh bg-gray-50 flex flex-col">
         <PhotoHeader backHref="/" />
         <div className="flex-1 flex items-center justify-center p-4">{card}</div>
       </div>
     );
   }
 
-  return <div className="min-h-screen bg-photo-surface-sub flex items-center justify-center p-4">{card}</div>;
+  // pro(従来どおりの見た目)
+  return <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">{card}</div>;
 }
