@@ -241,6 +241,31 @@ test("photo_spots: shot / bestTime / bestMonths 付きの作成・更新が通�
   await assertSucceeds(a.doc("photo_spots/shot3").get());
 });
 
+test("photo_spots: shot の削除・おすすめ時間帯と季節の編集は本人だけ(他人は編集も削除もできない)", async () => {
+  const a = env.authenticatedContext("alice").firestore();
+  const b = env.authenticatedContext("bob").firestore();
+  const del = firebase.firestore.FieldValue.delete();
+  await assertSucceeds(a.doc("photo_spots/e1").set({
+    postedBy: "alice", visibility: "public", lat: 35, lng: 139, name: "t",
+    shot: { bearing: 80 }, bestTime: { start: "16:00", end: "17:30" }, bestMonths: [10],
+  }));
+  // 他人: shot の削除・おすすめ時間帯と季節の編集・削除ができない
+  await assertFails(b.doc("photo_spots/e1").update({ shot: del }));
+  await assertFails(b.doc("photo_spots/e1").update({ bestTime: { start: "05:00", end: "06:00" } }));
+  await assertFails(b.doc("photo_spots/e1").update({ bestMonths: [1] }));
+  await assertFails(b.doc("photo_spots/e1").update({ bestTime: del, bestMonths: del }));
+  await assertFails(env.unauthenticatedContext().firestore().doc("photo_spots/e1").update({ shot: del }));
+  // 本人: 編集・削除(フィールドごと消す)ができる
+  await assertSucceeds(a.doc("photo_spots/e1").update({ bestTime: { start: "05:00", end: "06:30" }, bestMonths: [1, 2] }));
+  await assertSucceeds(a.doc("photo_spots/e1").update({ shot: del }));
+  await assertSucceeds(a.doc("photo_spots/e1").update({ bestTime: del, bestMonths: del }));
+  const after = (await a.doc("photo_spots/e1").get()).data();
+  assert.equal("shot" in after, false);
+  assert.equal("bestTime" in after, false);
+  assert.equal("bestMonths" in after, false);
+  assert.equal(after.postedBy, "alice");
+});
+
 // ================= 同じ組織のユーザーの正常な操作 =================
 test("組織あり: クルー位置送信(user_locations)・オフライン更新・履歴(location_histories)が通る", async () => {
   const db = env.authenticatedContext("alice").firestore();

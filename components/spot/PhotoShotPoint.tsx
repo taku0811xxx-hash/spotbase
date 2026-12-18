@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Camera } from "lucide-react";
 import PhotoShotEditor from "@/components/PhotoShotEditor";
+import PhotoModal from "@/components/PhotoModal";
 import { updatePhotoSpotShot } from "@/lib/photoSpots";
 import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, sanitizeShot, type ShotDraft } from "@/lib/photoShot";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
@@ -20,6 +21,8 @@ export default function PhotoShotPoint({ spot, isOwner }: { spot: PhotoSpot; isO
   const [saved, setSaved] = useState<{ id: string; shot: ReturnType<typeof sanitizeShot> } | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // 追加直後は、保存した値を使う(一覧の再取得を待たない)
   const shot = saved && saved.id === spot.id ? saved.shot : sanitizeShot(spot.shot);
@@ -33,6 +36,21 @@ export default function PhotoShotPoint({ spot, isOwner }: { spot: PhotoSpot; isO
       setEditing(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "保存できませんでした。時間をおいてもう一度お試しください。");
+    }
+  }
+
+  // 撮影ポイントを削除する(shot フィールドを消す)。削除後は「撮影ポイントを追加」の導線に戻る
+  async function remove() {
+    setDeleting(true);
+    setError("");
+    try {
+      await updatePhotoSpotShot(spot, null);
+      setSaved({ id: spot.id, shot: undefined });
+      setConfirmDelete(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "削除できませんでした。時間をおいてもう一度お試しください。");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -97,9 +115,14 @@ export default function PhotoShotPoint({ spot, isOwner }: { spot: PhotoSpot; isO
           <Camera size={16} className="text-photo-accent" /> 撮影ポイント
         </h3>
         {isOwner && (
-          <button type="button" onClick={() => setEditing(true)} className="min-h-11 px-2 text-xs font-semibold text-photo-accent">
-            編集
-          </button>
+          <div className="flex items-center">
+            <button type="button" onClick={() => setEditing(true)} className="min-h-11 px-2 text-xs font-semibold text-photo-accent">
+              編集
+            </button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className="min-h-11 px-2 text-xs font-semibold text-photo-danger-light">
+              削除
+            </button>
+          </div>
         )}
       </div>
 
@@ -141,6 +164,23 @@ export default function PhotoShotPoint({ spot, isOwner }: { spot: PhotoSpot; isO
 
       {settings.length > 0 && <p className="text-xs text-photo-muted tabular-nums">{settings.join(" / ")}</p>}
       {shot.note && <p className="text-sm text-photo-body bg-photo-surface-sub rounded-photo-control px-3 py-2">{shot.note}</p>}
+      {error && <p className="text-sm text-photo-danger">{error}</p>}
+      {confirmDelete && (
+        <PhotoModal onClose={() => setConfirmDelete(false)} dismissible={!deleting} nested portal placement="sheet" overlayClassName="p-0 sm:p-4" panelClassName="p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
+          <h4 className="text-base font-bold text-photo-ink">撮影ポイントを削除しますか?</h4>
+          <p className="text-sm text-photo-muted mt-2">
+            撮影位置・向き・焦点距離・メモを、この投稿から削除します。元に戻せません。あとで「撮影ポイントを追加」からもう一度入力できます。
+          </p>
+          <div className="mt-4 flex gap-2">
+            <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="flex-1 min-h-12 rounded-photo-control border border-photo-line-strong text-photo-body">
+              キャンセル
+            </button>
+            <button type="button" disabled={deleting} onClick={remove} className="flex-1 min-h-12 rounded-photo-control bg-photo-danger text-white font-bold disabled:opacity-50">
+              {deleting ? "削除中..." : "削除する"}
+            </button>
+          </div>
+        </PhotoModal>
+      )}
     </section>
   );
 }

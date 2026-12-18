@@ -18,6 +18,8 @@ const PhotoShotMap = dynamic(() => import("@/components/spot/PhotoShotMap"), {
 type Props = {
   spot: { lat: number; lng: number };
   initial: ShotDraft;
+  // 「自動」の印を出すかの比較の基準(省略時は initial)。確定済みの内容を編集し直すとき、写真から読んだ値を渡す
+  autoBaseline?: ShotDraft;
   auto: ShotAuto;
   onConfirm: (draft: ShotDraft) => void;
   onSkip: () => void;
@@ -31,18 +33,19 @@ function AutoBadge() {
   );
 }
 
-export default function PhotoShotEditor({ spot, initial, auto, onConfirm, onSkip }: Props) {
+export default function PhotoShotEditor({ spot, initial, autoBaseline, auto, onConfirm, onSkip }: Props) {
+  const base = autoBaseline ?? initial;
   const [d, setD] = useState<ShotDraft>(initial);
   const set = <K extends keyof ShotDraft>(k: K, v: ShotDraft[K]) => setD((prev) => ({ ...prev, [k]: v }));
 
   const fov = fovFromFocal35(Number(d.focalLength35mm));
-  const posAuto = auto.position && d.position?.lat === initial.position?.lat && d.position?.lng === initial.position?.lng;
-  const bearingAuto = auto.bearing !== null && d.bearing === initial.bearing;
+  const posAuto = auto.position && d.position?.lat === base.position?.lat && d.position?.lng === base.position?.lng;
+  const bearingAuto = auto.bearing !== null && d.bearing === base.bearing;
   const textField = (key: "focalLengthMm" | "focalLength35mm" | "aperture" | "shutter" | "iso", label: string, unit: string, inputMode: "decimal" | "numeric" | "text") => (
     <label className="block">
       <span className="text-xs font-semibold text-photo-body">
         {label}
-        {auto[key] && d[key] === initial[key] && d[key] !== "" && <AutoBadge />}
+        {auto[key] && d[key] === base[key] && d[key] !== "" && <AutoBadge />}
       </span>
       <div className="mt-1 flex items-center gap-1">
         <input

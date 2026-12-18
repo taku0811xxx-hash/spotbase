@@ -1,7 +1,7 @@
 // 撮影ポイントの下書き(EXIF からの自動入力・保存用への変換)の単体テスト。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { correctBearingToTrue, bearingToSpot, draftFromExif, draftToShot } from "../../lib/photoShot.ts";
+import { hasShotExif, correctBearingToTrue, bearingToSpot, draftFromExif, draftToShot } from "../../lib/photoShot.ts";
 
 const spot = { lat: 35.0, lng: 139.0 };
 
@@ -64,4 +64,14 @@ test("下書き: 磁北の方位は真北に補正して入れ、補正した印
   const n = draftFromExif({ position: { lat: 35, lng: 138.99 }, bearing: 90 }, spot);
   assert.equal(n.draft.bearing, 90);
   assert.equal(n.auto.bearingFromMagnetic, false);
+});
+
+test("撮影ポイントの元になる EXIF が 1 つでもあれば true(確認を必須にする)", () => {
+  assert.equal(hasShotExif(null), false);
+  assert.equal(hasShotExif({}), false);
+  assert.equal(hasShotExif({ camera: "X", shotAt: "2026-01-01T00:00:00Z" }), false); // 機種・日時だけでは撮影ポイントにならない
+  assert.equal(hasShotExif({ focalLengthMm: 24 }), true);
+  assert.equal(hasShotExif({ position: { lat: 35, lng: 139 } }), true);
+  assert.equal(hasShotExif({ bearing: 0 }), true);
+  assert.equal(hasShotExif({ iso: 100 }), true);
 });

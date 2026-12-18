@@ -3,7 +3,9 @@
 // 「ここトレ！」スポット詳細の下部に固定する操作バー。「この時間に撮りに行く」(プランへ)と共有。
 // 共有は端末の共有シート(navigator.share)。使えない環境ではクリップボードにコピーする。
 // 公開用のリンク・画像カードは、サーバーを持たない構成のため今回は含めない。
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { motion, type MotionValue } from "framer-motion";
 import Link from "next/link";
 import { Share2 } from "lucide-react";
 import { deriveBestTime } from "@/lib/photoBestTime";
@@ -20,8 +22,15 @@ export function buildShareText(spot: PhotoSpot): string {
   return lines.join("\n");
 }
 
-export default function PhotoSpotCta({ spot }: { spot: PhotoSpot }) {
+// x: 詳細ビューのスワイプ(戻る)に合わせて横に動かすための値。固定表示のため body に出し、
+// 動くパネルの transform の影響(position: fixed が効かなくなる)を受けないようにする。
+export default function PhotoSpotCta({ spot, x }: { spot: PhotoSpot; x?: MotionValue<number> }) {
   const [message, setMessage] = useState("");
+  // ベストタイムの開始時刻を、プランの画面に渡す(Step 4 のタイムラインの初期値)
+  const planHref = useMemo(() => {
+    const best = deriveBestTime(spot, getSunTimes(new Date(), spot.lat, spot.lng));
+    return `/plan?spot=${encodeURIComponent(spot.id)}${best ? `&t=${encodeURIComponent(best.start)}` : ""}`;
+  }, [spot]);
 
   async function share() {
     const text = buildShareText(spot);
@@ -42,11 +51,15 @@ export default function PhotoSpotCta({ spot }: { spot: PhotoSpot }) {
     }
   }
 
-  return (
-    <div className="sticky bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom))] z-10 -mx-3 sm:-mx-4 px-3 sm:px-4 py-3 bg-photo-page/95 backdrop-blur border-t border-photo-line">
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <motion.div
+      style={x ? { x } : undefined}
+      className="fixed inset-x-0 bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom))] z-(--z-photo-chrome) px-3 sm:px-4 py-3 bg-photo-page/95 backdrop-blur border-t border-photo-line"
+    >
       <div className="flex items-center gap-2 max-w-2xl mx-auto">
         <Link
-          href={`/plan?spot=${encodeURIComponent(spot.id)}`}
+          href={planHref}
           className="flex-1 min-h-12 flex items-center justify-center rounded-photo-control photo-gradient-accent text-photo-on-amber text-sm font-bold shadow-photo-float"
         >
           この時間に撮りに行く
@@ -65,6 +78,7 @@ export default function PhotoSpotCta({ spot }: { spot: PhotoSpot }) {
           {message}
         </p>
       )}
-    </div>
+    </motion.div>,
+    document.body
   );
 }

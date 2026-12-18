@@ -16,11 +16,13 @@ import { getLicenseBadges, canDownloadFree } from "@/lib/photoSpotLicense";
 import { Download } from "lucide-react";
 import AroundLocations from "@/components/AroundLocations";
 import PhotoBestTime from "@/components/spot/PhotoBestTime";
+import PhotoBestEdit from "@/components/spot/PhotoBestEdit";
 import PhotoSeasons from "@/components/spot/PhotoSeasons";
 import PhotoParking from "@/components/spot/PhotoParking";
 import PhotoCrowdPhotos from "@/components/spot/PhotoCrowdPhotos";
 import { useAuth } from "@/components/AuthProvider";
 import PhotoShotPoint from "@/components/spot/PhotoShotPoint";
+import PhotoSpotHero from "@/components/spot/PhotoSpotHero";
 import PhotoSpotCta from "@/components/spot/PhotoSpotCta";
 import ReportBlockMenu from "@/components/ReportBlockMenu";
 
@@ -310,7 +312,7 @@ export default function PhotoGalleryView({
           {/* 詳細ビュー(写真選択時): 左(拡大写真+詳細+周辺スポット) / 右(地図) の2カラムビュー。
               style.xをdragXに直接バインドし、指の動きにそのまま追従させる。 */}
           <motion.div
-            className="absolute inset-0 bg-photo-page flex flex-col overflow-y-auto md:overflow-hidden shadow-2xl"
+            className="absolute inset-0 bg-photo-page flex flex-col overflow-y-auto shadow-2xl"
             style={{ x: dragX }}
           >
             {/* 画面左端の細いエッジ領域だけをドラッグ起点にする(パネル全体を
@@ -322,27 +324,37 @@ export default function PhotoGalleryView({
               onPanEnd={handlePanEnd}
             />
 
-            <div className="flex flex-col md:flex-row gap-3 p-3 sm:p-4 md:flex-1 md:min-h-0">
-              {/* 左側エリア */}
-              <div className="flex flex-col gap-4 md:flex-1 md:w-1/2 md:min-h-0 md:overflow-y-auto">
-                <button
-                  onClick={dismissDetail}
-                  className="self-start text-xs text-photo-muted hover:text-photo-heading flex items-center gap-1"
-                >
-                  ← 一覧に戻る
-                </button>
+            <div className="pb-28 max-w-2xl w-full mx-auto">
+              {/* 1. 画像(画面幅いっぱい。戻るボタンを重ねる) */}
+              <PhotoSpotHero url={selected.url} title={getSpotTitle(selected.spot)} onBack={dismissDetail} />
 
-                {/* 1. メイン写真の拡大表示(画面を少しスクロールするだけで地図・詳細情報が
-                    目に入るよう、モバイルはコンパクト、PC/Web(md以上)は最大560pxまで大きく表示) */}
-                <div className="rounded-photo-card overflow-hidden bg-black flex-shrink-0 shadow-photo-pop">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={selected.url}
-                    alt={getSpotTitle(selected.spot)}
-                    className="w-full max-h-72 md:max-h-[560px] md:min-h-[360px] object-contain bg-black"
-                  />
+              <div className="flex flex-col gap-4 px-3 sm:px-4 pt-4">
+                {/* 2. スポット名とエリア */}
+                <div>
+                  <h2 className="text-xl font-bold text-photo-ink">{getSpotTitle(selected.spot)}</h2>
+                  {selected.spot.address && <p className="text-sm text-photo-muted mt-0.5">{selected.spot.address}</p>}
                 </div>
 
+                <PhotoBestTime spot={selected.spot} />
+                <PhotoSeasons spot={selected.spot} />
+                <PhotoBestEdit
+                  spot={selected.spot}
+                  isOwner={!!user && selected.spot.postedBy === user.uid}
+                  onSaved={(patch) => setSelected({ spot: { ...selected.spot, bestTime: patch.bestTime, bestMonths: patch.bestMonths }, url: selected.url })}
+                />
+                <PhotoShotPoint spot={selected.spot} isOwner={!!user && selected.spot.postedBy === user.uid} />
+                <PhotoParking
+                  spot={selected.spot}
+                  parkingInfo={getPhotoSpotPhotos(selected.spot).find((p) => p.url === selected.url)?.parkingInfo}
+                />
+                <PhotoCrowdPhotos
+                  spot={selected.spot}
+                  selectedUrl={selected.url}
+                  onSelect={(url) => setSelected({ spot: selected.spot, url })}
+                />
+
+                {/* 詳細: 従来の情報カード(住所・いいね・説明・Exif・タグ・アドバイス) */}
+                <h3 className="text-sm font-semibold text-photo-body -mb-2">詳細</h3>
                 {/* 2. 撮影詳細情報(場所名はあくまで写真に添える補足情報として控えめに表示) */}
                 <div className="bg-photo-surface rounded-photo-card border border-photo-line p-4 space-y-2 flex-shrink-0">
                   <div className="flex items-start justify-between gap-2">
@@ -415,18 +427,6 @@ export default function PhotoGalleryView({
                   )}
                 </div>
 
-                <PhotoBestTime spot={selected.spot} />
-                <PhotoSeasons spot={selected.spot} />
-                <PhotoShotPoint spot={selected.spot} isOwner={!!user && selected.spot.postedBy === user.uid} />
-                <PhotoParking
-                  spot={selected.spot}
-                  parkingInfo={getPhotoSpotPhotos(selected.spot).find((p) => p.url === selected.url)?.parkingInfo}
-                />
-                <PhotoCrowdPhotos
-                  spot={selected.spot}
-                  selectedUrl={selected.url}
-                  onSelect={(url) => setSelected({ spot: selected.spot, url })}
-                />
                 <AroundLocations spotId={selected.spot.id} lat={selected.spot.lat} lng={selected.spot.lng} />
 
                 {/* 3. 周辺の撮影スポット・写真 */}
@@ -449,16 +449,15 @@ export default function PhotoGalleryView({
                     </div>
                   )}
                 </div>
-              </div>
 
               {/* 右側エリア: 選択した写真の撮影場所にフォーカスした地図。
                   モバイルではコンパクトな固定高さ、md+では左カラムと同じ高さまで広げる。 */}
-              <div className="w-full h-64 md:flex-1 md:w-1/2 md:h-auto rounded-photo-card overflow-hidden border border-photo-line flex-shrink-0">
+              <div className="w-full h-64 rounded-photo-card overflow-hidden border border-photo-line flex-shrink-0">
                 <PhotoSpotMap spot={selected.spot} />
               </div>
+              </div>
             </div>
-
-            <PhotoSpotCta spot={selected.spot} />
+            <PhotoSpotCta spot={selected.spot} x={dragX} />
 
             {/* 画面最下部の「一覧に戻る」ボタン。スクロール末尾に常に表示される */}
             <div className={`flex-shrink-0 px-3 sm:px-4 pb-3 sm:pb-4 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>

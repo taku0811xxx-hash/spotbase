@@ -1,7 +1,7 @@
 "use client";
 
 import PhotoModal from "@/components/PhotoModal";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Copy } from "lucide-react";
 import {
@@ -16,7 +16,7 @@ import { geocodeQueryPoi, reverseGeocodePoi, type PoiGeocodeResult } from "@/lib
 import { parseExif, type ParsedExif } from "@/lib/exifParser";
 import PhotoShotEditor from "@/components/PhotoShotEditor";
 import { sanitizeBestTime, minutesToHm } from "@/lib/photoBestTime";
-import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, type ShotAuto, type ShotDraft } from "@/lib/photoShot";
+import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, hasShotExif, type ShotDraft } from "@/lib/photoShot";
 import { useAuth } from "@/components/AuthProvider";
 import { Capacitor } from "@capacitor/core";
 import { pickPhotosFromLibrary } from "@/lib/nativePhotoPicker";
@@ -144,10 +144,16 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   const [description, setDescription] = useState("");
   // 撮影ポイント(shot)。代表(1枚目)の写真の EXIF から自動入力し、投稿者が確認した内容だけ保存する
   const [shotParsed, setShotParsed] = useState<ParsedExif | null>(null); // 1枚目の写真の EXIF
-  const [shotSeed, setShotSeed] = useState<{ draft: ShotDraft; auto: ShotAuto } | null>(null); // 編集の初期値
+  // 確認(「この内容にする」か「使わない」)を済ませたか。EXIF から撮影情報が取れたときは、済ませないと投稿できない
+  const [shotDecided, setShotDecided] = useState(false);
   const [shotOpen, setShotOpen] = useState(false);
   const [shotConfirmed, setShotConfirmed] = useState<ShotDraft | null>(null);
   // おすすめ時間帯・季節(任意)
+  const spotPos = photos[0]?.data.position ?? null;
+  const shotRequired = hasShotExif(shotParsed);
+  const shotSeed = useMemo(() => (spotPos ? draftFromExif(shotParsed ?? {}, spotPos) : null), [shotParsed, spotPos]);
+  const shotPanelOpen = !!spotPos && !!shotSeed && (shotOpen || (shotRequired && !shotDecided));
+  const shotBlocking = shotRequired && !shotDecided;
   const [bestStart, setBestStart] = useState("");
   const [bestEnd, setBestEnd] = useState("");
   const [bestMonths, setBestMonths] = useState<number[]>([]);
@@ -201,7 +207,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
     // 1枚目の写真が変わる(置き換え)ときは、撮影ポイントの下書きも捨てる
     if (startIndex === 0) {
       setShotParsed(null);
-      setShotSeed(null);
+      setShotDecided(false);
       setShotOpen(false);
       setShotConfirmed(null);
     }
@@ -381,6 +387,10 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
       return;
     }
 
+    if (shotBlocking) {
+      setError("撮影ポイントを確認して、「この内容にする」か「使わない」を選んでください");
+      return;
+    }
     // おすすめ時間帯は、開始と終了の両方が入っていて、開始 < 終了のときだけ保存する
     const bestTimeValue = bestStart || bestEnd ? sanitizeBestTime({ start: bestStart, end: bestEnd }) : undefined;
     if ((bestStart || bestEnd) && !bestTimeValue) {
@@ -838,19 +848,23 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-xs font-bold mr-1.5">
                     6
                   </span>
-                  撮影ポイント(任意){photos.length > 1 ? "(1枚目の写真)" : ""}
+                  撮影ポイント{shotRequired ? "(確認が必要)" : "(任意)"}{photos.length > 1 ? "(1枚目の写真)" : ""}
                 </label>
-                {shotOpen && photos[0]?.data.position ? (
+                {shotPanelOpen && spotPos && shotSeed ? (
                   <PhotoShotEditor
-                    spot={photos[0].data.position}
-                    initial={shotSeed!.draft}
-                    auto={shotSeed!.auto}
+                    spot={spotPos}
+                    initial={shotConfirmed ?? shotSeed.draft}
+                    autoBaseline={shotSeed.draft}
+                    auto={shotSeed.auto}
                     onConfirm={(draft) => {
                       setShotConfirmed(draftToShot(draft) ? draft : null);
+                      setShotDecided(true);
                       setShotOpen(false);
                     }}
                     onSkip={() => {
+                      // 「使わない」: shot は保存しない
                       setShotConfirmed(null);
+                      setShotDecided(true);
                       setShotOpen(false);
                     }}
                   />
@@ -874,7 +888,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                       <button type="button" onClick={() => setShotOpen(true)} className="min-h-11 px-3 rounded-photo-control border border-photo-line-strong text-xs">
                         編集する
                       </button>
-                      <button type="button" onClick={() => setShotConfirmed(null)} className="min-h-11 px-3 rounded-photo-control text-xs text-photo-muted">
+                      <button type="button" onClick={() => { setShotConfirmed(null); setShotDecided(true); }} className="min-h-11 px-3 rounded-photo-control text-xs text-photo-muted">
                         使わない
                       </button>
                     </div>
@@ -883,25 +897,31 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   <div className="rounded-photo-control border border-photo-line bg-photo-surface-sub p-3">
                     <p className="text-xs text-photo-muted">
                       どこから・どの向き・何mmで撮ったかを残すと、ほかの人が同じように撮れます。
-                      {shotParsed && (shotParsed.position || shotParsed.focalLength35mm || shotParsed.bearing !== undefined)
-                        ? "写真から読み取れた値を入れて、確認できます。"
-                        : "この写真からは撮影情報を読み取れなかったので、地図で位置を指定できます。"}
+                      {shotRequired
+                        ? "写真から撮影情報を読み取れました。先に撮影場所(地図)を設定すると、確認画面が開きます。"
+                        : shotDecided
+                          ? "撮影ポイントは使いません。"
+                          : "この写真からは撮影情報を読み取れなかったので、地図で位置を指定できます(任意)。"}
                     </p>
                     <button
                       type="button"
                       disabled={!photos[0]?.data.position || photos[0].exifChecking}
-                      onClick={() => {
-                        const spotPos = photos[0].data.position;
-                        if (!spotPos) return;
-                        setShotSeed(draftFromExif(shotParsed ?? {}, spotPos));
-                        setShotOpen(true);
-                      }}
+                      onClick={() => setShotOpen(true)}
                       className="mt-2 min-h-11 px-4 rounded-photo-control border border-photo-accent-line text-photo-accent text-sm font-semibold disabled:opacity-50"
                     >
                       撮影ポイントを確認する
                     </button>
                     {!photos[0]?.data.position && (
                       <p className="text-photo-caption text-photo-faint mt-1">先に、撮影場所(地図)を設定してください</p>
+                    )}
+                    {shotRequired && !shotDecided && (
+                      <button
+                        type="button"
+                        onClick={() => setShotDecided(true)}
+                        className="mt-1 min-h-11 px-3 rounded-photo-control text-xs text-photo-muted border border-photo-line-strong"
+                      >
+                        使わない
+                      </button>
                     )}
                   </div>
                 )}
@@ -975,7 +995,12 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
           {error && <p className="text-sm text-photo-danger">{error}</p>}
         </div>
 
-        <div className="sticky bottom-0 bg-photo-surface border-t border-photo-line-soft px-5 py-4 flex justify-end gap-2 rounded-b-photo-sheet">
+        <div className="sticky bottom-0 bg-photo-surface border-t border-photo-line-soft px-5 py-4 flex flex-wrap items-center justify-end gap-2 rounded-b-photo-sheet">
+          {shotBlocking && (
+            <p role="status" className="w-full text-xs text-photo-accent text-right">
+              撮影ポイントの「この内容にする」か「使わない」を選ぶと、投稿できます。
+            </p>
+          )}
           <button
             onClick={onClose}
             disabled={submitting}
@@ -985,7 +1010,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
           </button>
           <button
             onClick={handleSubmit}
-            disabled={submitting}
+            disabled={submitting || shotBlocking}
             className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
           >
             {submitting ? "投稿中..." : "写真を共有する"}

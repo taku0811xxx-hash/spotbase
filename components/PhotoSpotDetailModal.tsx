@@ -16,6 +16,7 @@ import {
   PHOTO_SPOT_EQUIPMENT_TAGS,
   PHOTO_SPOT_SUBJECT_TAGS,
   type PhotoSpot,
+  type PhotoSpotBestTime,
   type PhotoSpotEquipmentTag,
   type PhotoSpotPhotoItem,
   type PhotoSpotSubjectTag,
@@ -23,6 +24,7 @@ import {
 import LikeSaveButtons from "@/components/LikeSaveButtons";
 import PhotoBestTime from "@/components/spot/PhotoBestTime";
 import PhotoShotPoint from "@/components/spot/PhotoShotPoint";
+import PhotoBestEdit from "@/components/spot/PhotoBestEdit";
 import PhotoSeasons from "@/components/spot/PhotoSeasons";
 import PhotoNearbyInfoSheet from "@/components/PhotoNearbyInfoSheet";
 import { useAuth } from "@/components/AuthProvider";
@@ -48,6 +50,9 @@ function formatShotAt(shotAt: string | undefined): string | null {
 
 export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }: Props) {
   const { photoProfile } = useAuth();
+  // おすすめ時間帯・季節を編集して保存した直後の表示用(一覧の再取得を待たない)
+  const [bestPatch, setBestPatch] = useState<{ bestTime?: PhotoSpotBestTime; bestMonths?: number[] } | null>(null);
+  const viewSpot = bestPatch ? { ...spot, ...bestPatch } : spot;
   const isOwnPost = Boolean(photoProfile && photoProfile.uid === spot.postedBy);
   const [editing, setEditing] = useState(false);
   const [showNearbyInfoSheet, setShowNearbyInfoSheet] = useState(false);
@@ -261,8 +266,13 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               {photo.address && photo.address !== photo.locationName && (
                 <p className="text-photo-caption text-photo-muted">{photo.address}</p>
               )}
-              <PhotoBestTime spot={spot} />
-              <PhotoSeasons spot={spot} />
+              <PhotoBestTime spot={viewSpot} />
+              <PhotoSeasons spot={viewSpot} />
+              <PhotoBestEdit
+                spot={viewSpot}
+                isOwner={!!photoProfile && photoProfile.uid === spot.postedBy}
+                onSaved={(patch) => setBestPatch(patch)}
+              />
               <PhotoShotPoint spot={spot} isOwner={!!photoProfile && photoProfile.uid === spot.postedBy} />
               {spot.accessNote && (
                 <p className="text-xs text-photo-muted bg-photo-surface-sub rounded-photo-control px-3 py-2">{spot.accessNote}</p>

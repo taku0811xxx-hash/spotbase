@@ -240,3 +240,18 @@ export function draftToShot(draft: ShotDraft): PhotoSpotShot | undefined {
     note: draft.note,
   });
 }
+
+// 撮影ポイントの元になる値(位置・向き・焦点距離・絞り・シャッター・ISO)が、EXIF から 1 つでも取れたか。
+// 取れたときは、投稿フォームで撮影ポイントの確認パネルを最初から開き、確認(決定か「使わない」)を必須にする。
+export function hasShotExif(p: ParsedExif | null | undefined): boolean {
+  if (!p) return false;
+  return (
+    p.position !== undefined ||
+    p.bearing !== undefined ||
+    p.focalLengthMm !== undefined ||
+    p.focalLength35mm !== undefined ||
+    p.fNumber !== undefined ||
+    p.exposureTime !== undefined ||
+    p.iso !== undefined
+  );
+}

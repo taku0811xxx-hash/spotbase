@@ -820,3 +820,16 @@ body.sb-photo .marker-cluster div {
 body.sb-photo .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.7);
 }
+
+/* photo: 地図のクラスタ(ピンの集約)の丸を、既定の緑・黄から、琥珀の背景+暗い文字にする */
+body.sb-photo .marker-cluster-small,
+body.sb-photo .marker-cluster-medium,
+body.sb-photo .marker-cluster-large {
+  background-color: rgba(242, 163, 58, 0.4);
+}
+body.sb-photo .marker-cluster-small div,
+body.sb-photo .marker-cluster-medium div,
+body.sb-photo .marker-cluster-large div {
+  background-color: #f2a33a;
+  color: #1a1205;
+}

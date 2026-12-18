@@ -61,7 +61,7 @@ export default function PhotoBestTime({ spot }: { spot: PhotoSpot }) {
           </p>
           <p className="mt-1 text-sm text-photo-muted">
             {relation && <span>{relation}</span>}
-            {relation && sun.sunset && <span> ・ </span>}
+            {relation && sun.sunset && <span> · </span>}
             {sun.sunset && <span>今日の日の入りは {fmt(sun.sunset)}</span>}
           </p>
 

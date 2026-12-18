@@ -377,6 +377,28 @@ export async function updatePhotoSpotShot(spot: PhotoSpot, shot: PhotoSpotShot |
   return clean;
 }
 
+// 投稿済みスポットの「おすすめ時間帯」と「おすすめの季節」を、投稿者本人があとから編集する。
+// 空にしたもの(undefined)は、フィールドごと削除する。値は保存の前に検査して整える。
+export async function updatePhotoSpotBest(
+  spot: PhotoSpot,
+  patch: { bestTime?: PhotoSpotBestTime; bestMonths?: number[] }
+): Promise<{ bestTime?: PhotoSpotBestTime; bestMonths?: number[] }> {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) {
+    throw new Error("ログイン状態が確認できません。再度ログインしてください。");
+  }
+  if (currentUid !== spot.postedBy) {
+    throw new Error("この投稿を編集する権限がありません。");
+  }
+  const bestTime = sanitizeBestTime(patch.bestTime);
+  const bestMonths = sanitizeMonths(patch.bestMonths);
+  await updateDoc(doc(db, PHOTO_SPOTS_COLLECTION, spot.id), {
+    bestTime: bestTime ?? deleteField(),
+    bestMonths: bestMonths ?? deleteField(),
+  });
+  return { bestTime, bestMonths };
+}
+
 type PhotoSpotDoc = Omit<PhotoSpot, "id" | "postedAt"> & { postedAt: Timestamp | null };
 
 // 開発ビルド(next dev)だけ、取得失敗・0件のときにダミー(lib/dummyPhotoSpots.ts)を返す。
