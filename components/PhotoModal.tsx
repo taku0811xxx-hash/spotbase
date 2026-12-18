@@ -61,6 +61,8 @@ export default function PhotoModal({
         onClick={(e) => e.stopPropagation()}
       >
         {children}
+        {/* 下から出るシートは、ホームバー(セーフエリア)の分だけ下に余白を足す */}
+        {placement === "sheet" && <div aria-hidden className="h-[env(safe-area-inset-bottom)] sm:hidden" />}
       </div>
     </div>
   );
