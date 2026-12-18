@@ -20,13 +20,22 @@ export const metadata: Metadata = {
   description: APP_MODE_META[APP_MODE].description,
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1.0,
-  maximumScale: 1.0,
-  userScalable: false,
-  viewportFit: "cover",
-};
+// pro / walk は従来どおり拡大を禁止する。photo(ここトレ！)だけは、小さな文字を
+// 拡大して読めるよう、ズームを許可する(ビルド時のモードで決まる)。
+export const viewport: Viewport =
+  APP_MODE === "photo"
+    ? {
+        width: "device-width",
+        initialScale: 1.0,
+        viewportFit: "cover",
+      }
+    : {
+        width: "device-width",
+        initialScale: 1.0,
+        maximumScale: 1.0,
+        userScalable: false,
+        viewportFit: "cover",
+      };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
