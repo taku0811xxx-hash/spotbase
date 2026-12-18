@@ -90,7 +90,9 @@ function deriveLicenseType(isFree: boolean, allowCommercial: boolean): PhotoSpot
   return "permission_required";
 }
 
-async function uploadPhotoSpotPhotos(spotId: string, files: File[]): Promise<string[]> {
+// 保存先は photo_posts/{uid}/{spotId}/… (storage.rules は uid が本人のときだけ書き込みを許可する)。
+// 旧パス photo_spots/{spotId}/… は読み取り専用で、既存の投稿の画像だけが残っている。
+async function uploadPhotoSpotPhotos(uid: string, spotId: string, files: File[]): Promise<string[]> {
   const urls: string[] = [];
   for (const [i, file] of files.entries()) {
     try {
@@ -109,7 +111,7 @@ async function uploadPhotoSpotPhotos(spotId: string, files: File[]): Promise<str
       }
       const storageRef = ref(
         storage,
-        `photo_spots/${spotId}/${Date.now()}-${i}-${compressedResult.file.name}`
+        `photo_posts/${uid}/${spotId}/${Date.now()}-${i}-${compressedResult.file.name}`
       );
       // 投稿写真は編集不可(差し替えは新規アップロード)の公開画像のため、CDN/端末側で
       // 長期キャッシュしてよい。Cache-Controlを設定し、再読み込み時の帯域課金を防ぐ。
@@ -163,6 +165,7 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
 
   const spotRef = doc(collection(db, PHOTO_SPOTS_COLLECTION));
   const photoUrls = await uploadPhotoSpotPhotos(
+    currentUid,
     spotRef.id,
     input.photos.map((p) => p.file)
   );

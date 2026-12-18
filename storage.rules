@@ -75,10 +75,17 @@ service firebase.storage {
       allow read, write: if false;
     }
 
-    match /photo_spots/{spotId}/{allPaths=**} {
-      // 「ここトレ！」専用: 撮影スポット写真。誰でも閲覧可、投稿はサインイン必須。
+    match /photo_posts/{uid}/{allPaths=**} {
+      // 「ここトレ！」専用: 撮影スポット写真(現行の保存先)。誰でも閲覧可。
+      // 書き込み(アップロード・上書き・削除)はパスの uid と一致する本人だけ。
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /photo_spots/{spotId}/{allPaths=**} {
+      // 旧保存先(既存の投稿の画像だけが残っている)。読み取りのみ維持し、書き込みは全面禁止。
+      // 本人でも削除できない(退会時の削除は失敗を無視して続行する。lib/photoAccountDeletion.ts)。
+      allow read: if true;
+      allow write: if false;
     }
     match /photo_around/{allPaths=**} {
       // 周辺情報(駐車場・カフェ)に紐付く匿名の共有写真。誰でも閲覧可、投稿はサインイン必須。

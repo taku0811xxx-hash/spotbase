@@ -110,13 +110,25 @@ test("回帰: users は本人/同組織のみ読める・書込不可", async ()
 });
 
 // ---- Storage ----
-test("回帰: photo_spots は誰でも読める・書込はログイン必須", async () => {
+test("photo_posts は誰でも読める・書込はパスのuid本人だけ", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.storage().ref("photo_posts/alice/s1/a.webp").put(bytes(10), img);
+  });
+  await assertSucceeds(env.unauthenticatedContext().storage().ref("photo_posts/alice/s1/a.webp").getDownloadURL());
+  await assertFails(env.unauthenticatedContext().storage().ref("photo_posts/alice/s1/b.webp").put(bytes(10), img));
+  await assertFails(env.authenticatedContext("bob").storage().ref("photo_posts/alice/s1/b.webp").put(bytes(10), img));
+  await assertFails(env.authenticatedContext("bob").storage().ref("photo_posts/alice/s1/a.webp").delete());
+  await assertSucceeds(env.authenticatedContext("alice").storage().ref("photo_posts/alice/s1/b.webp").put(bytes(10), img));
+  await assertSucceeds(env.authenticatedContext("alice").storage().ref("photo_posts/alice/s1/a.webp").delete());
+});
+
+test("旧パス photo_spots は読み取りだけ(書込・削除は本人でも不可)", async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.storage().ref("photo_spots/s1/a.webp").put(bytes(10), img);
   });
   await assertSucceeds(env.unauthenticatedContext().storage().ref("photo_spots/s1/a.webp").getDownloadURL());
-  await assertFails(env.unauthenticatedContext().storage().ref("photo_spots/s1/b.webp").put(bytes(10), img));
-  await assertSucceeds(env.authenticatedContext("alice").storage().ref("photo_spots/s1/b.webp").put(bytes(10), img));
+  await assertFails(env.authenticatedContext("alice").storage().ref("photo_spots/s1/b.webp").put(bytes(10), img));
+  await assertFails(env.authenticatedContext("alice").storage().ref("photo_spots/s1/a.webp").delete());
 });
 
 // ================= 組織に属さないアカウントの拒否(空・欠落・null・usersなし) =================
@@ -197,7 +209,7 @@ for (const uid of NO_ORG_USERS) {
     await assertSucceeds(db.doc(`photo_users/${uid}`).get());
     await assertSucceeds(db.doc("photo_spots/s1").set({ postedBy: uid, title: "t" }));
     const st = env.authenticatedContext(uid).storage();
-    await assertSucceeds(st.ref("photo_spots/s1/a.webp").put(bytes(10), img));
+    await assertSucceeds(st.ref(`photo_posts/${uid}/s1/a.webp`).put(bytes(10), img));
     await assertSucceeds(st.ref(`photo_quick_memos/${uid}/a.webp`).put(bytes(10), img));
   });
 }
