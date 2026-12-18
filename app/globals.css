@@ -709,6 +709,20 @@ body.sb-pro {
   font-weight: 500;
   color: var(--color-photo-body);
 }
+/* タップ領域を 44px 以上に広げる(見た目は変えない)。当たり判定だけを疑似要素で広げる。
+   使う要素は position が static でないこと(relative / absolute / fixed / sticky)。 */
+@utility photo-tap {
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 @utility photo-input {
   width: 100%;
   border: 1px solid var(--color-photo-line-strong);

@@ -53,7 +53,7 @@ export default function AuthModal({ onClose }: Props) {
     >
         <button
           onClick={onClose}
-          className="absolute top-4 right-5 text-photo-faint hover:text-photo-body text-xl leading-none"
+          className="photo-tap absolute top-4 right-5 text-photo-faint hover:text-photo-body text-xl leading-none"
           aria-label="閉じる"
         >
           ×

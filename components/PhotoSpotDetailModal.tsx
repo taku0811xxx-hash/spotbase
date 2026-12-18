@@ -128,7 +128,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
                 編集
               </button>
             )}
-            <button onClick={onClose} className="text-photo-faint hover:text-photo-body" aria-label="閉じる">
+            <button onClick={onClose} className="photo-tap relative text-photo-faint hover:text-photo-body" aria-label="閉じる">
               <X size={20} />
             </button>
           </div>

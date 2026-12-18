@@ -427,7 +427,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
           <h2 className="text-lg font-bold text-photo-ink">写真を投稿</h2>
           <button
             onClick={onClose}
-            className="text-photo-faint hover:text-photo-body text-xl leading-none"
+            className="photo-tap relative text-photo-faint hover:text-photo-body text-xl leading-none"
             aria-label="閉じる"
           >
             ×
@@ -461,7 +461,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                         />
                         <button
                           onClick={() => removePhoto(i)}
-                          className="absolute top-2 right-2 bg-black/60 text-photo-on-accent rounded-photo-pill w-6 h-6 text-sm flex items-center justify-center"
+                          className="photo-tap absolute top-2 right-2 bg-black/60 text-photo-on-accent rounded-photo-pill w-6 h-6 text-sm flex items-center justify-center"
                           aria-label="この写真を削除"
                         >
                           ×

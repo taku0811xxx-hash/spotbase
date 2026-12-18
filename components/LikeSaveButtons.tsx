@@ -50,7 +50,7 @@ export default function LikeSaveButtons({ spotId, url, size = "sm", stopPropagat
       <div className="flex items-center gap-1">
         <button
           onClick={(e) => runOrPromptAuth("like", e)}
-          className={`flex items-center gap-1 rounded-photo-pill bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
+          className={`photo-tap relative flex items-center gap-1 rounded-photo-pill bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
             pulseKey === "like" ? "scale-125" : "scale-100"
           }`}
           aria-label="いいね"
@@ -64,7 +64,7 @@ export default function LikeSaveButtons({ spotId, url, size = "sm", stopPropagat
         </button>
         <button
           onClick={(e) => runOrPromptAuth("save", e)}
-          className={`flex items-center rounded-photo-pill bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
+          className={`photo-tap relative flex items-center rounded-photo-pill bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
             pulseKey === "save" ? "scale-125" : "scale-100"
           }`}
           aria-label="保存"

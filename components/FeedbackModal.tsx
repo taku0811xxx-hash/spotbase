@@ -32,7 +32,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
     <PhotoModal onClose={onClose} placement="sheet" size="md" panelClassName="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-photo-ink">開発者へ要望・改善案を送る</h3>
-          <button onClick={onClose} aria-label="閉じる" className="text-photo-faint hover:text-photo-body-sub">
+          <button onClick={onClose} aria-label="閉じる" className="photo-tap relative text-photo-faint hover:text-photo-body-sub">
             <X size={20} />
           </button>
         </div>

@@ -112,7 +112,7 @@ export default function QuickMemoModal({
     >
         <div className="flex items-start gap-2">
           <h2 className="text-base font-bold text-photo-heading flex-1">{QUICK_MEMO_LABEL[type]}を保存しますか？</h2>
-          <button onClick={onClose} disabled={saving} aria-label="閉じる" className="text-photo-faint">
+          <button onClick={onClose} disabled={saving} aria-label="閉じる" className="photo-tap relative text-photo-faint">
             <X size={18} />
           </button>
         </div>

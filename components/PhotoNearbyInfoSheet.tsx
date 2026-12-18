@@ -66,7 +66,7 @@ export default function PhotoNearbyInfoSheet({ spot, photo, onClose, onSaved }: 
     >
         <div className="sticky top-0 bg-photo-surface border-b border-photo-line-soft px-5 py-4 flex items-center justify-between rounded-t-photo-sheet">
           <h2 className="text-base font-bold text-photo-ink">周辺情報を追加・編集</h2>
-          <button onClick={onClose} className="text-photo-faint hover:text-photo-body" aria-label="閉じる">
+          <button onClick={onClose} className="photo-tap relative text-photo-faint hover:text-photo-body" aria-label="閉じる">
             <X size={20} />
           </button>
         </div>

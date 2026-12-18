@@ -163,7 +163,7 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
       <button
         onClick={open}
         aria-label="通報・ブロック"
-        className="p-1.5 rounded-photo-pill text-photo-muted hover:bg-photo-page flex items-center gap-1"
+        className="photo-tap relative p-1.5 rounded-photo-pill text-photo-muted hover:bg-photo-page flex items-center gap-1"
       >
         <MoreHorizontal size={18} />
       </button>
