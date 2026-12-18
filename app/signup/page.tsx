@@ -11,7 +11,7 @@ import Link from "next/link";
 import { APP_MODE } from "@/lib/config";
 import { signUpPhotoUser, photoSignUpErrorMessage } from "@/lib/photoAuth";
 import Logo from "@/components/Logo";
-import PhotoBottomNav from "@/components/PhotoBottomNav";
+import PhotoHeader from "@/components/PhotoHeader";
 
 export default function PhotoSignUpPage() {
   const router = useRouter();
@@ -63,7 +63,9 @@ export default function PhotoSignUpPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex items-center justify-center p-4 pb-20">
+    <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
+      <PhotoHeader backHref="/" />
+      <div className="flex-1 flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-photo-surface rounded-photo-sheet border border-photo-line shadow-photo-card overflow-hidden">
         <div className="photo-gradient-accent py-8 flex flex-col items-center gap-1">
           <Logo className="text-photo-on-accent" size="lg" />
@@ -168,13 +170,7 @@ export default function PhotoSignUpPage() {
           </form>
         </div>
       </div>
-      <PhotoBottomNav
-        onRequestUpload={() => {
-          router.push("/");
-          return false;
-        }}
-        onFilesSelected={() => {}}
-      />
+      </div>
     </div>
   );
 }
