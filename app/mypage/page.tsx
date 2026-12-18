@@ -19,12 +19,10 @@ import { getSpotTitle } from "@/lib/spotTitle";
 import { useSavedPhotoKeys } from "@/lib/hooks/usePhotoInteractions";
 import { usePhotoProfile } from "@/lib/hooks/usePhotoProfile";
 import { buildPhotoSpotRecommendations, mostUsedCamera } from "@/lib/photoSpotRecommendations";
-import PhotoHeaderNav from "@/components/PhotoHeaderNav";
-import PhotoBottomNav, { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav";
-import PhotoUploadModal from "@/components/PhotoUploadModal";
+import { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav";
+import PhotoShell, { type PhotoShellHandle } from "@/components/PhotoShell";
 import PhotoSpotDetailModal from "@/components/PhotoSpotDetailModal";
 import LikeSaveButtons from "@/components/LikeSaveButtons";
-import AuthModal from "@/components/AuthModal";
 import ProfileEditModal from "@/components/ProfileEditModal";
 import QuickMemoList from "@/components/QuickMemoList";
 import FeedbackModal from "@/components/FeedbackModal";
@@ -43,12 +41,10 @@ export default function MyPage() {
   const [fetchError, setFetchError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [tab, setTab] = useState<"posts" | "saved" | "map" | "memo">("posts");
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const shellRef = useRef<PhotoShellHandle>(null);
   const [showProfileEditModal, setShowProfileEditModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
-  const [showPhotoUploadModal, setShowPhotoUploadModal] = useState(false);
-  const [photoUploadInitialFiles, setPhotoUploadInitialFiles] = useState<File[]>([]);
   // 撮影アルバムでタップされた写真1枚(と、それが属するスポット)。
   // 同じスポットに複数枚投稿されていても、詳細はタップされたその1枚を中心に表示する。
   const [selectedPhoto, setSelectedPhoto] = useState<{ spot: PhotoSpot; photo: PhotoSpotPhotoItem } | null>(null);
@@ -120,10 +116,7 @@ export default function MyPage() {
   if (APP_MODE !== "photo") return null;
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-photo-page min-h-[100dvh]">
-      <div className="app-header relative z-[9999] photo-gradient-header flex-shrink-0">
-        <PhotoHeaderNav />
-      </div>
+    <PhotoShell ref={shellRef} layout="scroll" onPosted={refetchPhotoSpots}>
 
       <div className={`flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         {/* プロフィールヘッダー */}
@@ -278,7 +271,7 @@ export default function MyPage() {
                 「保存したスポット」を見るには、会員登録・ログインが必要です
               </p>
               <button
-                onClick={() => setShowAuthModal(true)}
+                onClick={() => shellRef.current?.requestLogin()}
                 className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-accent shadow-photo-card hover:shadow-photo-float"
               >
                 無料登録する
@@ -328,7 +321,7 @@ export default function MyPage() {
 
       <div className={`max-w-3xl w-full mx-auto px-4 sm:px-6 -mt-2 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         <button
-          onClick={() => (user ? setShowFeedbackModal(true) : setShowAuthModal(true))}
+          onClick={() => (user ? setShowFeedbackModal(true) : shellRef.current?.requestLogin())}
           className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold rounded-photo-card bg-photo-surface border border-photo-line text-photo-body hover:bg-photo-surface-sub"
         >
           <MessageSquarePlus size={18} className="text-photo-accent-solid" />
@@ -346,33 +339,11 @@ export default function MyPage() {
         </button>
       </div>
 
-      <PhotoBottomNav
-        onRequestUpload={() => {
-          if (!user) {
-            setShowAuthModal(true);
-            return false;
-          }
-          return true;
-        }}
-        onFilesSelected={(files) => {
-          setPhotoUploadInitialFiles(files);
-          setShowPhotoUploadModal(true);
-        }}
-      />
-
       {showFeedbackModal && <FeedbackModal onClose={() => setShowFeedbackModal(false)} />}
       {showDeleteAccountModal && (
         <DeleteAccountModal
           onClose={() => setShowDeleteAccountModal(false)}
           onDeleted={() => router.push("/login")}
-        />
-      )}
-      {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
-      {showPhotoUploadModal && (
-        <PhotoUploadModal
-          initialFiles={photoUploadInitialFiles}
-          onClose={() => setShowPhotoUploadModal(false)}
-          onCreated={refetchPhotoSpots}
         />
       )}
       {showProfileEditModal && (
@@ -404,6 +375,6 @@ export default function MyPage() {
           }}
         />
       )}
-    </div>
+    </PhotoShell>
   );
 }

@@ -13,11 +13,9 @@ import { APP_MODE } from "@/lib/config";
 import { filterVisibleSpots, getAllPhotoSpots } from "@/lib/photoSpots";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
 import { EMPTY_PHOTO_SPOT_FILTERS, matchesPhotoSpotFilters, type PhotoSpotFilters } from "@/lib/photoSpotFilters";
-import PhotoHeaderNav from "@/components/PhotoHeaderNav";
-import PhotoBottomNav, { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav";
+import { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav";
+import PhotoShell from "@/components/PhotoShell";
 import PhotoSpotFilterBar from "@/components/PhotoSpotFilterBar";
-import PhotoUploadModal from "@/components/PhotoUploadModal";
-import AuthModal from "@/components/AuthModal";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const PhotoSpotsMapView = dynamic(() => import("@/components/PhotoSpotsMapView"), { ssr: false });
@@ -33,9 +31,6 @@ export default function PhotoSpotsMapPage() {
   const [filters, setFilters] = useState<PhotoSpotFilters>(EMPTY_PHOTO_SPOT_FILTERS);
   // 写真をクリックした際に地図をその撮影場所へflyToし、該当ピンを強調表示するためのID
   const [focusedSpotId, setFocusedSpotId] = useState<string | undefined>(undefined);
-  const [showPhotoUploadModal, setShowPhotoUploadModal] = useState(false);
-  const [photoUploadInitialFiles, setPhotoUploadInitialFiles] = useState<File[]>([]);
-  const [showAuthModal, setShowAuthModal] = useState(false);
 
   // /map?spot=<id> で遷移してきた場合、そのスポットを初期フォーカスにする。
   // useSearchParams()はSuspense境界が必要になるため、CSRのuseEffectで直接読み取る。
@@ -83,10 +78,7 @@ export default function PhotoSpotsMapPage() {
   if (APP_MODE !== "photo") return null;
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-photo-page h-[100dvh]">
-      <div className="app-header relative z-[9999] photo-gradient-header flex-shrink-0">
-        <PhotoHeaderNav />
-      </div>
+    <PhotoShell layout="fixed" onPosted={refetchPhotoSpots}>
       <div className={`relative flex-1 min-h-0 box-border ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         {loading ? (
           <PhotoStatus kind="loading" className="w-full h-full" />
@@ -111,27 +103,6 @@ export default function PhotoSpotsMapPage() {
           </>
         )}
       </div>
-      <PhotoBottomNav
-        onRequestUpload={() => {
-          if (!user) {
-            setShowAuthModal(true);
-            return false;
-          }
-          return true;
-        }}
-        onFilesSelected={(files) => {
-          setPhotoUploadInitialFiles(files);
-          setShowPhotoUploadModal(true);
-        }}
-      />
-      {showPhotoUploadModal && (
-        <PhotoUploadModal
-          initialFiles={photoUploadInitialFiles}
-          onClose={() => setShowPhotoUploadModal(false)}
-          onCreated={refetchPhotoSpots}
-        />
-      )}
-      {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
-    </div>
+    </PhotoShell>
   );
 }
