@@ -31,7 +31,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja" className={`h-full antialiased ${FONT_VARIABLES}`}>
-      <body className={`min-h-full flex flex-col ${APP_MODE === "photo" ? "font-rounded" : "sb-pro"}`}>
+      <body className={`min-h-full flex flex-col ${APP_MODE === "photo" ? "font-rounded sb-photo" : "sb-pro"}`}>
         <AuthProvider>
           {children}
           {APP_MODE === "photo" && <PhotoAuthErrorToast />}
