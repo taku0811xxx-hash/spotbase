@@ -8,8 +8,8 @@
 // 奥深くにネストされていることがあるため、そのままDOM上の子として描画すると祖先要素の
 // transform/overflow等の影響でfixed配置が崩れる(画面左端に縦長で潰れる)ことがある。
 // createPortalでdocument.body直下に描画し、レイアウトの影響を受けないようにする。
+import PhotoModal from "@/components/PhotoModal";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
 type Props = {
@@ -41,18 +41,16 @@ export default function AuthModal({ onClose }: Props) {
 
   if (!mounted) return null;
 
-  return createPortal(
-    // z-indexはLeafletの内蔵コントロール(.leaflet-top等、z-index:1000)や
-    // 地図画面のフィルターバーオーバーレイ(z-[1100])より確実に手前へ出るよう、
-    // 十分高い値(z-[9999])をバックドロップ・本体の両方に設定する。
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-photo-overlay backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    // 地図(Leaflet、z-index:1000)・下部ナビより手前に出す(重ね順は PhotoModal が持つ)
+    <PhotoModal
+      onClose={onClose}
+      portal
+      blur
+      size="sm"
+      overlayClassName="p-4"
+      panelClassName="relative p-6 shadow-photo-modal text-center"
     >
-      <div
-        className="relative z-[9999] bg-photo-surface rounded-photo-sheet w-full max-w-sm p-6 shadow-photo-modal text-center"
-        onClick={(e) => e.stopPropagation()}
-      >
         <button
           onClick={onClose}
           className="absolute top-4 right-5 text-photo-faint hover:text-photo-body text-xl leading-none"
@@ -88,8 +86,6 @@ export default function AuthModal({ onClose }: Props) {
         >
           今はしない
         </button>
-      </div>
-    </div>,
-    document.body
+    </PhotoModal>
   );
 }

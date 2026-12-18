@@ -2,8 +2,8 @@
 
 // 「ここトレ！」専用: 投稿・投稿者に対する「通報」「ブロック」メニュー(3点リーダー)。
 // App Store審査ガイドライン1.2(UGC)対応。自分の投稿には表示しない。
+import PhotoModal from "@/components/PhotoModal";
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { MoreHorizontal, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import Toast, { type ToastState } from "@/components/Toast";
@@ -79,14 +79,8 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
     }
   }
 
-  const sheet =
-    step &&
-    createPortal(
-      <div className="fixed inset-0 z-[10001] bg-photo-overlay flex items-end sm:items-center justify-center" onClick={close}>
-        <div
-          className="bg-photo-surface w-full sm:max-w-md rounded-t-photo-sheet sm:rounded-photo-sheet p-5 space-y-4"
-          onClick={(e) => e.stopPropagation()}
-        >
+  const sheet = step && (
+    <PhotoModal onClose={close} portal nested placement="sheet" size="md" panelClassName="p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-photo-ink">
               {step === "menu" && "この投稿について"}
@@ -161,10 +155,8 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
               </div>
             </>
           )}
-        </div>
-      </div>,
-      document.body
-    );
+    </PhotoModal>
+  );
 
   return (
     <>

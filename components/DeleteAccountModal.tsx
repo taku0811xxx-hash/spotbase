@@ -1,6 +1,7 @@
 "use client";
 
 // 「ここトレ！」マイページ専用: アカウント削除(退会)の確認モーダル。
+import PhotoModal from "@/components/PhotoModal";
 import { useState } from "react";
 import { deleteAccountErrorMessage, deletePhotoAccount } from "@/lib/photoAccountDeletion";
 import { withdrawNotice } from "@/lib/withdrawModel";
@@ -26,11 +27,7 @@ export default function DeleteAccountModal({ onClose, onDeleted }: { onClose: ()
   }
 
   return (
-    <div className="fixed inset-0 z-[10000] bg-photo-overlay flex items-end sm:items-center justify-center" onClick={busy ? undefined : onClose}>
-      <div
-        className="bg-photo-surface w-full sm:max-w-md rounded-t-photo-sheet sm:rounded-photo-sheet p-5 space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <PhotoModal onClose={onClose} dismissible={!busy} placement="sheet" size="md" panelClassName="p-5 space-y-4">
         <h3 className="font-bold text-photo-ink">アカウントを削除</h3>
         <p className="text-sm text-photo-body leading-relaxed">
           ここトレ！に投稿した写真、自分メモ、プロフィールが消去され、アカウントも削除されます。
@@ -59,7 +56,6 @@ export default function DeleteAccountModal({ onClose, onDeleted }: { onClose: ()
             {busy ? "削除中..." : "削除する"}
           </button>
         </div>
-      </div>
-    </div>
+    </PhotoModal>
   );
 }

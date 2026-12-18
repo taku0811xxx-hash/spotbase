@@ -1,6 +1,7 @@
 "use client";
 
 // 「ここトレ！」マイページ専用: 開発者への要望・改善リクエスト送信モーダル。
+import PhotoModal from "@/components/PhotoModal";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { FEEDBACK_CATEGORIES, sendFeedback, type FeedbackCategory } from "@/lib/feedback";
@@ -28,11 +29,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[10000] bg-photo-overlay flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div
-        className="bg-photo-surface w-full sm:max-w-md rounded-t-photo-sheet sm:rounded-photo-sheet p-5 space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <PhotoModal onClose={onClose} placement="sheet" size="md" panelClassName="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-photo-ink">開発者へ要望・改善案を送る</h3>
           <button onClick={onClose} aria-label="閉じる" className="text-photo-faint hover:text-photo-body-sub">
@@ -79,7 +76,6 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
             </button>
           </>
         )}
-      </div>
-    </div>
+    </PhotoModal>
   );
 }

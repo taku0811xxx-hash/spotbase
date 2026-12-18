@@ -3,8 +3,8 @@
 // 「ここトレ！」(photoモード)専用: マイページの「プロフィール編集」モーダル。
 // AuthModal.tsxと同様、ギャラリーのgrid/flexレイアウトの影響を受けないよう
 // createPortalでdocument.body直下に描画する。
+import PhotoModal from "@/components/PhotoModal";
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { usePhotoProfile } from "@/lib/hooks/usePhotoProfile";
 
 type Props = {
@@ -32,15 +32,15 @@ export default function ProfileEditModal({ defaultDisplayName, onClose }: Props)
     onClose();
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-photo-overlay backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    <PhotoModal
+      onClose={onClose}
+      portal
+      blur
+      size="sm"
+      overlayClassName="p-4"
+      panelClassName="relative p-6 shadow-photo-modal"
     >
-      <div
-        className="relative bg-photo-surface rounded-photo-sheet w-full max-w-sm p-6 shadow-photo-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
         <button
           onClick={onClose}
           className="absolute top-4 right-5 text-photo-faint hover:text-photo-body text-xl leading-none"
@@ -100,8 +100,6 @@ export default function ProfileEditModal({ defaultDisplayName, onClose }: Props)
         >
           保存する
         </button>
-      </div>
-    </div>,
-    document.body
+    </PhotoModal>
   );
 }

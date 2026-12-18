@@ -6,6 +6,7 @@
 // キャプション・タグ等の補足情報は投稿者本人であればその場で編集できる
 // (写真・撮影場所・EXIFはPhotoSpot1件につき1組しか保持しないスキーマのため
 // 編集対象外。差し替えは新規投稿で行う運用)。
+import PhotoModal from "@/components/PhotoModal";
 import { useState } from "react";
 import { getSpotTitle } from "@/lib/spotTitle";
 import dynamic from "next/dynamic";
@@ -105,8 +106,14 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
   ].filter((row) => row.label);
 
   return (
-    <div className="fixed inset-0 z-[10000] bg-photo-overlay flex items-center justify-center p-4">
-      <div className="bg-photo-surface rounded-photo-sheet w-full max-w-2xl md:max-w-5xl max-h-[90vh] overflow-y-auto shadow-photo-modal">
+    <>
+    <PhotoModal
+      onClose={onClose}
+      dismissible={false}
+      size="xl"
+      overlayClassName="p-4"
+      panelClassName="max-h-[90vh] overflow-y-auto shadow-photo-modal"
+    >
         <div className="sticky top-0 bg-photo-surface border-b border-photo-line-soft px-5 py-4 flex items-center justify-between rounded-t-photo-sheet">
           <h2 className="text-lg font-bold text-photo-ink truncate pr-2">
             {editing ? "投稿を編集" : getSpotTitle(spot)}
@@ -361,7 +368,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
             </button>
           )}
         </div>
-      </div>
+    </PhotoModal>
 
       {showNearbyInfoSheet && (
         <PhotoNearbyInfoSheet
@@ -371,6 +378,6 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
           onSaved={onUpdated}
         />
       )}
-    </div>
+    </>
   );
 }

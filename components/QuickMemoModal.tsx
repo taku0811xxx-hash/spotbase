@@ -1,8 +1,8 @@
 "use client";
 
 // 「ここトレ！」自分メモの確認モーダル: 打刻前に現在地(住所)・時刻を確認し、任意で写真を1枚添えて登録する。
+import PhotoModal from "@/components/PhotoModal";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Camera, X } from "lucide-react";
 import { parseExif } from "@/lib/exifParser";
 import { reverseGeocode } from "@/lib/geocode";
@@ -99,10 +99,17 @@ export default function QuickMemoModal({
   }
 
   if (typeof document === "undefined") return null;
-  // ヘッダー/ボトムナビ(z-[9999])やLeafletより前面に出すため、body直下へポータルで描画する
-  return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-photo-overlay p-3" onClick={saving ? undefined : onClose}>
-      <div className="w-full max-w-sm bg-photo-surface rounded-photo-sheet p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+  // ヘッダー/ボトムナビやLeafletより前面に出すため、body直下へポータルで描画する
+  return (
+    <PhotoModal
+      onClose={onClose}
+      dismissible={!saving}
+      portal
+      placement="sheet"
+      size="sm"
+      overlayClassName="p-3"
+      panelClassName="rounded-photo-sheet! p-4 space-y-3"
+    >
         <div className="flex items-start gap-2">
           <h2 className="text-base font-bold text-photo-heading flex-1">{QUICK_MEMO_LABEL[type]}を保存しますか？</h2>
           <button onClick={onClose} disabled={saving} aria-label="閉じる" className="text-photo-faint">
@@ -191,8 +198,6 @@ export default function QuickMemoModal({
             {saving ? "保存中..." : "登録する"}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+    </PhotoModal>
   );
 }

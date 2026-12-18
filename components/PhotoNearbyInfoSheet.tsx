@@ -5,6 +5,7 @@
 // プリセットチップをタップして組み立て、1行の補足テキストを添えられる
 // ミニマムな入力にし、入力負担を抑える。保存はphotos配列内の該当写真1件のみを
 // 部分更新する(lib/photoSpots.ts updatePhotoNearbyInfo)。
+import PhotoModal from "@/components/PhotoModal";
 import { useState } from "react";
 import { Car, Utensils, X } from "lucide-react";
 import { updatePhotoNearbyInfo } from "@/lib/photoSpots";
@@ -55,8 +56,14 @@ export default function PhotoNearbyInfoSheet({ spot, photo, onClose, onSaved }: 
   }
 
   return (
-    <div className="fixed inset-0 z-[10100] bg-photo-overlay flex items-end sm:items-center justify-center">
-      <div className="bg-photo-surface rounded-t-photo-sheet sm:rounded-photo-sheet w-full sm:max-w-md max-h-[85vh] overflow-y-auto shadow-photo-modal">
+    <PhotoModal
+      onClose={onClose}
+      dismissible={false}
+      nested
+      placement="sheet"
+      size="md"
+      panelClassName="max-h-[85vh] overflow-y-auto shadow-photo-modal"
+    >
         <div className="sticky top-0 bg-photo-surface border-b border-photo-line-soft px-5 py-4 flex items-center justify-between rounded-t-photo-sheet">
           <h2 className="text-base font-bold text-photo-ink">周辺情報を追加・編集</h2>
           <button onClick={onClose} className="text-photo-faint hover:text-photo-body" aria-label="閉じる">
@@ -146,7 +153,6 @@ export default function PhotoNearbyInfoSheet({ spot, photo, onClose, onSaved }: 
             {saving ? "保存中..." : "保存する"}
           </button>
         </div>
-      </div>
-    </div>
+    </PhotoModal>
   );
 }
