@@ -1,6 +1,6 @@
 "use client";
 
-import PhotoFetchError from "@/components/PhotoFetchError";
+import PhotoStatus from "@/components/PhotoStatus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSpotTitle } from "@/lib/spotTitle";
 import dynamic from "next/dynamic";
@@ -204,23 +204,15 @@ export default function PhotoGalleryView({
   }
 
   if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-sm text-photo-muted">
-        読み込み中...
-      </div>
-    );
+    return <PhotoStatus kind="loading" className="flex-1" />;
   }
 
   if (error && spots.length === 0) {
-    return <PhotoFetchError onRetry={onRetry} className="flex-1 px-6" />;
+    return <PhotoStatus kind="error" onRetry={onRetry} className="flex-1 px-6" />;
   }
 
   if (spots.length === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-sm text-photo-muted">
-        投稿された写真がまだありません
-      </div>
-    );
+    return <PhotoStatus kind="empty" message="投稿された写真がまだありません" className="flex-1" />;
   }
 
   const exifLines = selected ? buildExifLines(selected.spot) : [];

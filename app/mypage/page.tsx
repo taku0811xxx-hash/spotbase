@@ -4,7 +4,7 @@
 // 自分の投稿(撮影履歴アルバム)・保存したスポット(ブックマーク)・撮影傾向に基づく
 // おすすめスポット提案を表示する。"photo_spots"コレクションのみを参照し、
 // pro向けのlib/pins.tsには一切依存しない。
-import PhotoFetchError from "@/components/PhotoFetchError";
+import PhotoStatus from "@/components/PhotoStatus";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -236,14 +236,14 @@ export default function MyPage() {
         </div>
 
         {loading ? (
-          <p className="text-sm text-photo-faint text-center py-10">読み込み中...</p>
+          <PhotoStatus kind="loading" tone="faint" className="py-10" />
         ) : tab === "memo" ? (
           <QuickMemoList />
         ) : fetchError ? (
-          <PhotoFetchError onRetry={() => setRetryKey((k) => k + 1)} className="py-10 px-6" />
+          <PhotoStatus kind="error" onRetry={() => setRetryKey((k) => k + 1)} className="py-10 px-6" />
         ) : tab === "posts" ? (
           myPosts.length === 0 ? (
-            <p className="text-sm text-photo-faint text-center py-10">まだ投稿がありません</p>
+            <PhotoStatus kind="empty" tone="faint" message="まだ投稿がありません" className="py-10" />
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {myPosts.flatMap((spot) =>

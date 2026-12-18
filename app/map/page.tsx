@@ -3,7 +3,7 @@
 // 「ここトレ！」(APP_MODE === 'photo')専用: 全投稿写真を地図上のピンで一覧できる
 // 全画面マップビュー。SpotBase本体(pro)向けの地図(app/page.tsx内のcomponents/Map.tsx)
 // とは完全に独立しており、"photo_spots"コレクションのみを参照する。
-import PhotoFetchError from "@/components/PhotoFetchError";
+import PhotoStatus from "@/components/PhotoStatus";
 import { useBlockedUserIds } from "@/lib/moderation";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -89,11 +89,9 @@ export default function PhotoSpotsMapPage() {
       </div>
       <div className={`relative flex-1 min-h-0 box-border ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         {loading ? (
-          <div className="w-full h-full flex items-center justify-center text-sm text-photo-muted">
-            読み込み中...
-          </div>
+          <PhotoStatus kind="loading" className="w-full h-full" />
         ) : fetchError ? (
-          <PhotoFetchError onRetry={() => setRetryKey((k) => k + 1)} className="w-full h-full px-6" />
+          <PhotoStatus kind="error" onRetry={() => setRetryKey((k) => k + 1)} className="w-full h-full px-6" />
         ) : (
           <>
             {/* z-indexはLeafletのコントロール(zoom等、最大z-index:1000)より確実に

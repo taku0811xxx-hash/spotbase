@@ -3,7 +3,7 @@
 // 「ここトレ！」プランタブ本体。
 // Step1: スポット選択(保存済み/今月のおすすめ) → Step2: 狙える作例 →
 // Step3: 機材チェックリスト → Step4: タイムスケジュール+Googleマップナビ。
-import PhotoFetchError from "@/components/PhotoFetchError";
+import PhotoStatus from "@/components/PhotoStatus";
 import { useBlockedUserIds } from "@/lib/moderation";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, Camera, CheckSquare, Clock, ChevronLeft, Navigation, Square } from "lucide-react";
@@ -166,8 +166,8 @@ export default function PlanView() {
 
       {step === 1 && (
         <div className="space-y-5">
-          {loading && <p className="text-sm text-photo-faint text-center py-6">読み込み中...</p>}
-          {fetchError && <PhotoFetchError onRetry={retry} className="py-6" />}
+          {loading && <PhotoStatus kind="loading" tone="faint" className="py-6" />}
+          {fetchError && <PhotoStatus kind="error" onRetry={retry} className="py-6" />}
           <section className="space-y-2">
             <h3 className="text-sm font-bold text-photo-heading">🍂 {month}月におすすめの人気撮影スポット</h3>
             {seasonal.length === 0 ? (
