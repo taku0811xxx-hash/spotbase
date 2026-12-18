@@ -122,7 +122,8 @@ export async function parseExif(file: File): Promise<ParsedExif> {
       result.bearing = Math.round(dir) % 360;
       const ref = (exif as Record<string, { value?: unknown }> | undefined)?.GPSImgDirectionRef?.value;
       const refChar = Array.isArray(ref) ? String(ref[0]) : String(ref ?? "");
-      result.bearingRef = refChar === "M" ? "M" : "T";
+      // Ref が無い・不明のときは bearingRef を付けない(補正側で真北として扱う)
+      if (refChar === "M" || refChar === "T") result.bearingRef = refChar;
     }
 
     const hour = parseExifDateTimeHour(exif?.DateTimeOriginal?.description);

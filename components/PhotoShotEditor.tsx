@@ -110,6 +110,9 @@ export default function PhotoShotEditor({ spot, initial, auto, onConfirm, onSkip
               <span className="text-xs font-semibold text-photo-body">
                 向き: {compassLabel(d.bearing)}({d.bearing}°)
                 {bearingAuto && <AutoBadge />}
+                {bearingAuto && auto.bearingFromMagnetic && (
+                  <span className="ml-1 text-photo-caption text-photo-muted">磁北から補正</span>
+                )}
               </span>
               <input
                 type="range"
@@ -123,7 +126,7 @@ export default function PhotoShotEditor({ spot, initial, auto, onConfirm, onSkip
               />
               <span className="text-photo-caption text-photo-faint">
                 {auto.bearing === "exif" && bearingAuto
-                  ? "写真の方位から入れました(カメラのコンパスは磁北のことがあります)"
+                  ? "写真の方位から入れました"
                   : auto.bearing === "spot" && bearingAuto
                     ? "撮影した場所からスポットの方向を入れました"
                     : "北が 0°、時計回りです"}

@@ -33,6 +33,26 @@ export function bearingBetween(
   return normalizeBearing(Math.atan2(y, x) / RAD);
 }
 
+// 東京付近の磁気偏角: 西偏 約7.5°(磁北は真北より西に約7.5°ずれる)。
+// 磁北基準の方位に偏角(東偏を正)を足すと真北基準になる: 真北 = 磁北 + (−7.5°) = 磁北 − 7.5°。
+// 東京以外では偏角が違う(北海道で約 −9°、沖縄で約 −5°)ので、日本国内の目安として固定値を使う。
+export const MAGNETIC_DECLINATION_TOKYO_DEG = -7.5;
+
+// EXIF の GPSImgDirection(bearing)と GPSImgDirectionRef(ref)から、真北基準の方位を返す。
+//  ref = "T"(真北): そのまま
+//  ref = "M"(磁北): 磁気偏角を補正して真北基準にする。corrected = true
+//  ref が無い・不明: 真北として扱い、補正しない(Ref を書かないカメラの多くは真北で記録するため。
+//   磁北だった場合は最大約 8° のずれになるが、確認画面で投稿者が直せる)
+export function correctBearingToTrue(
+  bearing: number,
+  ref: "T" | "M" | undefined | null
+): { bearing: number; corrected: boolean } {
+  if (ref === "M") {
+    return { bearing: Math.round(normalizeBearing(bearing + MAGNETIC_DECLINATION_TOKYO_DEG)) % 360, corrected: true };
+  }
+  return { bearing: Math.round(normalizeBearing(bearing)) % 360, corrected: false };
+}
+
 const COMPASS_8 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
 // 方位を 8 方位の文字にする(例: 45 → 北東)
 export function compassLabel(bearing: number): string {
@@ -126,6 +146,7 @@ export type ShotDraft = {
 export type ShotAuto = {
   position: boolean;
   bearing: "exif" | "spot" | null;
+  bearingFromMagnetic: boolean; // 磁北基準の方位を、真北に補正して入れた
   focalLengthMm: boolean;
   focalLength35mm: boolean;
   aperture: boolean;
@@ -164,8 +185,11 @@ export function draftFromExif(parsed: ParsedExif, spot: LatLng | null): { draft:
   const position = parsed.position ?? null;
   let bearing: number | null = null;
   let bearingSrc: ShotAuto["bearing"] = null;
+  let fromMagnetic = false;
   if (parsed.bearing !== undefined) {
-    bearing = parsed.bearing;
+    const c = correctBearingToTrue(parsed.bearing, parsed.bearingRef);
+    bearing = c.bearing;
+    fromMagnetic = c.corrected;
     bearingSrc = "exif";
   } else {
     const toSpot = bearingToSpot(position, spot);
@@ -187,6 +211,7 @@ export function draftFromExif(parsed: ParsedExif, spot: LatLng | null): { draft:
   const auto: ShotAuto = {
     position: position !== null,
     bearing: bearingSrc,
+    bearingFromMagnetic: fromMagnetic,
     focalLengthMm: draft.focalLengthMm !== "",
     focalLength35mm: draft.focalLength35mm !== "",
     aperture: draft.aperture !== "",

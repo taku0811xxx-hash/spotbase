@@ -814,3 +814,9 @@ body.sb-photo .marker-cluster div {
   color: #1a1205;
   font-weight: 700;
 }
+
+/* photo: 地図タイルだけを暗くする(ピン・コントロール・吹き出しは別レイヤーなので影響しない)。
+   反転で背景を暗くし、hue-rotate で色相を戻して道路・水の色味を保つ。body.sb-photo 配下だけに効く。 */
+body.sb-photo .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.7);
+}

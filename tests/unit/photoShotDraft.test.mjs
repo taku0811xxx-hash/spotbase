@@ -1,7 +1,7 @@
 // 撮影ポイントの下書き(EXIF からの自動入力・保存用への変換)の単体テスト。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bearingToSpot, draftFromExif, draftToShot } from "../../lib/photoShot.ts";
+import { correctBearingToTrue, bearingToSpot, draftFromExif, draftToShot } from "../../lib/photoShot.ts";
 
 const spot = { lat: 35.0, lng: 139.0 };
 
@@ -46,4 +46,22 @@ test("保存用: 画角は換算焦点距離から計算し、向きは位置が
 });
 test("保存用: 何も入っていなければ undefined", () => {
   assert.equal(draftToShot(draftFromExif({}, spot).draft), undefined);
+});
+
+test("方位の補正: T は そのまま / M は 西偏 7.5° を引く / Ref なしは真北として扱う", () => {
+  assert.deepEqual(correctBearingToTrue(90, "T"), { bearing: 90, corrected: false });
+  assert.deepEqual(correctBearingToTrue(90, "M"), { bearing: 83, corrected: true }); // 82.5 → 83
+  assert.deepEqual(correctBearingToTrue(90, undefined), { bearing: 90, corrected: false });
+  assert.deepEqual(correctBearingToTrue(3, "M"), { bearing: 356, corrected: true }); // 北をまたぐ
+});
+test("下書き: 磁北の方位は真北に補正して入れ、補正した印を持つ", () => {
+  const m = draftFromExif({ position: { lat: 35, lng: 138.99 }, bearing: 90, bearingRef: "M" }, spot);
+  assert.equal(m.draft.bearing, 83);
+  assert.equal(m.auto.bearingFromMagnetic, true);
+  const t = draftFromExif({ position: { lat: 35, lng: 138.99 }, bearing: 90, bearingRef: "T" }, spot);
+  assert.equal(t.draft.bearing, 90);
+  assert.equal(t.auto.bearingFromMagnetic, false);
+  const n = draftFromExif({ position: { lat: 35, lng: 138.99 }, bearing: 90 }, spot);
+  assert.equal(n.draft.bearing, 90);
+  assert.equal(n.auto.bearingFromMagnetic, false);
 });

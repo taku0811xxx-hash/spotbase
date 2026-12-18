@@ -55,7 +55,7 @@ export default function PhotoShotPoint({ spot, isOwner }: { spot: PhotoSpot; isO
         <PhotoShotEditor
           spot={{ lat: spot.lat, lng: spot.lng }}
           initial={shot ? { ...seed.draft, note: shot.note ?? "" } : seed.draft}
-          auto={{ ...seed.auto, position: false, bearing: null }}
+          auto={{ ...seed.auto, position: false, bearing: null, bearingFromMagnetic: false }}
           onConfirm={save}
           onSkip={() => setEditing(false)}
         />
