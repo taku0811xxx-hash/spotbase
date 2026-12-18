@@ -149,6 +149,8 @@ export default function Home() {
   // 「ここトレ！」(photoモード)専用: "photo_spots"コレクションのデータ(pro向けpinsとは別管理)
   const [photoSpots, setPhotoSpots] = useState<PhotoSpot[]>([]);
   const [loadingPhotoSpots, setLoadingPhotoSpots] = useState(true);
+  const [photoSpotsError, setPhotoSpotsError] = useState(false);
+  const [photoSpotsRetryKey, setPhotoSpotsRetryKey] = useState(0);
   const [loadingMorePhotoSpots, setLoadingMorePhotoSpots] = useState(false);
   const [photoSpotsCursor, setPhotoSpotsCursor] = useState<PhotoSpotsPage["cursor"]>(null);
   const [hasMorePhotoSpots, setHasMorePhotoSpots] = useState(false);
@@ -857,6 +859,7 @@ export default function Home() {
     // 未ログイン読み取り許可済み)。ログイン要求は「いいね」等アクション単位で行う。
 
     setLoadingPhotoSpots(true);
+    setPhotoSpotsError(false);
     getPhotoSpotsPage()
       .then((page) => {
         setPhotoSpots(page.spots);
@@ -865,9 +868,10 @@ export default function Home() {
       })
       .catch((error) => {
         console.error("ここトレ！: photo_spotsの取得に失敗しました", error);
+        setPhotoSpotsError(true);
       })
       .finally(() => setLoadingPhotoSpots(false));
-  }, [authLoading, user, photoProfile, router]);
+  }, [authLoading, user, photoProfile, router, photoSpotsRetryKey]);
 
   // ギャラリー下端に到達した際に呼ばれる、次ページの追加読み込み
   // (Firestoreの読み取り件数課金を抑えるため、初回は20件のみ取得し以降はスクロールに応じて取得)
@@ -1087,6 +1091,8 @@ export default function Home() {
         <PhotoGalleryView
           spots={filterVisibleSpots(photoSpots, user?.uid, blockedUserIds)}
           loading={loadingPhotoSpots}
+          error={photoSpotsError}
+          onRetry={() => setPhotoSpotsRetryKey((k) => k + 1)}
           initialSpotId={initialPhotoSpotId}
           onLoadMore={loadMorePhotoSpots}
           hasMore={hasMorePhotoSpots}

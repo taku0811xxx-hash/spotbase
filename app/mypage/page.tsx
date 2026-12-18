@@ -4,6 +4,7 @@
 // 自分の投稿(撮影履歴アルバム)・保存したスポット(ブックマーク)・撮影傾向に基づく
 // おすすめスポット提案を表示する。"photo_spots"コレクションのみを参照し、
 // pro向けのlib/pins.tsには一切依存しない。
+import PhotoFetchError from "@/components/PhotoFetchError";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -39,6 +40,8 @@ export default function MyPage() {
 
   const [spots, setSpots] = useState<PhotoSpot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [tab, setTab] = useState<"posts" | "saved" | "map" | "memo">("posts");
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showProfileEditModal, setShowProfileEditModal] = useState(false);
@@ -78,13 +81,15 @@ export default function MyPage() {
     if (!photoProfile) return;
 
     setLoading(true);
+    setFetchError(false);
     getAllPhotoSpots()
       .then(setSpots)
       .catch((error) => {
         console.error("ここトレ！: photo_spotsの取得に失敗しました", error);
+        setFetchError(true);
       })
       .finally(() => setLoading(false));
-  }, [authLoading, user, photoProfile, router]);
+  }, [authLoading, user, photoProfile, router, retryKey]);
 
   // 自分の投稿(postedByが自分のuidと一致するもの)
   const myPosts = useMemo(
@@ -104,8 +109,12 @@ export default function MyPage() {
   }
 
   async function refetchPhotoSpots() {
-    const spotsData = await getAllPhotoSpots();
-    setSpots(spotsData);
+    try {
+      setSpots(await getAllPhotoSpots());
+    } catch (error) {
+      console.error("ここトレ！: photo_spotsの再取得に失敗しました", error);
+      setFetchError(true);
+    }
   }
 
   if (APP_MODE !== "photo") return null;
@@ -230,6 +239,8 @@ export default function MyPage() {
           <p className="text-sm text-gray-400 text-center py-10">読み込み中...</p>
         ) : tab === "memo" ? (
           <QuickMemoList />
+        ) : fetchError ? (
+          <PhotoFetchError onRetry={() => setRetryKey((k) => k + 1)} className="py-10 px-6" />
         ) : tab === "posts" ? (
           myPosts.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-10">まだ投稿がありません</p>
@@ -376,7 +387,14 @@ export default function MyPage() {
           photo={selectedPhoto.photo}
           onClose={() => setSelectedPhoto(null)}
           onUpdated={async () => {
-            const latest = await getAllPhotoSpots();
+            let latest: PhotoSpot[];
+            try {
+              latest = await getAllPhotoSpots();
+            } catch (error) {
+              console.error("ここトレ！: photo_spotsの再取得に失敗しました", error);
+              setFetchError(true);
+              return;
+            }
             setSpots(latest);
             const updatedSpot = latest.find((s) => s.id === selectedPhoto.spot.id);
             const updatedPhoto = updatedSpot

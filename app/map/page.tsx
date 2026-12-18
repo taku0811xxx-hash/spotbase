@@ -3,6 +3,7 @@
 // 「ここトレ！」(APP_MODE === 'photo')専用: 全投稿写真を地図上のピンで一覧できる
 // 全画面マップビュー。SpotBase本体(pro)向けの地図(app/page.tsx内のcomponents/Map.tsx)
 // とは完全に独立しており、"photo_spots"コレクションのみを参照する。
+import PhotoFetchError from "@/components/PhotoFetchError";
 import { useBlockedUserIds } from "@/lib/moderation";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -27,6 +28,8 @@ export default function PhotoSpotsMapPage() {
   const blockedUserIds = useBlockedUserIds(user?.uid);
   const [spots, setSpots] = useState<PhotoSpot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [filters, setFilters] = useState<PhotoSpotFilters>(EMPTY_PHOTO_SPOT_FILTERS);
   // 写真をクリックした際に地図をその撮影場所へflyToし、該当ピンを強調表示するためのID
   const [focusedSpotId, setFocusedSpotId] = useState<string | undefined>(undefined);
@@ -52,13 +55,15 @@ export default function PhotoSpotsMapPage() {
     // 未ログインのゲストでも地図・スポット一覧を閲覧できるようにする
 
     setLoading(true);
+    setFetchError(false);
     getAllPhotoSpots()
       .then(setSpots)
       .catch((error) => {
         console.error("ここトレ！: photo_spotsの取得に失敗しました", error);
+        setFetchError(true);
       })
       .finally(() => setLoading(false));
-  }, [authLoading, user, photoProfile, router]);
+  }, [authLoading, user, photoProfile, router, retryKey]);
 
   const filteredSpots = useMemo(
     () =>
@@ -67,8 +72,12 @@ export default function PhotoSpotsMapPage() {
   );
 
   async function refetchPhotoSpots() {
-    const spotsData = await getAllPhotoSpots();
-    setSpots(spotsData);
+    try {
+      setSpots(await getAllPhotoSpots());
+    } catch (error) {
+      console.error("ここトレ！: photo_spotsの再取得に失敗しました", error);
+      setFetchError(true);
+    }
   }
 
   if (APP_MODE !== "photo") return null;
@@ -83,6 +92,8 @@ export default function PhotoSpotsMapPage() {
           <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
             読み込み中...
           </div>
+        ) : fetchError ? (
+          <PhotoFetchError onRetry={() => setRetryKey((k) => k + 1)} className="w-full h-full px-6" />
         ) : (
           <>
             {/* z-indexはLeafletのコントロール(zoom等、最大z-index:1000)より確実に

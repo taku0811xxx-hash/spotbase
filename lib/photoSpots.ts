@@ -14,6 +14,7 @@ import {
   startAfter,
   Timestamp,
   updateDoc,
+  where,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
@@ -342,35 +343,48 @@ export async function updatePhotoNearbyInfo(
 
 type PhotoSpotDoc = Omit<PhotoSpot, "id" | "postedAt"> & { postedAt: Timestamp | null };
 
-// 一覧取得: 「ここトレ！」はSpotBase本体の組織モデルとは独立した
-// パブリックな写真共有サービスのため、組織/分類による絞り込みは行わず
-// 全件取得する(firestore.rules側もphoto_spotsは読み取り全公開)。
-//
-// ローカル開発環境ではFirestoreのセキュリティルール未設定・未デプロイ等により
-// "Missing or insufficient permissions" で失敗することがある。photoモードの
-// 動作確認自体がブロックされないよう、取得に失敗した場合はエラーを投げず、
-// ローカルのダミーデータ(lib/dummyPhotoSpots.ts)にフォールバックする。
+// 開発ビルド(next dev)だけ、取得失敗・0件のときにダミー(lib/dummyPhotoSpots.ts)を返す。
+// 本番ビルド(next build / Capacitor 同梱)では返さず、失敗は例外、0件は空配列にする
+// (呼び出し側が「エラー」「空」を区別して表示する)。
+const USE_DUMMY_FALLBACK = process.env.NODE_ENV === "development";
+
+function toPhotoSpot(d: QueryDocumentSnapshot<DocumentData>): PhotoSpot {
+  const data = d.data() as PhotoSpotDoc;
+  return {
+    ...data,
+    id: d.id,
+    postedAt: data.postedAt ? data.postedAt.toDate().toISOString() : null,
+  };
+}
+
+// 一覧取得: firestore.rulesの読み取り条件は「visibilityがprivate以外、または投稿者本人」。
+// Firestoreはルールをフィルタとして使わないため、クエリ側でその条件を満たすことを
+// 明示する(条件に合わない可能性のあるクエリは拒否され得る)。
+//   ・公開の投稿: where("visibility", "==", "public")
+//   ・自分の投稿(非公開を含む): where("postedBy", "==", 自分のuid)  ※ログイン中のみ
+// visibilityフィールドが無い旧データは、上の公開クエリには含まれない
+// (自分の旧データは2つ目のクエリで取得できる)。
 export async function getAllPhotoSpots(): Promise<PhotoSpot[]> {
   try {
-    const q = query(collection(db, PHOTO_SPOTS_COLLECTION));
-    const snap = await getDocs(q);
-    const spots = snap.docs.map((d) => {
-      const data = d.data() as PhotoSpotDoc;
-      return {
-        ...data,
-        id: d.id,
-        postedAt: data.postedAt ? data.postedAt.toDate().toISOString() : null,
-      };
-    });
-    // 投稿がまだ1件もない場合も、空のギャラリーではなくダミーデータで
-    // 見た目を確認できるようにフォールバックする。
-    return spots.length > 0 ? spots : DUMMY_PHOTO_SPOTS;
+    const uid = auth.currentUser?.uid;
+    const [publicSnap, mineSnap] = await Promise.all([
+      getDocs(query(collection(db, PHOTO_SPOTS_COLLECTION), where("visibility", "==", "public"))),
+      uid
+        ? getDocs(query(collection(db, PHOTO_SPOTS_COLLECTION), where("postedBy", "==", uid)))
+        : Promise.resolve(null),
+    ]);
+    const byId = new Map<string, PhotoSpot>();
+    for (const d of publicSnap.docs) byId.set(d.id, toPhotoSpot(d));
+    for (const d of mineSnap?.docs ?? []) byId.set(d.id, toPhotoSpot(d));
+    const spots = [...byId.values()].sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""));
+    if (spots.length === 0 && USE_DUMMY_FALLBACK) return DUMMY_PHOTO_SPOTS;
+    return spots;
   } catch (error) {
-    console.warn(
-      "ここトレ！: photo_spotsの取得に失敗したため、ローカルのダミーデータで表示します",
-      error
-    );
-    return DUMMY_PHOTO_SPOTS;
+    if (USE_DUMMY_FALLBACK) {
+      console.warn("ここトレ！: photo_spotsの取得に失敗したため、開発用のダミーデータで表示します", error);
+      return DUMMY_PHOTO_SPOTS;
+    }
+    throw error;
   }
 }
 
@@ -383,45 +397,31 @@ export type PhotoSpotsPage = {
   hasMore: boolean;
 };
 
-// トップ画面(ギャラリー)向けのページング取得。全件取得(getAllPhotoSpots)は
-// 投稿数が増えるほどFirestoreの読み取り件数課金が膨らむため、初回表示は
-// 新着順に20件のみ取得し、スクロール末尾に到達したタイミングで追加取得する
-// (無限スクロール。呼び出し側はPhotoGalleryViewのonLoadMore経由)。
+// トップ画面(ギャラリー)向けのページング取得(公開の投稿だけ。新着順)。
+// where("visibility","==","public") + orderBy("postedAt","desc") は複合インデックス
+// (firestore.indexes.json の photo_spots)が必要。未デプロイだと failed-precondition になる。
 export async function getPhotoSpotsPage(
   pageSize: number = DEFAULT_PAGE_SIZE,
   cursor: QueryDocumentSnapshot<DocumentData> | null = null
 ): Promise<PhotoSpotsPage> {
   try {
-    const constraints = cursor
-      ? [orderBy("postedAt", "desc"), startAfter(cursor), limit(pageSize)]
-      : [orderBy("postedAt", "desc"), limit(pageSize)];
-    const q = query(collection(db, PHOTO_SPOTS_COLLECTION), ...constraints);
-    const snap = await getDocs(q);
-    const spots = snap.docs.map((d) => {
-      const data = d.data() as PhotoSpotDoc;
-      return {
-        ...data,
-        id: d.id,
-        postedAt: data.postedAt ? data.postedAt.toDate().toISOString() : null,
-      };
-    });
+    const base = [where("visibility", "==", "public"), orderBy("postedAt", "desc")];
+    const constraints = cursor ? [...base, startAfter(cursor), limit(pageSize)] : [...base, limit(pageSize)];
+    const snap = await getDocs(query(collection(db, PHOTO_SPOTS_COLLECTION), ...constraints));
+    const spots = snap.docs.map(toPhotoSpot);
 
-    // 初回ページで1件も無い場合のみ、開発確認用にダミーデータへフォールバックする
-    // (2ページ目以降が空なのは単に「もう投稿が無い」ことを意味するため対象外)。
-    if (!cursor && spots.length === 0) {
+    // 初回ページが空のときだけ、開発ビルドに限りダミーを返す
+    if (!cursor && spots.length === 0 && USE_DUMMY_FALLBACK) {
       return { spots: DUMMY_PHOTO_SPOTS, cursor: null, hasMore: false };
     }
 
     const lastDoc = snap.docs[snap.docs.length - 1] ?? null;
     return { spots, cursor: lastDoc, hasMore: snap.docs.length === pageSize };
   } catch (error) {
-    console.warn(
-      "ここトレ！: photo_spotsのページ取得に失敗しました",
-      error
-    );
-    if (!cursor) {
+    if (USE_DUMMY_FALLBACK && !cursor) {
+      console.warn("ここトレ！: photo_spotsのページ取得に失敗したため、開発用のダミーデータで表示します", error);
       return { spots: DUMMY_PHOTO_SPOTS, cursor: null, hasMore: false };
     }
-    return { spots: [], cursor: null, hasMore: false };
+    throw error;
   }
 }

@@ -3,6 +3,7 @@
 // 「ここトレ！」プランタブ本体。
 // Step1: スポット選択(保存済み/今月のおすすめ) → Step2: 狙える作例 →
 // Step3: 機材チェックリスト → Step4: タイムスケジュール+Googleマップナビ。
+import PhotoFetchError from "@/components/PhotoFetchError";
 import { useBlockedUserIds } from "@/lib/moderation";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, Camera, CheckSquare, Clock, ChevronLeft, Navigation, Square } from "lucide-react";
@@ -96,16 +97,27 @@ export default function PlanView() {
   const savedKeys = useSavedPhotoKeys();
   const [spots, setSpots] = useState<PhotoSpot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [step, setStep] = useState(1);
   const [selected, setSelected] = useState<PhotoSpot | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
 
+  function retry() {
+    setLoading(true);
+    setFetchError(false);
+    setRetryKey((k) => k + 1);
+  }
+
   useEffect(() => {
     getAllPhotoSpots()
       .then(setSpots)
-      .catch((e) => console.error("ここトレ！: スポット取得に失敗しました", e))
+      .catch((e) => {
+        console.error("ここトレ！: スポット取得に失敗しました", e);
+        setFetchError(true);
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [retryKey]);
 
   const visible = useMemo(() => filterVisibleSpots(spots, user?.uid, blockedUserIds), [spots, user, blockedUserIds]);
   const month = new Date().getMonth() + 1;
@@ -155,6 +167,7 @@ export default function PlanView() {
       {step === 1 && (
         <div className="space-y-5">
           {loading && <p className="text-sm text-gray-400 text-center py-6">読み込み中...</p>}
+          {fetchError && <PhotoFetchError onRetry={retry} className="py-6" />}
           <section className="space-y-2">
             <h3 className="text-sm font-bold text-gray-800">🍂 {month}月におすすめの人気撮影スポット</h3>
             {seasonal.length === 0 ? (

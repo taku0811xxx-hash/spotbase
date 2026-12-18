@@ -1,5 +1,6 @@
 "use client";
 
+import PhotoFetchError from "@/components/PhotoFetchError";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSpotTitle } from "@/lib/spotTitle";
 import dynamic from "next/dynamic";
@@ -36,6 +37,9 @@ type PhotoItem = {
 type Props = {
   spots: PhotoSpot[];
   loading: boolean;
+  // 取得失敗時にtrue(空状態とは区別して表示する)。onRetryで再取得する
+  error?: boolean;
+  onRetry?: () => void;
   // 地図一覧ページのポップアップ「詳細を見る」から遷移してきた場合に、
   // 該当スポットを最初から選択状態(2カラム詳細ビュー)にするためのID
   initialSpotId?: string;
@@ -71,6 +75,8 @@ const DISMISS_VELOCITY = 800;
 export default function PhotoGalleryView({
   spots,
   loading,
+  error = false,
+  onRetry,
   initialSpotId,
   onLoadMore,
   hasMore = false,
@@ -203,6 +209,10 @@ export default function PhotoGalleryView({
         読み込み中...
       </div>
     );
+  }
+
+  if (error && spots.length === 0) {
+    return <PhotoFetchError onRetry={onRetry} className="flex-1 px-6" />;
   }
 
   if (spots.length === 0) {
