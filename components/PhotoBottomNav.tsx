@@ -11,7 +11,7 @@
 // (PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASSを参照)。
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Home, Map, PlusCircle, User, Sparkles } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { pickPhotosFromLibrary } from "@/lib/nativePhotoPicker";
@@ -28,9 +28,47 @@ type Props = {
   onFilesSelected: (files: File[]) => void;
 };
 
+// 文字入力欄にフォーカスがある間(=ソフトウェアキーボードが出ている間)は true。
+// キーボードがナビを押し上げて入力欄を隠すのを防ぐため、その間はナビを隠す。
+// (@capacitor/keyboard は入れていないため、フォーカスの出入りで判定する)
+function useTextInputFocused(): boolean {
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const isTextField = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+      if (el instanceof HTMLInputElement) {
+        return !["checkbox", "radio", "file", "button", "submit", "range", "image", "reset"].includes(el.type);
+      }
+      return el.isContentEditable;
+    };
+    let timer: number | undefined;
+    const onIn = (e: FocusEvent) => {
+      if (isTextField(e.target)) {
+        window.clearTimeout(timer);
+        setFocused(true);
+      }
+    };
+    // 入力欄から入力欄へ移るときのちらつきを避けるため、少し待ってから戻す
+    const onOut = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setFocused(isTextField(document.activeElement)), 100);
+    };
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+    };
+  }, []);
+  return focused;
+}
+
 export default function PhotoBottomNav({ onRequestUpload, onFilesSelected }: Props) {
   const pathname = usePathname();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const typing = useTextInputFocused();
 
   async function handleNewPhotoSpotClick() {
     if (!onRequestUpload()) return;
@@ -57,7 +95,7 @@ export default function PhotoBottomNav({ onRequestUpload, onFilesSelected }: Pro
 
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-(--z-photo-chrome) bg-photo-surface border-t border-photo-line pb-[env(safe-area-inset-bottom)]"
+      className={`fixed bottom-0 inset-x-0 z-(--z-photo-chrome) bg-photo-surface border-t border-photo-line pb-[env(safe-area-inset-bottom)] ${typing ? "hidden" : ""}`}
       aria-label="下部ナビゲーション"
     >
       <div className="flex items-stretch max-w-2xl mx-auto">
