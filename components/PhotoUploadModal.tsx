@@ -15,6 +15,7 @@ import type { PhotoSpotTimeOfDay, PhotoSpotVisibility } from "@/lib/types/photoS
 import { geocodeQueryPoi, reverseGeocodePoi, type PoiGeocodeResult } from "@/lib/geocode";
 import { parseExif, type ParsedExif } from "@/lib/exifParser";
 import PhotoShotEditor from "@/components/PhotoShotEditor";
+import { sanitizeBestTime, minutesToHm } from "@/lib/photoBestTime";
 import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, type ShotAuto, type ShotDraft } from "@/lib/photoShot";
 import { useAuth } from "@/components/AuthProvider";
 import { Capacitor } from "@capacitor/core";
@@ -146,6 +147,10 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   const [shotSeed, setShotSeed] = useState<{ draft: ShotDraft; auto: ShotAuto } | null>(null); // 編集の初期値
   const [shotOpen, setShotOpen] = useState(false);
   const [shotConfirmed, setShotConfirmed] = useState<ShotDraft | null>(null);
+  // おすすめ時間帯・季節(任意)
+  const [bestStart, setBestStart] = useState("");
+  const [bestEnd, setBestEnd] = useState("");
+  const [bestMonths, setBestMonths] = useState<number[]>([]);
 
   const [addressResults, setAddressResults] = useState<PoiGeocodeResult[]>([]);
   const [searchingAddress, setSearchingAddress] = useState(false);
@@ -376,6 +381,13 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
       return;
     }
 
+    // おすすめ時間帯は、開始と終了の両方が入っていて、開始 < 終了のときだけ保存する
+    const bestTimeValue = bestStart || bestEnd ? sanitizeBestTime({ start: bestStart, end: bestEnd }) : undefined;
+    if ((bestStart || bestEnd) && !bestTimeValue) {
+      setError("おすすめ時間帯は、開始と終了の両方を、開始より後の終了で入力してください(例 16:00〜17:30)");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
     try {
@@ -387,6 +399,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
         description: description.trim() || undefined,
         // 投稿者が「この内容にする」で確認した撮影ポイントだけを保存する
         shot: shotConfirmed ? draftToShot(shotConfirmed) : undefined,
+        bestTime: bestTimeValue,
+        bestMonths: bestMonths.length > 0 ? bestMonths : undefined,
         visibility,
         // 写真ごとの位置情報・メモ・周辺情報・撮影条件をそれぞれ個別に紐付けて保存する
         photos: photos.map((p) => ({
@@ -891,6 +905,69 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                     )}
                   </div>
                 )}
+              </div>
+
+              {/* 7. おすすめ時間帯・季節(任意。投稿全体で1つ) */}
+              <div>
+                <label className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-xs font-bold mr-1.5">
+                    7
+                  </span>
+                  おすすめの時間帯・季節(任意)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="time"
+                    value={bestStart}
+                    onChange={(e) => setBestStart(e.target.value)}
+                    aria-label="おすすめ時間帯の開始"
+                    className="flex-1 min-w-0 min-h-11 border border-photo-line-strong rounded-photo-control px-3 tabular-nums"
+                  />
+                  <span className="text-photo-muted">〜</span>
+                  <input
+                    type="time"
+                    value={bestEnd}
+                    onChange={(e) => setBestEnd(e.target.value)}
+                    aria-label="おすすめ時間帯の終了"
+                    className="flex-1 min-w-0 min-h-11 border border-photo-line-strong rounded-photo-control px-3 tabular-nums"
+                  />
+                </div>
+                {photos[0]?.data.shotAt && !Number.isNaN(new Date(photos[0].data.shotAt).getTime()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d = new Date(photos[0].data.shotAt);
+                      const m = d.getHours() * 60 + d.getMinutes();
+                      setBestStart(minutesToHm(Math.max(0, m - 30)));
+                      setBestEnd(minutesToHm(Math.min(1439, m + 30)));
+                      setBestMonths((prev) => (prev.length > 0 ? prev : [d.getMonth() + 1]));
+                    }}
+                    className="mt-1 min-h-11 text-xs font-semibold text-photo-accent"
+                  >
+                    この写真の撮影時刻と月から入れる
+                  </button>
+                )}
+                <p className="text-photo-caption text-photo-faint mb-2">空のままなら、写真の撮影時刻などから自動で表示します。</p>
+                <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="おすすめの季節(月)">
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                    const on = bestMonths.includes(m);
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setBestMonths((prev) => (on ? prev.filter((x) => x !== m) : [...prev, m].sort((a, b) => a - b)))}
+                        className={`min-h-11 rounded-photo-control border text-xs tabular-nums ${
+                          on
+                            ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber font-semibold"
+                            : "bg-photo-surface-sub border-photo-line-strong text-photo-body"
+                        }`}
+                      >
+                        {m}月
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </>
           )}
