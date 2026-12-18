@@ -396,8 +396,11 @@ service cloud.firestore {
       // 未ログインのゲストを含め誰でも閲覧・投稿でき、編集/削除は投稿者本人のみ可能。
       // ただしvisibility: 'private'(自分だけの撮影ログ・備忘録)の投稿は、
       // 投稿者本人以外(他ユーザー・未ログインのゲスト)からは読み取れない。
-      // フィールド自体が存在しない旧データはpublic相当として扱う。
-      allow read: if resource.data.get('visibility', 'public') != 'private'
+      // .get() の既定値を使う条件は、一覧クエリで判定が効かず非公開が漏れる
+      // (エミュレータで確認済み)ため、フィールドを直接比較する。visibility が無い旧データは
+      // 本人以外には読めない。クエリ側は where("visibility","==","public") か
+      // where("postedBy","==",uid) を付けること(lib/photoSpots.ts)。
+      allow read: if resource.data.visibility == 'public'
         || (isSignedIn() && resource.data.postedBy == request.auth.uid);
       allow create: if isSignedIn() && request.resource.data.postedBy == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.postedBy == request.auth.uid;
