@@ -50,7 +50,7 @@ export default function LikeSaveButtons({ spotId, url, size = "sm", stopPropagat
       <div className="flex items-center gap-1">
         <button
           onClick={(e) => runOrPromptAuth("like", e)}
-          className={`flex items-center gap-1 rounded-full bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
+          className={`flex items-center gap-1 rounded-photo-pill bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
             pulseKey === "like" ? "scale-125" : "scale-100"
           }`}
           aria-label="いいね"
@@ -58,23 +58,23 @@ export default function LikeSaveButtons({ spotId, url, size = "sm", stopPropagat
           <Heart
             size={iconPx}
             strokeWidth={2}
-            className={liked ? "fill-pink-500 text-pink-500" : "text-white"}
+            className={liked ? "fill-pink-500 text-pink-500" : "text-photo-on-accent"}
           />
-          {likeCount > 0 && <span className="text-[10px] font-semibold text-white pr-0.5">{likeCount}</span>}
+          {likeCount > 0 && <span className="text-photo-nav font-semibold text-photo-on-accent pr-0.5">{likeCount}</span>}
         </button>
         <button
           onClick={(e) => runOrPromptAuth("save", e)}
-          className={`flex items-center rounded-full bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
+          className={`flex items-center rounded-photo-pill bg-black/40 backdrop-blur-sm ${buttonPadding} transition-transform ${
             pulseKey === "save" ? "scale-125" : "scale-100"
           }`}
           aria-label="保存"
         >
           {saved ? (
-            <BookmarkCheck size={iconPx} strokeWidth={2} className="fill-orange-500 text-orange-500" />
+            <BookmarkCheck size={iconPx} strokeWidth={2} className="fill-orange-500 text-photo-accent-solid" />
           ) : (
-            <Bookmark size={iconPx} strokeWidth={2} className="text-white" />
+            <Bookmark size={iconPx} strokeWidth={2} className="text-photo-on-accent" />
           )}
-          {saveCount > 0 && <span className="text-[10px] font-semibold text-white pr-0.5">{saveCount}</span>}
+          {saveCount > 0 && <span className="text-photo-nav font-semibold text-photo-on-accent pr-0.5">{saveCount}</span>}
         </button>
       </div>
 

@@ -120,20 +120,20 @@ export default function MyPage() {
   if (APP_MODE !== "photo") return null;
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-gray-100 min-h-[100dvh]">
-      <div className="app-header relative z-[9999] bg-gradient-to-r from-blue-500 to-indigo-600 flex-shrink-0">
+    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-photo-page min-h-[100dvh]">
+      <div className="app-header relative z-[9999] photo-gradient-header flex-shrink-0">
         <PhotoHeaderNav />
       </div>
 
       <div className={`flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-5 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         {/* プロフィールヘッダー */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-5 flex items-center gap-4">
+        <div className="bg-photo-surface rounded-photo-sheet border border-photo-line p-5 flex items-center gap-4">
           {/* アイコンをタップ/クリックすると直接ファイル選択が開き、その場で画像を変更できる。
               ホバー/タップ時にカメラアイコンのオーバーレイを重ねて編集可能であることを示す。 */}
           <button
             onClick={() => avatarFileInputRef.current?.click()}
             disabled={uploadingAvatar}
-            className="group relative w-16 h-16 rounded-full bg-gradient-to-br from-orange-400 to-pink-500 flex items-center justify-center text-white text-2xl font-bold flex-shrink-0 overflow-hidden"
+            className="group relative w-16 h-16 rounded-photo-pill bg-gradient-to-br from-orange-400 to-pink-500 flex items-center justify-center text-photo-on-accent text-2xl font-bold flex-shrink-0 overflow-hidden"
             aria-label="アイコン画像を変更"
           >
             {avatarDataUrl ? (
@@ -159,55 +159,55 @@ export default function MyPage() {
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg font-bold text-gray-900 truncate">{displayName}</h1>
+              <h1 className="text-lg font-bold text-photo-ink truncate">{displayName}</h1>
               <button
                 onClick={() => avatarFileInputRef.current?.click()}
-                className="text-[10px] font-semibold text-gray-500 hover:text-gray-700 border border-gray-200 rounded-full px-2 py-0.5 flex-shrink-0"
+                className="text-photo-nav font-semibold text-photo-muted hover:text-photo-body border border-photo-line rounded-photo-pill px-2 py-0.5 flex-shrink-0"
               >
                 アイコンを変更
               </button>
               <button
                 onClick={() => setShowProfileEditModal(true)}
-                className="text-[10px] font-semibold text-orange-600 hover:text-orange-700 border border-orange-200 rounded-full px-2 py-0.5 flex-shrink-0"
+                className="text-photo-nav font-semibold text-photo-accent hover:text-photo-accent-strong border border-photo-accent-line rounded-photo-pill px-2 py-0.5 flex-shrink-0"
               >
                 編集
               </button>
               <button
                 onClick={handleLogout}
-                className="text-[10px] font-semibold text-gray-400 hover:text-gray-600 border border-gray-200 rounded-full px-2 py-0.5 flex-shrink-0"
+                className="text-photo-nav font-semibold text-photo-faint hover:text-photo-body-sub border border-photo-line rounded-photo-pill px-2 py-0.5 flex-shrink-0"
               >
                 ログアウト
               </button>
             </div>
-            <div className="flex gap-4 mt-1 text-xs text-gray-500">
+            <div className="flex gap-4 mt-1 text-xs text-photo-muted">
               <span>
-                投稿数 <b className="text-gray-800">{myPosts.length}</b>
+                投稿数 <b className="text-photo-heading">{myPosts.length}</b>
               </span>
               <span>
-                保存済み <b className="text-gray-800">{savedSpots.length}</b>
+                保存済み <b className="text-photo-heading">{savedSpots.length}</b>
               </span>
             </div>
             {favoriteCamera && (
-              <p className="text-xs text-gray-400 mt-1">よく使う愛機: {favoriteCamera}</p>
+              <p className="text-xs text-photo-faint mt-1">よく使う愛機: {favoriteCamera}</p>
             )}
           </div>
         </div>
 
         {/* ✨ 撮影履歴に基づくおすすめ提案 */}
         {recommendation && (
-          <div className="bg-gradient-to-br from-orange-50 to-pink-50 border border-orange-100 rounded-2xl p-5">
-            <h2 className="text-sm font-bold text-gray-800 mb-1">✨ あなたの撮影履歴からのおすすめ提案</h2>
-            <p className="text-xs text-gray-600 mb-3">{recommendation.message}</p>
+          <div className="bg-gradient-to-br from-orange-50 to-pink-50 border border-orange-100 rounded-photo-sheet p-5">
+            <h2 className="text-sm font-bold text-photo-heading mb-1">✨ あなたの撮影履歴からのおすすめ提案</h2>
+            <p className="text-xs text-photo-body-sub mb-3">{recommendation.message}</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {recommendation.spots.map((spot) => (
-                <div key={spot.id} className="bg-white rounded-xl overflow-hidden border border-gray-100 shadow-sm">
+                <div key={spot.id} className="bg-photo-surface rounded-photo-card overflow-hidden border border-photo-line-soft shadow-photo-card">
                   {spot.photoUrls[0] && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={spot.photoUrls[0]} alt={getSpotTitle(spot)} className="w-full h-24 object-cover" />
                   )}
                   <div className="p-2">
-                    <p className="text-xs font-semibold text-gray-800 truncate">{getSpotTitle(spot)}</p>
-                    <p className="text-[10px] text-gray-400 truncate">{spot.address}</p>
+                    <p className="text-xs font-semibold text-photo-heading truncate">{getSpotTitle(spot)}</p>
+                    <p className="text-photo-nav text-photo-faint truncate">{spot.address}</p>
                   </div>
                 </div>
               ))}
@@ -216,7 +216,7 @@ export default function MyPage() {
         )}
 
         {/* タブ切替 */}
-        <div className="flex border-b border-gray-200">
+        <div className="flex border-b border-photo-line">
           {([
             ["posts", "撮影\nアルバム"],
             ["saved", "保存した\nスポット"],
@@ -227,7 +227,7 @@ export default function MyPage() {
               key={key}
               onClick={() => setTab(key)}
               className={`flex-1 px-1 py-2 text-xs leading-tight font-semibold whitespace-pre-line text-center border-b-2 transition-colors ${
-                tab === key ? "border-orange-500 text-orange-600" : "border-transparent text-gray-400 hover:text-gray-600"
+                tab === key ? "border-photo-accent-solid text-photo-accent" : "border-transparent text-photo-faint hover:text-photo-body-sub"
               }`}
             >
               {label}
@@ -236,14 +236,14 @@ export default function MyPage() {
         </div>
 
         {loading ? (
-          <p className="text-sm text-gray-400 text-center py-10">読み込み中...</p>
+          <p className="text-sm text-photo-faint text-center py-10">読み込み中...</p>
         ) : tab === "memo" ? (
           <QuickMemoList />
         ) : fetchError ? (
           <PhotoFetchError onRetry={() => setRetryKey((k) => k + 1)} className="py-10 px-6" />
         ) : tab === "posts" ? (
           myPosts.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-10">まだ投稿がありません</p>
+            <p className="text-sm text-photo-faint text-center py-10">まだ投稿がありません</p>
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {myPosts.flatMap((spot) =>
@@ -251,13 +251,13 @@ export default function MyPage() {
                   <button
                     key={`${spot.id}-${i}`}
                     onClick={() => setSelectedPhoto({ spot, photo })}
-                    className="relative aspect-square rounded-lg overflow-hidden"
+                    className="relative aspect-square rounded-photo-control overflow-hidden"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={photo.url} alt={photo.locationName || getSpotTitle(spot)} className="w-full h-full object-cover" />
                     {spot.visibility === "private" && (
                       <div
-                        className="absolute top-1 left-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center"
+                        className="absolute top-1 left-1 bg-black/60 text-photo-on-accent rounded-photo-pill w-5 h-5 flex items-center justify-center"
                         title="自分のみ(非公開)"
                       >
                         <Lock size={11} strokeWidth={2} />
@@ -274,47 +274,47 @@ export default function MyPage() {
         ) : tab === "saved" ? (
           !user ? (
             <div className="text-center py-10 space-y-3">
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-photo-muted">
                 「保存したスポット」を見るには、会員登録・ログインが必要です
               </p>
               <button
                 onClick={() => setShowAuthModal(true)}
-                className="px-5 py-2 text-sm font-semibold rounded-lg bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-sm hover:shadow-md"
+                className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-accent shadow-photo-card hover:shadow-photo-float"
               >
                 無料登録する
               </button>
             </div>
           ) : savedSpots.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-10">
+            <p className="text-sm text-photo-faint text-center py-10">
               保存したスポットはまだありません。写真の🔖ボタンから保存できます。
             </p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {savedSpots.map((spot) => (
-                <div key={spot.id} className="bg-white rounded-xl overflow-hidden border border-gray-100 shadow-sm">
+                <div key={spot.id} className="bg-photo-surface rounded-photo-card overflow-hidden border border-photo-line-soft shadow-photo-card">
                   {spot.photoUrls[0] && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={spot.photoUrls[0]} alt={getSpotTitle(spot)} className="w-full h-28 object-cover" />
                   )}
                   <div className="p-2">
-                    <p className="text-xs font-semibold text-gray-800 truncate">{getSpotTitle(spot)}</p>
-                    <p className="text-[10px] text-gray-400 truncate">{spot.address}</p>
+                    <p className="text-xs font-semibold text-photo-heading truncate">{getSpotTitle(spot)}</p>
+                    <p className="text-photo-nav text-photo-faint truncate">{spot.address}</p>
                   </div>
                 </div>
               ))}
             </div>
           )
         ) : myPosts.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-10">
+          <p className="text-sm text-photo-faint text-center py-10">
             まだ撮影スポットがありません。写真を投稿すると、ここに地図が表示されます。
           </p>
         ) : (
           <div className="space-y-2">
-            <p className="text-xs text-gray-500">
-              🎉 これまでに <b className="text-gray-800">{new Set(myPosts.map((s) => s.id)).size}</b>{" "}
+            <p className="text-xs text-photo-muted">
+              🎉 これまでに <b className="text-photo-heading">{new Set(myPosts.map((s) => s.id)).size}</b>{" "}
               つのスポットで撮影しました
             </p>
-            <div className="h-96 rounded-xl overflow-hidden border border-gray-200">
+            <div className="h-96 rounded-photo-card overflow-hidden border border-photo-line">
               <PhotoSpotsMapView
                 spots={myPosts}
                 preferCurrentLocation={false}
@@ -329,18 +329,18 @@ export default function MyPage() {
       <div className={`max-w-3xl w-full mx-auto px-4 sm:px-6 -mt-2 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         <button
           onClick={() => (user ? setShowFeedbackModal(true) : setShowAuthModal(true))}
-          className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
+          className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold rounded-photo-card bg-photo-surface border border-photo-line text-photo-body hover:bg-photo-surface-sub"
         >
-          <MessageSquarePlus size={18} className="text-orange-500" />
+          <MessageSquarePlus size={18} className="text-photo-accent-solid" />
           開発者へ要望・改善案を送る
         </button>
-        <div className="mt-3 flex justify-center gap-4 text-xs text-gray-500">
+        <div className="mt-3 flex justify-center gap-4 text-xs text-photo-muted">
           <Link href="/terms" className="underline">利用規約</Link>
           <Link href="/support" className="underline">サポート</Link>
         </div>
         <button
           onClick={() => setShowDeleteAccountModal(true)}
-          className="block mx-auto mt-3 text-xs text-red-500 underline"
+          className="block mx-auto mt-3 text-xs text-photo-danger-light underline"
         >
           アカウントを削除
         </button>

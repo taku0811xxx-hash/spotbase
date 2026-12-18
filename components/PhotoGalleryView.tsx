@@ -205,7 +205,7 @@ export default function PhotoGalleryView({
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-sm text-gray-500">
+      <div className="flex-1 flex items-center justify-center text-sm text-photo-muted">
         読み込み中...
       </div>
     );
@@ -217,7 +217,7 @@ export default function PhotoGalleryView({
 
   if (spots.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center text-sm text-gray-500">
+      <div className="flex-1 flex items-center justify-center text-sm text-photo-muted">
         投稿された写真がまだありません
       </div>
     );
@@ -232,11 +232,11 @@ export default function PhotoGalleryView({
     <div className="relative flex-1 min-h-0 overflow-hidden">
       {/* 一覧ビュー(常時マウント。詳細ビューが被さっている間はダークオーバーレイで少し暗くする) */}
       <div className={`absolute inset-0 overflow-y-auto p-4 sm:p-6 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
-        <div className="mb-4 pb-4 border-b border-gray-200">
+        <div className="mb-4 pb-4 border-b border-photo-line">
           <PhotoSpotFilterBar filters={filters} onChange={setFilters} />
         </div>
         {photoItems.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-10">
+          <p className="text-sm text-photo-faint text-center py-10">
             条件に一致する写真が見つかりませんでした
           </p>
         ) : (
@@ -257,7 +257,7 @@ export default function PhotoGalleryView({
                     setSelected(item);
                   }
                 }}
-                className="relative aspect-square rounded-lg overflow-hidden bg-gray-200 group cursor-pointer"
+                className="relative aspect-square rounded-photo-control overflow-hidden bg-photo-surface-strong group cursor-pointer"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -270,7 +270,7 @@ export default function PhotoGalleryView({
                     {getLicenseBadges(item.spot).map((badge) => (
                       <span
                         key={badge.label}
-                        className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${badge.className}`}
+                        className={`text-photo-caption font-semibold px-1.5 py-0.5 rounded-photo-pill ${badge.className}`}
                       >
                         {badge.label}
                       </span>
@@ -278,10 +278,10 @@ export default function PhotoGalleryView({
                   </div>
                 )}
                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-2 pt-4 pb-1.5 flex items-end justify-between">
-                  <span className="text-white text-xs text-left truncate opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="text-photo-on-accent text-xs text-left truncate opacity-0 group-hover:opacity-100 transition-opacity">
                     {getSpotTitle(item.spot)}
                   </span>
-                  <div className="bg-black/30 rounded-full backdrop-blur-sm">
+                  <div className="bg-black/30 rounded-photo-pill backdrop-blur-sm">
                     <LikeSaveButtons spotId={item.spot.id} url={item.url} size="sm" stopPropagation />
                   </div>
                 </div>
@@ -292,7 +292,7 @@ export default function PhotoGalleryView({
 
         {/* 無限スクロール用の番兵要素。画面内に入ると次ページを自動取得する */}
         {hasMore && (
-          <div ref={loadMoreSentinelRef} className="py-6 text-center text-xs text-gray-400">
+          <div ref={loadMoreSentinelRef} className="py-6 text-center text-xs text-photo-faint">
             {loadingMore ? "読み込み中..." : ""}
           </div>
         )}
@@ -309,7 +309,7 @@ export default function PhotoGalleryView({
           {/* 詳細ビュー(写真選択時): 左(拡大写真+詳細+周辺スポット) / 右(地図) の2カラムビュー。
               style.xをdragXに直接バインドし、指の動きにそのまま追従させる。 */}
           <motion.div
-            className="absolute inset-0 bg-gray-100 flex flex-col overflow-y-auto md:overflow-hidden shadow-2xl"
+            className="absolute inset-0 bg-photo-page flex flex-col overflow-y-auto md:overflow-hidden shadow-2xl"
             style={{ x: dragX }}
           >
             {/* 画面左端の細いエッジ領域だけをドラッグ起点にする(パネル全体を
@@ -326,14 +326,14 @@ export default function PhotoGalleryView({
               <div className="flex flex-col gap-4 md:flex-1 md:w-1/2 md:min-h-0 md:overflow-y-auto">
                 <button
                   onClick={dismissDetail}
-                  className="self-start text-xs text-gray-500 hover:text-gray-800 flex items-center gap-1"
+                  className="self-start text-xs text-photo-muted hover:text-photo-heading flex items-center gap-1"
                 >
                   ← 一覧に戻る
                 </button>
 
                 {/* 1. メイン写真の拡大表示(画面を少しスクロールするだけで地図・詳細情報が
                     目に入るよう、モバイルはコンパクト、PC/Web(md以上)は最大560pxまで大きく表示) */}
-                <div className="rounded-xl overflow-hidden bg-black flex-shrink-0 shadow-lg">
+                <div className="rounded-photo-card overflow-hidden bg-black flex-shrink-0 shadow-photo-pop">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={selected.url}
@@ -343,11 +343,11 @@ export default function PhotoGalleryView({
                 </div>
 
                 {/* 2. 撮影詳細情報(場所名はあくまで写真に添える補足情報として控えめに表示) */}
-                <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-2 flex-shrink-0">
+                <div className="bg-photo-surface rounded-photo-card border border-photo-line p-4 space-y-2 flex-shrink-0">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-xs text-gray-400">{selected.spot.address}</p>
-                      <h2 className="text-sm font-medium text-gray-700">{getSpotTitle(selected.spot)}</h2>
+                      <p className="text-xs text-photo-faint">{selected.spot.address}</p>
+                      <h2 className="text-sm font-medium text-photo-body">{getSpotTitle(selected.spot)}</h2>
                     </div>
                     <div className="flex items-center gap-1">
                       <LikeSaveButtons spotId={selected.spot.id} url={selected.url} size="md" />
@@ -365,7 +365,7 @@ export default function PhotoGalleryView({
                       {getLicenseBadges(selected.spot).map((badge) => (
                         <span
                           key={badge.label}
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge.className}`}
+                          className={`text-photo-caption font-semibold px-2 py-0.5 rounded-photo-pill ${badge.className}`}
                         >
                           {badge.label}
                         </span>
@@ -379,7 +379,7 @@ export default function PhotoGalleryView({
                       target="_blank"
                       rel="noopener noreferrer"
                       download
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-green-600 hover:bg-green-700 transition-colors rounded-lg px-3 py-1.5"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-photo-on-accent bg-green-600 hover:bg-green-700 transition-colors rounded-photo-control px-3 py-1.5"
                     >
                       <Download size={14} strokeWidth={2.5} />
                       無料ダウンロード
@@ -387,10 +387,10 @@ export default function PhotoGalleryView({
                   )}
 
                   {selected.spot.description && (
-                    <p className="text-sm text-gray-500">{selected.spot.description}</p>
+                    <p className="text-sm text-photo-muted">{selected.spot.description}</p>
                   )}
                   {exifLines.length > 0 && (
-                    <ul className="text-xs text-gray-500 space-y-0.5 pt-1 border-t border-gray-100">
+                    <ul className="text-xs text-photo-muted space-y-0.5 pt-1 border-t border-photo-line-soft">
                       {exifLines.map((line) => (
                         <li key={line}>{line}</li>
                       ))}
@@ -400,7 +400,7 @@ export default function PhotoGalleryView({
                     <div className="flex flex-wrap gap-1 pt-1">
                       {[...(selected.spot.subjectTags ?? []), ...(selected.spot.equipmentTags ?? [])].map(
                         (tag) => (
-                          <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+                          <span key={tag} className="text-photo-nav px-2 py-0.5 rounded-photo-pill bg-photo-page text-photo-muted">
                             {tag}
                           </span>
                         )
@@ -408,7 +408,7 @@ export default function PhotoGalleryView({
                     </div>
                   )}
                   {selected.spot.accessNote && (
-                    <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1.5 mt-2">
+                    <p className="text-xs text-amber-700 bg-amber-50 rounded-photo-control px-2 py-1.5 mt-2">
                       撮影アドバイス: {selected.spot.accessNote}
                     </p>
                   )}
@@ -417,21 +417,21 @@ export default function PhotoGalleryView({
                 <AroundLocations spotId={selected.spot.id} lat={selected.spot.lat} lng={selected.spot.lng} />
 
                 {/* 🚗 周辺の駐車場・アクセス */}
-                <div className="bg-white rounded-xl border border-gray-200 p-4 flex-shrink-0">
-                  <h3 className="text-sm font-semibold text-gray-700 mb-2">🚗 周辺の駐車場・アクセス</h3>
+                <div className="bg-photo-surface rounded-photo-card border border-photo-line p-4 flex-shrink-0">
+                  <h3 className="text-sm font-semibold text-photo-body mb-2">🚗 周辺の駐車場・アクセス</h3>
                   {selected.spot.parkingLots && selected.spot.parkingLots.length > 0 ? (
                     <ul className="space-y-2">
                       {selected.spot.parkingLots.map((lot, i) => (
-                        <li key={`${lot.name}-${i}`} className="border border-gray-100 rounded-lg px-3 py-2 bg-gray-50">
+                        <li key={`${lot.name}-${i}`} className="border border-photo-line-soft rounded-photo-control px-3 py-2 bg-photo-surface-sub">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-medium text-gray-800">{lot.name}</p>
+                            <p className="text-sm font-medium text-photo-heading">{lot.name}</p>
                             {lot.isCoinParking && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 flex-shrink-0">
+                              <span className="text-photo-nav px-1.5 py-0.5 rounded-photo-pill bg-blue-100 text-blue-700 flex-shrink-0">
                                 コインパーキング
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-gray-500 mt-0.5">
+                          <p className="text-xs text-photo-muted mt-0.5">
                             {lot.distance}
                             {lot.capacity && ` ・ ${lot.capacity}`}
                           </p>
@@ -440,13 +440,13 @@ export default function PhotoGalleryView({
                       ))}
                     </ul>
                   ) : (
-                    <div className="text-xs text-gray-400 space-y-1">
+                    <div className="text-xs text-photo-faint space-y-1">
                       <p>※周辺のコインパーキングをご利用ください</p>
                       <a
                         href={`https://www.google.com/maps/search/駐車場/@${selected.spot.lat},${selected.spot.lng},16z`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-block text-orange-600 hover:text-orange-700 font-medium"
+                        className="inline-block text-photo-accent hover:text-photo-accent-strong font-medium"
                       >
                         Google Mapsで周辺の駐車場を検索 →
                       </a>
@@ -456,16 +456,16 @@ export default function PhotoGalleryView({
 
                 {/* 3. 周辺の撮影スポット・写真 */}
                 <div className="flex-shrink-0">
-                  <h3 className="text-sm font-semibold text-gray-700 mb-2">周辺の撮影スポット</h3>
+                  <h3 className="text-sm font-semibold text-photo-body mb-2">周辺の撮影スポット</h3>
                   {nearbyItems.length === 0 ? (
-                    <p className="text-xs text-gray-400">周辺に他の撮影スポットは見つかりませんでした</p>
+                    <p className="text-xs text-photo-faint">周辺に他の撮影スポットは見つかりませんでした</p>
                   ) : (
                     <div className="flex gap-2 overflow-x-auto pb-1">
                       {nearbyItems.map((item, i) => (
                         <button
                           key={`${item.spot.id}-nearby-${i}`}
                           onClick={() => setSelected(item)}
-                          className="relative flex-shrink-0 w-28 h-28 rounded-lg overflow-hidden bg-gray-200"
+                          className="relative flex-shrink-0 w-28 h-28 rounded-photo-control overflow-hidden bg-photo-surface-strong"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={item.url} alt={getSpotTitle(item.spot)} className="w-full h-full object-cover" />
@@ -478,7 +478,7 @@ export default function PhotoGalleryView({
 
               {/* 右側エリア: 選択した写真の撮影場所にフォーカスした地図。
                   モバイルではコンパクトな固定高さ、md+では左カラムと同じ高さまで広げる。 */}
-              <div className="w-full h-64 md:flex-1 md:w-1/2 md:h-auto rounded-xl overflow-hidden border border-gray-200 flex-shrink-0">
+              <div className="w-full h-64 md:flex-1 md:w-1/2 md:h-auto rounded-photo-card overflow-hidden border border-photo-line flex-shrink-0">
                 <PhotoSpotMap spot={selected.spot} />
               </div>
             </div>
@@ -487,7 +487,7 @@ export default function PhotoGalleryView({
             <div className={`flex-shrink-0 px-3 sm:px-4 pb-3 sm:pb-4 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
               <button
                 onClick={dismissDetail}
-                className="w-full bg-gray-100 text-gray-700 py-3 rounded-lg font-medium hover:bg-gray-200 transition-colors"
+                className="w-full bg-photo-page text-photo-body py-3 rounded-photo-control font-medium hover:bg-photo-surface-strong transition-colors"
               >
                 一覧に戻る
               </button>

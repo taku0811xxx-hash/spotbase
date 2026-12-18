@@ -10,8 +10,8 @@
 // (ログアウトはマイページのプロフィールカードから行う)。
 export default function PhotoHeaderNav() {
   return (
-    <div className="w-full max-w-full box-border px-3 pt-3 pb-3 bg-gradient-to-r from-blue-500 to-indigo-600 flex items-center justify-center">
-      <h1 className="font-rounded text-xl font-extrabold tracking-wide text-white drop-shadow-sm">
+    <div className="w-full max-w-full box-border px-3 pt-3 pb-3 photo-gradient-header flex items-center justify-center">
+      <h1 className="font-rounded text-xl font-extrabold tracking-wide text-photo-on-accent drop-shadow-sm">
         ここトレ！
       </h1>
     </div>

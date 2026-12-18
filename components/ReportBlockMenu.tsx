@@ -82,32 +82,32 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
   const sheet =
     step &&
     createPortal(
-      <div className="fixed inset-0 z-[10001] bg-black/50 flex items-end sm:items-center justify-center" onClick={close}>
+      <div className="fixed inset-0 z-[10001] bg-photo-overlay flex items-end sm:items-center justify-center" onClick={close}>
         <div
-          className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4"
+          className="bg-photo-surface w-full sm:max-w-md rounded-t-photo-sheet sm:rounded-photo-sheet p-5 space-y-4"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-bold text-gray-900">
+            <h3 className="font-bold text-photo-ink">
               {step === "menu" && "この投稿について"}
               {step === "report-post" && "投稿を通報"}
               {step === "report-user" && "ユーザーを通報"}
               {step === "block" && "ユーザーをブロック"}
             </h3>
-            <button onClick={close} aria-label="閉じる" className="text-gray-400 hover:text-gray-600">
+            <button onClick={close} aria-label="閉じる" className="text-photo-faint hover:text-photo-body-sub">
               <X size={20} />
             </button>
           </div>
 
           {step === "menu" && (
             <div className="space-y-2">
-              <button onClick={() => setStep("report-post")} className="w-full text-left px-4 py-3 rounded-lg border border-gray-200 text-sm text-gray-800">
+              <button onClick={() => setStep("report-post")} className="w-full text-left px-4 py-3 rounded-photo-control border border-photo-line text-sm text-photo-heading">
                 この投稿を通報
               </button>
-              <button onClick={() => setStep("report-user")} className="w-full text-left px-4 py-3 rounded-lg border border-gray-200 text-sm text-gray-800">
+              <button onClick={() => setStep("report-user")} className="w-full text-left px-4 py-3 rounded-photo-control border border-photo-line text-sm text-photo-heading">
                 このユーザーを通報
               </button>
-              <button onClick={() => setStep("block")} className="w-full text-left px-4 py-3 rounded-lg border border-red-200 text-sm text-red-600">
+              <button onClick={() => setStep("block")} className="w-full text-left px-4 py-3 rounded-photo-control border border-photo-danger-line text-sm text-photo-danger">
                 このユーザーをブロック
               </button>
             </div>
@@ -120,8 +120,8 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
                   <button
                     key={r}
                     onClick={() => setReason(r)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-full border ${
-                      reason === r ? "bg-orange-500 text-white border-orange-500" : "border-gray-200 text-gray-600"
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-photo-pill border ${
+                      reason === r ? "bg-photo-accent-solid text-photo-on-accent border-photo-accent-solid" : "border-photo-line text-photo-body-sub"
                     }`}
                   >
                     {r}
@@ -134,12 +134,12 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
                 maxLength={500}
                 rows={3}
                 placeholder="補足があればご記入ください(任意)"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                className="w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
               />
               <button
                 onClick={() => handleReport(step === "report-post" ? "post" : "user")}
                 disabled={busy}
-                className="w-full rounded-lg py-2.5 text-sm font-semibold text-white bg-orange-500 disabled:opacity-50"
+                className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-accent bg-photo-accent-solid disabled:opacity-50"
               >
                 {busy ? "送信中..." : "通報する"}
               </button>
@@ -148,14 +148,14 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
 
           {step === "block" && (
             <>
-              <p className="text-sm text-gray-700">
+              <p className="text-sm text-photo-body">
                 {postedByName ? `「${postedByName}」さんを` : "このユーザーを"}ブロックしますか？相手の投稿が表示されなくなります
               </p>
               <div className="flex gap-2">
-                <button onClick={close} disabled={busy} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2.5 text-sm font-medium">
+                <button onClick={close} disabled={busy} className="flex-1 border border-photo-line-strong text-photo-body rounded-photo-control py-2.5 text-sm font-medium">
                   キャンセル
                 </button>
-                <button onClick={handleBlock} disabled={busy} className="flex-1 bg-red-600 text-white rounded-lg py-2.5 text-sm font-semibold disabled:opacity-50">
+                <button onClick={handleBlock} disabled={busy} className="flex-1 bg-photo-danger text-photo-on-accent rounded-photo-control py-2.5 text-sm font-semibold disabled:opacity-50">
                   {busy ? "処理中..." : "ブロックする"}
                 </button>
               </div>
@@ -171,7 +171,7 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
       <button
         onClick={open}
         aria-label="通報・ブロック"
-        className="p-1.5 rounded-full text-gray-500 hover:bg-gray-100 flex items-center gap-1"
+        className="p-1.5 rounded-photo-pill text-photo-muted hover:bg-photo-page flex items-center gap-1"
       >
         <MoreHorizontal size={18} />
       </button>

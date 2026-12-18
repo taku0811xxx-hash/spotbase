@@ -101,27 +101,27 @@ export default function QuickMemoModal({
   if (typeof document === "undefined") return null;
   // ヘッダー/ボトムナビ(z-[9999])やLeafletより前面に出すため、body直下へポータルで描画する
   return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/40 p-3" onClick={saving ? undefined : onClose}>
-      <div className="w-full max-w-sm bg-white rounded-2xl p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-photo-overlay p-3" onClick={saving ? undefined : onClose}>
+      <div className="w-full max-w-sm bg-photo-surface rounded-photo-sheet p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-2">
-          <h2 className="text-base font-bold text-gray-800 flex-1">{QUICK_MEMO_LABEL[type]}を保存しますか？</h2>
-          <button onClick={onClose} disabled={saving} aria-label="閉じる" className="text-gray-400">
+          <h2 className="text-base font-bold text-photo-heading flex-1">{QUICK_MEMO_LABEL[type]}を保存しますか？</h2>
+          <button onClick={onClose} disabled={saving} aria-label="閉じる" className="text-photo-faint">
             <X size={18} />
           </button>
         </div>
-        <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs">
+        <div className="flex rounded-photo-control border border-photo-line overflow-hidden text-xs">
           {([["gps", "📍 現在地から登録"], ["photo", "📸 写真の位置情報から登録"]] as const).map(([m, label]) => (
             <button
               key={m}
               onClick={() => switchMode(m)}
               disabled={saving}
-              className={`flex-1 py-2 ${mode === m ? "bg-blue-600 text-white font-semibold" : "bg-white text-gray-600"}`}
+              className={`flex-1 py-2 ${mode === m ? "bg-photo-link text-photo-on-accent font-semibold" : "bg-photo-surface text-photo-body-sub"}`}
             >
               {label}
             </button>
           ))}
         </div>
-        <div className="text-sm text-gray-700 bg-gray-50 rounded-lg p-2 space-y-0.5">
+        <div className="text-sm text-photo-body bg-photo-surface-sub rounded-photo-control p-2 space-y-0.5">
           {mode === "gps" ? (
             <p>📍 {pos ? address || "住所を取得中..." : error || "現在地を取得中..."}</p>
           ) : exifState === "found" ? (
@@ -131,7 +131,7 @@ export default function QuickMemoModal({
           ) : exifState === "none" ? (
             <div className="space-y-1">
               <p>写真に位置情報が含まれていません。現在地から登録するか、位置情報つきの写真を選び直してください。</p>
-              <button onClick={() => switchMode("gps")} className="text-xs text-blue-600 underline">
+              <button onClick={() => switchMode("gps")} className="text-xs text-photo-link underline">
                 現在地から登録する
               </button>
             </div>
@@ -139,14 +139,14 @@ export default function QuickMemoModal({
             <p>📸 下の写真(看板・外観など)を選ぶと、撮影場所を取得します</p>
           )}
           {mode === "gps" && !pos && error && (
-            <button onClick={() => setAttempt((n) => n + 1)} className="text-xs text-blue-600 underline">
+            <button onClick={() => setAttempt((n) => n + 1)} className="text-xs text-photo-link underline">
               再取得する
             </button>
           )}
-          <p className="text-xs text-gray-500">🕒 {now.toLocaleString("ja-JP")}</p>
+          <p className="text-xs text-photo-muted">🕒 {now.toLocaleString("ja-JP")}</p>
         </div>
         <div>
-          <p className="text-xs text-gray-500 mb-1">写真(任意・料金表や看板など)</p>
+          <p className="text-xs text-photo-muted mb-1">写真(任意・料金表や看板など)</p>
           <input
             ref={inputRef}
             type="file"
@@ -157,14 +157,14 @@ export default function QuickMemoModal({
           {preview ? (
             <div className="relative w-24 h-24">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="添付写真" className="w-24 h-24 rounded-lg object-cover" />
+              <img src={preview} alt="添付写真" className="w-24 h-24 rounded-photo-control object-cover" />
               <button
                 onClick={() => {
                   void onPickPhoto(null);
                   if (inputRef.current) inputRef.current.value = "";
                 }}
                 aria-label="写真を外す"
-                className="absolute -top-2 -right-2 bg-gray-700 text-white rounded-full p-0.5"
+                className="absolute -top-2 -right-2 bg-gray-700 text-photo-on-accent rounded-photo-pill p-0.5"
               >
                 <X size={14} />
               </button>
@@ -172,21 +172,21 @@ export default function QuickMemoModal({
           ) : (
             <button
               onClick={() => inputRef.current?.click()}
-              className="flex items-center gap-1.5 text-xs text-gray-600 border border-dashed border-gray-300 rounded-lg px-3 py-3"
+              className="flex items-center gap-1.5 text-xs text-photo-body-sub border border-dashed border-photo-line-strong rounded-photo-control px-3 py-3"
             >
               <Camera size={16} /> 撮影 / ライブラリから選択
             </button>
           )}
         </div>
-        {error && pos && <p className="text-xs text-red-600">{error}</p>}
+        {error && pos && <p className="text-xs text-photo-danger">{error}</p>}
         <div className="flex gap-2">
-          <button onClick={onClose} disabled={saving} className="flex-1 py-2 text-sm rounded-lg border border-gray-200 text-gray-600">
+          <button onClick={onClose} disabled={saving} className="flex-1 py-2 text-sm rounded-photo-control border border-photo-line text-photo-body-sub">
             キャンセル
           </button>
           <button
             onClick={submit}
             disabled={!pos || saving}
-            className="flex-1 py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white disabled:opacity-50"
+            className="flex-1 py-2 text-sm font-semibold rounded-photo-control bg-photo-link text-photo-on-accent disabled:opacity-50"
           >
             {saving ? "保存中..." : "登録する"}
           </button>

@@ -34,27 +34,27 @@ export default function ProfileEditModal({ defaultDisplayName, onClose }: Props)
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-photo-overlay backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
-        className="relative bg-white rounded-2xl w-full max-w-sm p-6 shadow-xl"
+        className="relative bg-photo-surface rounded-photo-sheet w-full max-w-sm p-6 shadow-photo-modal"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-5 text-gray-400 hover:text-gray-700 text-xl leading-none"
+          className="absolute top-4 right-5 text-photo-faint hover:text-photo-body text-xl leading-none"
           aria-label="閉じる"
         >
           ×
         </button>
 
-        <h2 className="text-lg font-bold text-gray-900 mb-4">プロフィール編集</h2>
+        <h2 className="text-lg font-bold text-photo-ink mb-4">プロフィール編集</h2>
 
         <div className="flex flex-col items-center mb-5">
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="relative w-20 h-20 rounded-full bg-gradient-to-br from-orange-400 to-pink-500 flex items-center justify-center text-white text-2xl font-bold overflow-hidden"
+            className="relative w-20 h-20 rounded-photo-pill bg-gradient-to-br from-orange-400 to-pink-500 flex items-center justify-center text-photo-on-accent text-2xl font-bold overflow-hidden"
           >
             {avatarDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -62,7 +62,7 @@ export default function ProfileEditModal({ defaultDisplayName, onClose }: Props)
             ) : (
               nameInput.charAt(0) || "?"
             )}
-            <span className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-gray-900 text-white text-xs flex items-center justify-center border-2 border-white">
+            <span className="absolute bottom-0 right-0 w-6 h-6 rounded-photo-pill bg-gray-900 text-photo-on-accent text-xs flex items-center justify-center border-2 border-white">
               📷
             </span>
           </button>
@@ -80,23 +80,23 @@ export default function ProfileEditModal({ defaultDisplayName, onClose }: Props)
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="mt-2 text-xs text-orange-600 hover:text-orange-700 font-semibold disabled:opacity-50"
+            className="mt-2 text-xs text-photo-accent hover:text-photo-accent-strong font-semibold disabled:opacity-50"
           >
             {uploading ? "アップロード中..." : "画像を変更"}
           </button>
         </div>
 
-        <label className="block text-xs font-semibold text-gray-500 mb-1">ユーザー名(表示名)</label>
+        <label className="block text-xs font-semibold text-photo-muted mb-1">ユーザー名(表示名)</label>
         <input
           type="text"
           value={nameInput}
           onChange={(e) => setNameInput(e.target.value)}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-5"
+          className="w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm mb-5"
         />
 
         <button
           onClick={handleSave}
-          className="w-full rounded-lg py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-orange-500 to-pink-500 hover:shadow-md transition-shadow"
+          className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-accent photo-gradient-accent hover:shadow-photo-float transition-shadow"
         >
           保存する
         </button>

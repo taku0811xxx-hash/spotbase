@@ -83,13 +83,13 @@ export default function PhotoSpotsMapPage() {
   if (APP_MODE !== "photo") return null;
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-gray-100 h-[100dvh]">
-      <div className="app-header relative z-[9999] bg-gradient-to-r from-blue-500 to-indigo-600 flex-shrink-0">
+    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-photo-page h-[100dvh]">
+      <div className="app-header relative z-[9999] photo-gradient-header flex-shrink-0">
         <PhotoHeaderNav />
       </div>
       <div className={`relative flex-1 min-h-0 box-border ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         {loading ? (
-          <div className="w-full h-full flex items-center justify-center text-sm text-gray-500">
+          <div className="w-full h-full flex items-center justify-center text-sm text-photo-muted">
             読み込み中...
           </div>
         ) : fetchError ? (
@@ -99,9 +99,9 @@ export default function PhotoSpotsMapPage() {
             {/* z-indexはLeafletのコントロール(zoom等、最大z-index:1000)より確実に
                 手前に来るよう余裕を持たせる。ズームコントロールはbottomrightに
                 配置しているため通常は重ならないが、二重の対策として設定。 */}
-            <div className="absolute top-3 left-3 right-3 z-[1100] bg-white/95 backdrop-blur rounded-xl border border-gray-200 shadow-sm px-4 py-3">
+            <div className="absolute top-3 left-3 right-3 z-[1100] bg-white/95 backdrop-blur rounded-photo-card border border-photo-line shadow-photo-card px-4 py-3">
               <PhotoSpotFilterBar filters={filters} onChange={setFilters} />
-              <p className="text-xs text-gray-400 mt-2">
+              <p className="text-xs text-photo-faint mt-2">
                 {filteredSpots.length}件の撮影スポットを表示中
               </p>
             </div>

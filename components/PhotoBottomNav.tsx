@@ -51,13 +51,13 @@ export default function PhotoBottomNav({ onRequestUpload, onFilesSelected }: Pro
   }
 
   const itemClass = (active: boolean) =>
-    `flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 text-[10px] font-semibold transition-colors ${
-      active ? "text-orange-600" : "text-gray-400 hover:text-gray-600"
+    `flex flex-col items-center justify-center gap-0.5 flex-1 py-1.5 text-photo-nav font-semibold transition-colors ${
+      active ? "text-photo-accent" : "text-photo-faint hover:text-photo-body-sub"
     }`;
 
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-[9999] bg-white border-t border-gray-200 pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 inset-x-0 z-[9999] bg-photo-surface border-t border-photo-line pb-[env(safe-area-inset-bottom)]"
       aria-label="下部ナビゲーション"
     >
       <div className="flex items-stretch max-w-2xl mx-auto">
@@ -70,7 +70,7 @@ export default function PhotoBottomNav({ onRequestUpload, onFilesSelected }: Pro
           地図
         </Link>
         <button onClick={handleNewPhotoSpotClick} className={itemClass(false)}>
-          <PlusCircle size={26} strokeWidth={2} className="text-orange-500" />
+          <PlusCircle size={26} strokeWidth={2} className="text-photo-accent-solid" />
           投稿
         </button>
         <input

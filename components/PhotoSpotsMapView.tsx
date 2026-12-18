@@ -322,14 +322,14 @@ export default function PhotoSpotsMapView({
                       className="w-full h-24 object-cover rounded-md mb-1.5"
                     />
                   )}
-                  <p className="text-sm font-semibold text-gray-900 truncate">
+                  <p className="text-sm font-semibold text-photo-ink truncate">
                     {spot.visibility === "private" && "🔒 "}
                     {getSpotTitle(spot)}
                   </p>
-                  {settings && <p className="text-xs text-gray-500">{settings}</p>}
+                  {settings && <p className="text-xs text-photo-muted">{settings}</p>}
                   <Link
                     href={`/?spot=${spot.id}`}
-                    className="inline-block mt-1.5 text-xs font-semibold text-orange-600 hover:text-orange-700"
+                    className="inline-block mt-1.5 text-xs font-semibold text-photo-accent hover:text-photo-accent-strong"
                   >
                     詳細を見る →
                   </Link>

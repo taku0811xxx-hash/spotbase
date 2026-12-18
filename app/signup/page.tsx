@@ -64,20 +64,20 @@ export default function PhotoSignUpPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex items-center justify-center p-4 pb-20">
-      <div className="w-full max-w-sm bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="bg-gradient-to-r from-orange-500 to-pink-500 py-8 flex flex-col items-center gap-1">
-          <Logo className="text-white" size="lg" />
+      <div className="w-full max-w-sm bg-photo-surface rounded-photo-sheet border border-photo-line shadow-photo-card overflow-hidden">
+        <div className="photo-gradient-accent py-8 flex flex-col items-center gap-1">
+          <Logo className="text-photo-on-accent" size="lg" />
           <p className="text-white/90 text-xs">写真で探すフォトスポット共有アプリ</p>
         </div>
         <div className="p-8">
-          <h1 className="text-lg font-bold text-gray-900 mb-1 text-center">会員登録</h1>
-          <p className="text-sm text-gray-500 text-center mb-6">
+          <h1 className="text-lg font-bold text-photo-ink mb-1 text-center">会員登録</h1>
+          <p className="text-sm text-photo-muted text-center mb-6">
             無料会員登録をして、お気に入りの写真や撮影スポットを保存しよう！
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label className="photo-label">
                 ニックネーム
               </label>
               <input
@@ -87,11 +87,11 @@ export default function PhotoSignUpPage() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="例: フォト太郎"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-shadow"
+                className="photo-input"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label className="photo-label">
                 メールアドレス
               </label>
               <input
@@ -99,11 +99,11 @@ export default function PhotoSignUpPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-shadow"
+                className="photo-input"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label className="photo-label">
                 パスワード
               </label>
               <input
@@ -113,11 +113,11 @@ export default function PhotoSignUpPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="6文字以上"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-shadow"
+                className="photo-input"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label className="photo-label">
                 パスワード(確認)
               </label>
               <input
@@ -126,18 +126,18 @@ export default function PhotoSignUpPage() {
                 minLength={6}
                 value={passwordConfirm}
                 onChange={(e) => setPasswordConfirm(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-shadow"
+                className="photo-input"
               />
             </div>
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2 space-y-2">
+              <div className="bg-photo-danger-soft border border-photo-danger-line text-photo-danger-strong text-sm rounded-photo-control px-3 py-2 space-y-2">
                 {errorCode === "auth/email-already-in-use" ? (
                   <>
                     <p>このメールアドレスは既に登録されています。ログイン画面からログインしてください。</p>
                     <button
                       type="button"
                       onClick={() => router.push(`/login?email=${encodeURIComponent(email)}`)}
-                      className="w-full rounded-lg py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
+                      className="w-full rounded-photo-control py-2 text-xs font-semibold text-photo-on-accent bg-photo-danger hover:bg-red-700 transition-colors"
                     >
                       ログイン画面へ
                     </button>
@@ -147,21 +147,21 @@ export default function PhotoSignUpPage() {
                 )}
               </div>
             )}
-            <p className="text-xs text-gray-500 text-center">
+            <p className="text-xs text-photo-muted text-center">
               会員登録することで
-              <Link href="/terms" className="text-orange-600 underline">利用規約</Link>
+              <Link href="/terms" className="text-photo-accent underline">利用規約</Link>
               に同意したものとみなします。不適切なコンテンツの投稿や嫌がらせ行為は禁止で、違反した場合はアカウント停止等の措置を行います。
             </p>
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg py-2.5 font-medium text-white bg-gradient-to-r from-orange-500 to-pink-500 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
+              className="w-full rounded-photo-control py-2.5 font-medium text-photo-on-accent photo-gradient-accent shadow-photo-card hover:shadow-photo-float hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
             >
               {submitting ? "登録中..." : "会員登録する"}
             </button>
             <Link
               href="/login"
-              className="block text-center text-xs text-gray-500 hover:text-gray-700 hover:underline"
+              className="block text-center text-xs text-photo-muted hover:text-photo-body hover:underline"
             >
               すでにアカウントをお持ちの方はこちら(ログイン)
             </Link>

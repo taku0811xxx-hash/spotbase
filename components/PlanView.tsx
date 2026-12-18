@@ -132,16 +132,16 @@ export default function PlanView() {
     setStep(2);
   }
 
-  const card = "bg-white rounded-xl border border-gray-100 shadow-sm";
+  const card = "bg-photo-surface rounded-photo-card border border-photo-line-soft shadow-photo-card";
   const SpotRow = ({ spot }: { spot: PhotoSpot }) => (
     <button onClick={() => pick(spot)} className={`${card} w-full flex items-center gap-3 p-2 text-left`}>
       {spot.photoUrls[0] && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={spot.photoUrls[0]} alt={getSpotTitle(spot)} className="w-16 h-16 rounded-lg object-cover flex-shrink-0" />
+        <img src={spot.photoUrls[0]} alt={getSpotTitle(spot)} className="w-16 h-16 rounded-photo-control object-cover flex-shrink-0" />
       )}
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-gray-800 truncate">{getSpotTitle(spot)}</p>
-        <p className="text-[11px] text-gray-400 truncate">{spot.address}</p>
+        <p className="text-sm font-semibold text-photo-heading truncate">{getSpotTitle(spot)}</p>
+        <p className="text-photo-caption text-photo-faint truncate">{spot.address}</p>
       </div>
     </button>
   );
@@ -149,29 +149,29 @@ export default function PlanView() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-          <Calendar size={18} className="text-orange-500" /> 撮影プラン
+        <h2 className="text-lg font-bold text-photo-ink flex items-center gap-2">
+          <Calendar size={18} className="text-photo-accent-solid" /> 撮影プラン
         </h2>
-        <p className="text-xs text-gray-400 mt-0.5">スポット選び〜機材〜当日の時間割までをまとめて準備</p>
+        <p className="text-xs text-photo-faint mt-0.5">スポット選び〜機材〜当日の時間割までをまとめて準備</p>
       </div>
 
       {step > 1 && selected && (
         <div className="flex items-center gap-2">
-          <button onClick={() => setStep(step - 1)} className="text-gray-500 flex items-center text-xs font-semibold">
+          <button onClick={() => setStep(step - 1)} className="text-photo-muted flex items-center text-xs font-semibold">
             <ChevronLeft size={16} /> 戻る
           </button>
-          <span className="text-xs text-gray-400">Step {step}/4 ・ {getSpotTitle(selected)}</span>
+          <span className="text-xs text-photo-faint">Step {step}/4 ・ {getSpotTitle(selected)}</span>
         </div>
       )}
 
       {step === 1 && (
         <div className="space-y-5">
-          {loading && <p className="text-sm text-gray-400 text-center py-6">読み込み中...</p>}
+          {loading && <p className="text-sm text-photo-faint text-center py-6">読み込み中...</p>}
           {fetchError && <PhotoFetchError onRetry={retry} className="py-6" />}
           <section className="space-y-2">
-            <h3 className="text-sm font-bold text-gray-800">🍂 {month}月におすすめの人気撮影スポット</h3>
+            <h3 className="text-sm font-bold text-photo-heading">🍂 {month}月におすすめの人気撮影スポット</h3>
             {seasonal.length === 0 ? (
-              <p className="text-xs text-gray-400">この時期に撮影された投稿はまだありません。</p>
+              <p className="text-xs text-photo-faint">この時期に撮影された投稿はまだありません。</p>
             ) : (
               <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
                 {seasonal.slice(0, 12).map((s) => (
@@ -181,8 +181,8 @@ export default function PlanView() {
                       <img src={s.photoUrls[0]} alt={getSpotTitle(s)} className="w-full h-24 object-cover" />
                     )}
                     <div className="p-2">
-                      <p className="text-xs font-semibold text-gray-800 truncate">{getSpotTitle(s)}</p>
-                      <p className="text-[10px] text-orange-500">今が旬</p>
+                      <p className="text-xs font-semibold text-photo-heading truncate">{getSpotTitle(s)}</p>
+                      <p className="text-photo-nav text-photo-accent-solid">今が旬</p>
                     </div>
                   </button>
                 ))}
@@ -196,7 +196,7 @@ export default function PlanView() {
             ({ title, list }) =>
               list.length > 0 && (
                 <section key={title} className="space-y-2">
-                  <h3 className="text-sm font-bold text-gray-800">{title}</h3>
+                  <h3 className="text-sm font-bold text-photo-heading">{title}</h3>
                   {list.map((s) => (
                     <SpotRow key={s.id} spot={s} />
                   ))}
@@ -208,24 +208,24 @@ export default function PlanView() {
 
       {step === 2 && selected && (
         <div className="space-y-3">
-          <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
+          <h3 className="text-sm font-bold text-photo-heading flex items-center gap-1.5">
             <Camera size={16} /> 狙える作例・アングル
           </h3>
           {getPhotoSpotPhotos(selected).map((p, i) => (
             <div key={i} className={`${card} overflow-hidden`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt={p.locationName} className="w-full h-44 object-cover" />
-              <div className="p-3 text-xs text-gray-600 flex flex-wrap gap-x-3 gap-y-1">
+              <div className="p-3 text-xs text-photo-body-sub flex flex-wrap gap-x-3 gap-y-1">
                 {p.exif?.focalLength && <span>焦点距離 {p.exif.focalLength}</span>}
                 {p.exif?.fNumber && <span>F{p.exif.fNumber}</span>}
                 {p.exif?.exposureTime && <span>SS {p.exif.exposureTime}</span>}
                 {p.exif?.iso && <span>ISO {p.exif.iso}</span>}
                 {p.exif?.timeOfDay && <span>{p.exif.timeOfDay}</span>}
-                {p.memo && <p className="w-full text-gray-500">{p.memo}</p>}
+                {p.memo && <p className="w-full text-photo-muted">{p.memo}</p>}
               </div>
             </div>
           ))}
-          <button onClick={() => setStep(3)} className="w-full py-2.5 text-sm font-semibold rounded-lg bg-orange-500 text-white">
+          <button onClick={() => setStep(3)} className="w-full py-2.5 text-sm font-semibold rounded-photo-control bg-photo-accent-solid text-photo-on-accent">
             次へ: 必要機材
           </button>
         </div>
@@ -233,7 +233,7 @@ export default function PlanView() {
 
       {step === 3 && selected && (
         <div className="space-y-3">
-          <h3 className="text-sm font-bold text-gray-800">持ち物チェックリスト</h3>
+          <h3 className="text-sm font-bold text-photo-heading">持ち物チェックリスト</h3>
           {buildGearList(selected).map(({ item, reason }) => {
             const on = checked.has(item);
             return (
@@ -247,13 +247,13 @@ export default function PlanView() {
                 }}
                 className={`${card} w-full flex items-center gap-3 p-3 text-left`}
               >
-                {on ? <CheckSquare size={20} className="text-orange-500" /> : <Square size={20} className="text-gray-300" />}
-                <span className={`text-sm ${on ? "line-through text-gray-400" : "text-gray-800"}`}>{item}</span>
-                <span className="ml-auto text-[10px] text-gray-400">{reason}</span>
+                {on ? <CheckSquare size={20} className="text-photo-accent-solid" /> : <Square size={20} className="text-gray-300" />}
+                <span className={`text-sm ${on ? "line-through text-photo-faint" : "text-photo-heading"}`}>{item}</span>
+                <span className="ml-auto text-photo-nav text-photo-faint">{reason}</span>
               </button>
             );
           })}
-          <button onClick={() => setStep(4)} className="w-full py-2.5 text-sm font-semibold rounded-lg bg-orange-500 text-white">
+          <button onClick={() => setStep(4)} className="w-full py-2.5 text-sm font-semibold rounded-photo-control bg-photo-accent-solid text-photo-on-accent">
             次へ: タイムスケジュール
           </button>
         </div>
@@ -261,24 +261,24 @@ export default function PlanView() {
 
       {step === 4 && selected && (
         <div className="space-y-3">
-          <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
+          <h3 className="text-sm font-bold text-photo-heading flex items-center gap-1.5">
             <Clock size={16} /> 当日のタイムスケジュール(目安)
           </h3>
           <div className={`${card} p-4 space-y-3`}>
             {buildTimeline(selected).map(({ time, label }) => (
               <div key={label} className="flex items-center gap-3">
-                <span className="text-sm font-bold text-orange-600 w-14 tabular-nums">{time}</span>
-                <span className="text-sm text-gray-700">{label}</span>
+                <span className="text-sm font-bold text-photo-accent w-14 tabular-nums">{time}</span>
+                <span className="text-sm text-photo-body">{label}</span>
               </div>
             ))}
-            <p className="text-[10px] text-gray-400">現地への移動時間を考慮し、余裕を持って出発してください。</p>
+            <p className="text-photo-nav text-photo-faint">現地への移動時間を考慮し、余裕を持って出発してください。</p>
           </div>
           <AroundLocations spotId={selected.id} lat={selected.lat} lng={selected.lng} />
           <a
             href={navUrl(selected)}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold rounded-lg bg-blue-600 text-white"
+            className="w-full flex items-center justify-center gap-2 py-3 text-sm font-semibold rounded-photo-control bg-photo-link text-photo-on-accent"
           >
             <Navigation size={16} /> Googleマップでナビを開始
           </a>

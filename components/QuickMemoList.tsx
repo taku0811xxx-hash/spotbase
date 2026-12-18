@@ -33,7 +33,7 @@ export default function QuickMemoList() {
 
   return (
     <div className="space-y-3">
-      <label className="flex items-start gap-2 bg-white rounded-xl border border-gray-200 p-3 text-xs text-gray-600">
+      <label className="flex items-start gap-2 bg-photo-surface rounded-photo-card border border-photo-line p-3 text-xs text-photo-body-sub">
         <input
           type="checkbox"
           checked={share}
@@ -46,22 +46,22 @@ export default function QuickMemoList() {
         <span>
           打刻した場所を、近くの撮影スポットの「周辺の駐車場・カフェ」として匿名で共有する
           <br />
-          <span className="text-gray-400">(ユーザー名・日時は含まれません。共有済みの分は後から取り消せません)</span>
+          <span className="text-photo-faint">(ユーザー名・日時は含まれません。共有済みの分は後から取り消せません)</span>
         </span>
       </label>
       {loading ? (
-        <p className="text-sm text-gray-400 text-center py-8">読み込み中...</p>
+        <p className="text-sm text-photo-faint text-center py-8">読み込み中...</p>
       ) : memos.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-8">
+        <p className="text-sm text-photo-faint text-center py-8">
           まだメモがありません。ホーム上部の「パーキング保存」「カフェ/休憩メモ」で打刻できます。
         </p>
       ) : (
         memos.map((m) => (
-          <div key={m.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-3 flex items-center gap-3">
-            {m.type === "parking" ? <ParkingSquare size={20} className="text-blue-600" /> : <Coffee size={20} className="text-amber-600" />}
+          <div key={m.id} className="bg-photo-surface rounded-photo-card border border-photo-line-soft shadow-photo-card p-3 flex items-center gap-3">
+            {m.type === "parking" ? <ParkingSquare size={20} className="text-photo-link" /> : <Coffee size={20} className="text-amber-600" />}
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-gray-800">{QUICK_MEMO_LABEL[m.type]}</p>
-              <p className="text-[11px] text-gray-400">{m.createdAt ? m.createdAt.toLocaleString("ja-JP") : ""}</p>
+              <p className="text-sm font-semibold text-photo-heading">{QUICK_MEMO_LABEL[m.type]}</p>
+              <p className="text-photo-caption text-photo-faint">{m.createdAt ? m.createdAt.toLocaleString("ja-JP") : ""}</p>
             </div>
             {m.photoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -71,12 +71,12 @@ export default function QuickMemoList() {
               href={`https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${m.photoUrl ? "" : "ml-auto "}text-gray-500`}
+              className={`${m.photoUrl ? "" : "ml-auto "}text-photo-muted`}
               aria-label="地図で見る"
             >
               <MapPin size={18} />
             </a>
-            <button onClick={() => remove(m.id)} className="text-gray-300 hover:text-red-500" aria-label="削除">
+            <button onClick={() => remove(m.id)} className="text-gray-300 hover:text-photo-danger-light" aria-label="削除">
               <Trash2 size={18} />
             </button>
           </div>

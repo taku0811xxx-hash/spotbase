@@ -25,8 +25,8 @@ export default function PlanPage() {
   if (APP_MODE !== "photo") return null;
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-gray-100 min-h-[100dvh]">
-      <div className="app-header relative z-[9999] bg-gradient-to-r from-blue-500 to-indigo-600 flex-shrink-0">
+    <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-photo-page min-h-[100dvh]">
+      <div className="app-header relative z-[9999] photo-gradient-header flex-shrink-0">
         <PhotoHeaderNav />
       </div>
       <div className={`flex-1 max-w-2xl w-full mx-auto p-4 sm:p-6 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
