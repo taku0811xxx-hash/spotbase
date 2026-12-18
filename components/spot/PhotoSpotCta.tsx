@@ -1,0 +1,70 @@
+"use client";
+
+// 「ここトレ！」スポット詳細の下部に固定する操作バー。「この時間に撮りに行く」(プランへ)と共有。
+// 共有は端末の共有シート(navigator.share)。使えない環境ではクリップボードにコピーする。
+// 公開用のリンク・画像カードは、サーバーを持たない構成のため今回は含めない。
+import { useState } from "react";
+import Link from "next/link";
+import { Share2 } from "lucide-react";
+import { deriveBestTime } from "@/lib/photoBestTime";
+import { getSunTimes } from "@/lib/sunCalc";
+import { getSpotTitle } from "@/lib/spotTitle";
+import type { PhotoSpot } from "@/lib/types/photoSpot";
+
+export function buildShareText(spot: PhotoSpot): string {
+  const best = deriveBestTime(spot, getSunTimes(new Date(), spot.lat, spot.lng));
+  const lines = [`${getSpotTitle(spot)}(ここトレ！)`];
+  if (spot.address) lines.push(spot.address);
+  if (best) lines.push(`ベストタイム ${best.start}–${best.end}`);
+  lines.push(`https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`);
+  return lines.join("\n");
+}
+
+export default function PhotoSpotCta({ spot }: { spot: PhotoSpot }) {
+  const [message, setMessage] = useState("");
+
+  async function share() {
+    const text = buildShareText(spot);
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: getSpotTitle(spot), text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setMessage("コピーしました");
+      window.setTimeout(() => setMessage(""), 2000);
+    } catch (e) {
+      // 共有シートを閉じた(AbortError)ときは何もしない
+      if ((e as { name?: string })?.name !== "AbortError") {
+        setMessage("共有できませんでした");
+        window.setTimeout(() => setMessage(""), 2000);
+      }
+    }
+  }
+
+  return (
+    <div className="sticky bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom))] z-10 -mx-3 sm:-mx-4 px-3 sm:px-4 py-3 bg-photo-page/95 backdrop-blur border-t border-photo-line">
+      <div className="flex items-center gap-2 max-w-2xl mx-auto">
+        <Link
+          href={`/plan?spot=${encodeURIComponent(spot.id)}`}
+          className="flex-1 min-h-12 flex items-center justify-center rounded-photo-control photo-gradient-accent text-photo-on-amber text-sm font-bold shadow-photo-float"
+        >
+          この時間に撮りに行く
+        </Link>
+        <button
+          type="button"
+          onClick={share}
+          aria-label="共有"
+          className="min-w-12 min-h-12 flex items-center justify-center rounded-photo-control bg-photo-surface border border-photo-line text-photo-ink"
+        >
+          <Share2 size={20} />
+        </button>
+      </div>
+      {message && (
+        <p role="status" className="text-center text-xs text-photo-muted mt-1">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}

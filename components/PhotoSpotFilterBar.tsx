@@ -51,7 +51,7 @@ function FilterChip({
   return (
     <button
       onClick={onClick}
-      className={`shrink-0 px-3 py-2 rounded-photo-pill text-xs font-medium border whitespace-nowrap transition-colors ${
+      className={`shrink-0 min-h-11 px-3 rounded-photo-pill text-xs font-medium border whitespace-nowrap transition-colors ${
         active ? activeClass : "border-photo-line-strong text-photo-body-sub bg-photo-surface hover:bg-photo-surface-sub"
       }`}
     >

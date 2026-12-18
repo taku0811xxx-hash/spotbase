@@ -15,7 +15,11 @@ import type { PhotoSpot } from "@/lib/types/photoSpot";
 import { EMPTY_PHOTO_SPOT_FILTERS, matchesPhotoSpotFilters, type PhotoSpotFilters } from "@/lib/photoSpotFilters";
 import { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav";
 import PhotoShell from "@/components/PhotoShell";
-import PhotoSpotFilterBar from "@/components/PhotoSpotFilterBar";
+import { getSpotTitle } from "@/lib/spotTitle";
+import PhotoMapSearchBar from "@/components/PhotoMapSearchBar";
+import PhotoMapCard from "@/components/PhotoMapCard";
+import { getSunTimes } from "@/lib/sunCalc";
+import { deriveBestTime, isBestNow, matchesSlot, matchesWeekend, type TimeSlot } from "@/lib/photoBestTime";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const PhotoSpotsMapView = dynamic(() => import("@/components/PhotoSpotsMapView"), { ssr: false });
@@ -29,6 +33,8 @@ export default function PhotoSpotsMapPage() {
   const [fetchError, setFetchError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [filters, setFilters] = useState<PhotoSpotFilters>(EMPTY_PHOTO_SPOT_FILTERS);
+  const [query, setQuery] = useState("");
+  const [slot, setSlot] = useState<TimeSlot | null>(null);
   // 写真をクリックした際に地図をその撮影場所へflyToし、該当ピンを強調表示するためのID
   const [focusedSpotId, setFocusedSpotId] = useState<string | undefined>(undefined);
 
@@ -60,11 +66,46 @@ export default function PhotoSpotsMapPage() {
       .finally(() => setLoading(false));
   }, [authLoading, user, photoProfile, router, retryKey]);
 
-  const filteredSpots = useMemo(
-    () =>
-      filterVisibleSpots(spots, user?.uid, blockedUserIds).filter((spot) => matchesPhotoSpotFilters(spot, filters)),
-    [spots, filters, user?.uid]
-  );
+  // スポットごとのベストタイム(今日の日の出・日の入りを基準にした導出)
+  const bestById = useMemo(() => {
+    const now = new Date();
+    const map = new Map<string, { best: ReturnType<typeof deriveBestTime>; sun: ReturnType<typeof getSunTimes> }>();
+    for (const spot of spots) {
+      const sun = getSunTimes(now, spot.lat, spot.lng);
+      map.set(spot.id, { best: deriveBestTime(spot, sun), sun });
+    }
+    return map;
+  }, [spots]);
+
+  const filteredSpots = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    return filterVisibleSpots(spots, user?.uid, blockedUserIds).filter((spot) => {
+      if (!matchesPhotoSpotFilters(spot, filters)) return false;
+      if (q && !`${getSpotTitle(spot)} ${spot.address} ${spot.description ?? ""}`.toLowerCase().includes(q)) return false;
+      if (slot) {
+        const info = bestById.get(spot.id);
+        if (slot === "now") return isBestNow(info?.best ?? null, nowMin);
+        if (slot === "weekend") return matchesWeekend(spot, now);
+        return matchesSlot(slot, spot, info?.sun);
+      }
+      return true;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spots, filters, query, slot, bestById, user?.uid, blockedUserIds]);
+
+  // ピンの時刻ラベル(ベストタイムの開始時刻)
+  const pinLabels = useMemo(() => {
+    const labels: Record<string, string> = {};
+    for (const spot of filteredSpots) {
+      const start = bestById.get(spot.id)?.best?.start;
+      if (start) labels[spot.id] = start;
+    }
+    return labels;
+  }, [filteredSpots, bestById]);
+
+  const focusedSpot = focusedSpotId ? filteredSpots.find((s) => s.id === focusedSpotId) : undefined;
 
   async function refetchPhotoSpots() {
     try {
@@ -86,20 +127,29 @@ export default function PhotoSpotsMapPage() {
           <PhotoStatus kind="error" onRetry={() => setRetryKey((k) => k + 1)} className="w-full h-full px-6" />
         ) : (
           <>
-            {/* z-indexはLeafletのコントロール(zoom等、最大z-index:1000)より確実に
-                手前に来るよう余裕を持たせる。ズームコントロールはbottomrightに
-                配置しているため通常は重ならないが、二重の対策として設定。 */}
-            <div className="absolute top-3 left-3 right-3 z-[1100] bg-photo-surface/95 backdrop-blur rounded-photo-card border border-photo-line shadow-photo-card px-4 py-3">
-              <PhotoSpotFilterBar filters={filters} onChange={setFilters} />
-              <p className="text-xs text-photo-faint mt-2">
-                {filteredSpots.length}件の撮影スポットを表示中
-              </p>
-            </div>
+            <PhotoMapSearchBar
+              query={query}
+              onQueryChange={setQuery}
+              slot={slot}
+              onSlotChange={setSlot}
+              filters={filters}
+              onFiltersChange={setFilters}
+              count={filteredSpots.length}
+            />
             <PhotoSpotsMapView
               spots={filteredSpots}
               focusedSpotId={focusedSpotId}
               onMarkerClick={setFocusedSpotId}
+              pinLabels={pinLabels}
+              showPopup={false}
             />
+            {focusedSpot && (
+              <PhotoMapCard
+                spot={focusedSpot}
+                best={bestById.get(focusedSpot.id)?.best ?? null}
+                onClose={() => setFocusedSpotId(undefined)}
+              />
+            )}
           </>
         )}
       </div>

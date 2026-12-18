@@ -3,6 +3,7 @@
 import PhotoStatus from "@/components/PhotoStatus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSpotTitle } from "@/lib/spotTitle";
+import { getPhotoSpotPhotos } from "@/lib/photoSpots";
 import dynamic from "next/dynamic";
 import { motion, useMotionValue, useTransform, animate, type PanInfo } from "framer-motion";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
@@ -14,6 +15,11 @@ import { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav
 import { getLicenseBadges, canDownloadFree } from "@/lib/photoSpotLicense";
 import { Download } from "lucide-react";
 import AroundLocations from "@/components/AroundLocations";
+import PhotoBestTime from "@/components/spot/PhotoBestTime";
+import PhotoSeasons from "@/components/spot/PhotoSeasons";
+import PhotoParking from "@/components/spot/PhotoParking";
+import PhotoCrowdPhotos from "@/components/spot/PhotoCrowdPhotos";
+import PhotoSpotCta from "@/components/spot/PhotoSpotCta";
 import ReportBlockMenu from "@/components/ReportBlockMenu";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む。
@@ -406,45 +412,18 @@ export default function PhotoGalleryView({
                   )}
                 </div>
 
+                <PhotoBestTime spot={selected.spot} />
+                <PhotoSeasons spot={selected.spot} />
+                <PhotoParking
+                  spot={selected.spot}
+                  parkingInfo={getPhotoSpotPhotos(selected.spot).find((p) => p.url === selected.url)?.parkingInfo}
+                />
+                <PhotoCrowdPhotos
+                  spot={selected.spot}
+                  selectedUrl={selected.url}
+                  onSelect={(url) => setSelected({ spot: selected.spot, url })}
+                />
                 <AroundLocations spotId={selected.spot.id} lat={selected.spot.lat} lng={selected.spot.lng} />
-
-                {/* 🚗 周辺の駐車場・アクセス */}
-                <div className="bg-photo-surface rounded-photo-card border border-photo-line p-4 flex-shrink-0">
-                  <h3 className="text-sm font-semibold text-photo-body mb-2">🚗 周辺の駐車場・アクセス</h3>
-                  {selected.spot.parkingLots && selected.spot.parkingLots.length > 0 ? (
-                    <ul className="space-y-2">
-                      {selected.spot.parkingLots.map((lot, i) => (
-                        <li key={`${lot.name}-${i}`} className="border border-photo-line-soft rounded-photo-control px-3 py-2 bg-photo-surface-sub">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-medium text-photo-heading">{lot.name}</p>
-                            {lot.isCoinParking && (
-                              <span className="text-photo-nav px-1.5 py-0.5 rounded-photo-pill bg-blue-500/15 text-blue-300 flex-shrink-0">
-                                コインパーキング
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-photo-muted mt-0.5">
-                            {lot.distance}
-                            {lot.capacity && ` ・ ${lot.capacity}`}
-                          </p>
-                          {lot.note && <p className="text-xs text-photo-accent mt-1">⚠ {lot.note}</p>}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <div className="text-xs text-photo-faint space-y-1">
-                      <p>※周辺のコインパーキングをご利用ください</p>
-                      <a
-                        href={`https://www.google.com/maps/search/駐車場/@${selected.spot.lat},${selected.spot.lng},16z`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-block text-photo-accent hover:text-photo-accent-strong font-medium"
-                      >
-                        Google Mapsで周辺の駐車場を検索 →
-                      </a>
-                    </div>
-                  )}
-                </div>
 
                 {/* 3. 周辺の撮影スポット・写真 */}
                 <div className="flex-shrink-0">
@@ -474,6 +453,8 @@ export default function PhotoGalleryView({
                 <PhotoSpotMap spot={selected.spot} />
               </div>
             </div>
+
+            <PhotoSpotCta spot={selected.spot} />
 
             {/* 画面最下部の「一覧に戻る」ボタン。スクロール末尾に常に表示される */}
             <div className={`flex-shrink-0 px-3 sm:px-4 pb-3 sm:pb-4 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>

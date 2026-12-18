@@ -58,8 +58,40 @@ const activeSpotIcon = L.divIcon({
   popupAnchor: [0, -30],
 });
 
+// 時刻ラベルつきのピン(例: 16:30)。選択中は琥珀で塗りつぶして強調する。
+// ラベルが無い(ベストタイムを導出できない)スポットは、時刻なしの丸いピンにする。
+const pinIconCache = new Map<string, L.DivIcon>();
+function labelIcon(label: string | undefined, active: boolean, isPrivate: boolean): L.DivIcon {
+  const key = `${label ?? ""}|${active ? 1 : 0}|${isPrivate ? 1 : 0}`;
+  const cached = pinIconCache.get(key);
+  if (cached) return cached;
+  const bg = active ? "#f2a33a" : "#171a21";
+  const fg = active ? "#1a1205" : "#f2a33a";
+  const border = active ? "#ffffff" : "#f2a33a";
+  const lock = isPrivate ? "🔒 " : "";
+  const text = label ? `${lock}${label}` : isPrivate ? "🔒" : "●";
+  const icon = L.divIcon({
+    className: "",
+    html: `<div style="transform: translate(-50%, -100%); display: inline-flex; flex-direction: column; align-items: center;">
+      <div style="padding: 3px 8px; border-radius: 9999px; background: ${bg}; color: ${fg};
+        border: 2px solid ${border}; font-size: 12px; font-weight: 700; line-height: 1.2;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.5); white-space: nowrap; font-variant-numeric: tabular-nums;">${text}</div>
+      <div style="width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
+        border-top: 6px solid ${border}; margin-top: -1px;"></div>
+    </div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  });
+  pinIconCache.set(key, icon);
+  return icon;
+}
+
 type Props = {
   spots: PhotoSpot[];
+  // スポットIDごとのピンの時刻ラベル(例: "16:30")。渡すと、時刻つきのピンで表示する
+  pinLabels?: Record<string, string>;
+  // タップ時に吹き出し(Popup)を出すか(既定 true)。地図ページは下部のカードで代える
+  showPopup?: boolean;
   // ギャラリー等から特定の写真が選ばれた時、その撮影場所へ地図をアニメーション移動させ、
   // 該当ピンを強調表示するためのID(未選択時はundefined)
   focusedSpotId?: string;
@@ -245,6 +277,8 @@ export default function PhotoSpotsMapView({
   preferCurrentLocation = true,
   fitBoundsPaddingTopLeft,
   fitBoundsPaddingBottomRight,
+  pinLabels,
+  showPopup = true,
 }: Props) {
   // MapContainerのcenter/zoomは初回マウント時のみ使われる安全なデフォルト値。
   // 実際の初期表示(現在地優先→全ピン俯瞰)はマウント後にInitialViewOnLoadが
@@ -295,7 +329,15 @@ export default function PhotoSpotsMapView({
             <Marker
               key={spot.id}
               position={[spot.lat, spot.lng]}
-              icon={isFocused ? activeSpotIcon : spot.visibility === "private" ? privateSpotIcon : spotIcon}
+              icon={
+                pinLabels
+                  ? labelIcon(pinLabels[spot.id], isFocused, spot.visibility === "private")
+                  : isFocused
+                    ? activeSpotIcon
+                    : spot.visibility === "private"
+                      ? privateSpotIcon
+                      : spotIcon
+              }
               ref={(m) => {
                 markerRefs.current[spot.id] = m;
               }}
@@ -312,7 +354,7 @@ export default function PhotoSpotsMapView({
                 },
               }}
             >
-              <Popup>
+              {showPopup && <Popup>
                 <div className="w-40">
                   {thumbnail && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -334,7 +376,7 @@ export default function PhotoSpotsMapView({
                     詳細を見る →
                   </Link>
                 </div>
-              </Popup>
+              </Popup>}
             </Marker>
           );
         })}

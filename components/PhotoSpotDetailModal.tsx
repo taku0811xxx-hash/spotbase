@@ -21,6 +21,8 @@ import {
   type PhotoSpotSubjectTag,
 } from "@/lib/types/photoSpot";
 import LikeSaveButtons from "@/components/LikeSaveButtons";
+import PhotoBestTime from "@/components/spot/PhotoBestTime";
+import PhotoSeasons from "@/components/spot/PhotoSeasons";
 import PhotoNearbyInfoSheet from "@/components/PhotoNearbyInfoSheet";
 import { useAuth } from "@/components/AuthProvider";
 
@@ -258,6 +260,8 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               {photo.address && photo.address !== photo.locationName && (
                 <p className="text-photo-caption text-photo-muted">{photo.address}</p>
               )}
+              <PhotoBestTime spot={spot} />
+              <PhotoSeasons spot={spot} />
               {spot.accessNote && (
                 <p className="text-xs text-photo-muted bg-photo-surface-sub rounded-photo-control px-3 py-2">{spot.accessNote}</p>
               )}

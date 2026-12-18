@@ -784,3 +784,33 @@ html:has(body.sb-photo) {
 body.sb-photo .leaflet-container {
   background: var(--color-photo-page);
 }
+
+/* photo: 地図の吹き出し・コントロールをダークに合わせる(タイル自体は明るいまま) */
+body.sb-photo .leaflet-popup-content-wrapper,
+body.sb-photo .leaflet-popup-tip {
+  background: var(--color-photo-surface);
+  color: var(--color-photo-ink);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+}
+body.sb-photo .leaflet-bar a {
+  background-color: var(--color-photo-surface);
+  color: var(--color-photo-ink);
+  border-bottom-color: var(--color-photo-line);
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+}
+body.sb-photo .leaflet-bar a:hover {
+  background-color: var(--color-photo-surface-sub);
+}
+body.sb-photo .leaflet-control-attribution {
+  background: rgba(15, 17, 21, 0.75);
+  color: var(--color-photo-muted);
+}
+body.sb-photo .leaflet-control-attribution a {
+  color: var(--color-photo-accent);
+}
+body.sb-photo .marker-cluster div {
+  color: #1a1205;
+  font-weight: 700;
+}
