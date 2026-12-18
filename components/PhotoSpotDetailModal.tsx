@@ -197,7 +197,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
                       onClick={() => toggleTag(subjectTags, setSubjectTags, tag)}
                       className={`px-3 py-1.5 rounded-photo-pill text-xs font-medium border transition-colors ${
                         subjectTags.includes(tag)
-                          ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-accent"
+                          ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber"
                           : "border-photo-line-strong text-photo-body-sub hover:bg-photo-surface-sub"
                       }`}
                     >
@@ -256,7 +256,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               {photo.memo && <p className="text-sm text-photo-body bg-photo-surface-sub rounded-photo-control px-3 py-2">{photo.memo}</p>}
               <p className="text-xs text-photo-faint">{photo.locationName}</p>
               {photo.address && photo.address !== photo.locationName && (
-                <p className="text-photo-caption text-gray-300">{photo.address}</p>
+                <p className="text-photo-caption text-photo-muted">{photo.address}</p>
               )}
               {spot.accessNote && (
                 <p className="text-xs text-photo-muted bg-photo-surface-sub rounded-photo-control px-3 py-2">{spot.accessNote}</p>
@@ -264,12 +264,12 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               {(spot.subjectTags?.length || spot.equipmentTags?.length) && (
                 <div className="flex gap-1.5 flex-wrap">
                   {spot.subjectTags?.map((tag) => (
-                    <span key={tag} className="px-2.5 py-1 rounded-photo-pill text-photo-caption font-medium bg-orange-50 text-photo-accent">
+                    <span key={tag} className="px-2.5 py-1 rounded-photo-pill text-photo-caption font-medium bg-photo-accent/10 text-photo-accent">
                       {tag}
                     </span>
                   ))}
                   {spot.equipmentTags?.map((tag) => (
-                    <span key={tag} className="px-2.5 py-1 rounded-photo-pill text-photo-caption font-medium bg-pink-50 text-pink-600">
+                    <span key={tag} className="px-2.5 py-1 rounded-photo-pill text-photo-caption font-medium bg-pink-500/15 text-pink-300">
                       {tag}
                     </span>
                   ))}
@@ -357,7 +357,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-accent shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
+                className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
               >
                 {saving ? "保存中..." : "保存する"}
               </button>

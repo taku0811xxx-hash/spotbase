@@ -35,8 +35,8 @@ export default function PhotoAuthErrorToast() {
   return (
     <div className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-1/2 -translate-x-1/2 z-(--z-photo-toast) animate-[toast-in_0.25s_ease-out]">
       <div className="flex items-center gap-3 rounded-photo-card shadow-photo-pop border border-photo-danger-line bg-photo-surface px-4 py-3 min-w-[280px] max-w-sm">
-        <div className="flex-shrink-0 w-8 h-8 rounded-photo-pill bg-red-100 flex items-center justify-center">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <div className="flex-shrink-0 w-8 h-8 rounded-photo-pill bg-photo-danger-soft flex items-center justify-center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-photo-danger-light" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </div>

@@ -115,7 +115,7 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
                     key={r}
                     onClick={() => setReason(r)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-photo-pill border ${
-                      reason === r ? "bg-photo-accent-solid text-photo-on-accent border-photo-accent-solid" : "border-photo-line text-photo-body-sub"
+                      reason === r ? "bg-photo-accent-solid text-photo-on-amber border-photo-accent-solid" : "border-photo-line text-photo-body-sub"
                     }`}
                   >
                     {r}
@@ -133,7 +133,7 @@ export default function ReportBlockMenu({ spotId, postedBy, postedByName, onRequ
               <button
                 onClick={() => handleReport(step === "report-post" ? "post" : "user")}
                 disabled={busy}
-                className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-accent bg-photo-accent-solid disabled:opacity-50"
+                className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-amber bg-photo-accent-solid disabled:opacity-50"
               >
                 {busy ? "送信中..." : "通報する"}
               </button>

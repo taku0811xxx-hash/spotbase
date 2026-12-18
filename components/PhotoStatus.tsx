@@ -30,7 +30,7 @@ export default function PhotoStatus({ kind, message, onRetry, className = "", to
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-2 rounded-photo-control bg-photo-accent-solid text-photo-on-accent text-sm font-semibold"
+            className="px-4 py-2 rounded-photo-control bg-photo-accent-solid text-photo-on-amber text-sm font-semibold"
           >
             再読み込み
           </button>

@@ -90,7 +90,7 @@ export default function PhotoSpotMap({ spot }: Props) {
                     {lot.distance}
                     {lot.capacity && ` ・ ${lot.capacity}`}
                   </p>
-                  {lot.note && <p className="text-amber-700 text-photo-nav mt-1">⚠ {lot.note}</p>}
+                  {lot.note && <p className="text-photo-accent text-photo-nav mt-1">⚠ {lot.note}</p>}
                 </div>
               </Popup>
             </Marker>

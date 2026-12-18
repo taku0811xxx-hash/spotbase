@@ -89,7 +89,7 @@ export default function PhotoSpotsMapPage() {
             {/* z-indexはLeafletのコントロール(zoom等、最大z-index:1000)より確実に
                 手前に来るよう余裕を持たせる。ズームコントロールはbottomrightに
                 配置しているため通常は重ならないが、二重の対策として設定。 */}
-            <div className="absolute top-3 left-3 right-3 z-[1100] bg-white/95 backdrop-blur rounded-photo-card border border-photo-line shadow-photo-card px-4 py-3">
+            <div className="absolute top-3 left-3 right-3 z-[1100] bg-photo-surface/95 backdrop-blur rounded-photo-card border border-photo-line shadow-photo-card px-4 py-3">
               <PhotoSpotFilterBar filters={filters} onChange={setFilters} />
               <p className="text-xs text-photo-faint mt-2">
                 {filteredSpots.length}件の撮影スポットを表示中

@@ -58,9 +58,9 @@ export default function LikeSaveButtons({ spotId, url, size = "sm", stopPropagat
           <Heart
             size={iconPx}
             strokeWidth={2}
-            className={liked ? "fill-pink-500 text-pink-500" : "text-photo-on-accent"}
+            className={liked ? "fill-pink-500 text-pink-500" : "text-photo-on-media"}
           />
-          {likeCount > 0 && <span className="text-photo-nav font-semibold text-photo-on-accent pr-0.5">{likeCount}</span>}
+          {likeCount > 0 && <span className="text-photo-nav font-semibold text-photo-on-media pr-0.5">{likeCount}</span>}
         </button>
         <button
           onClick={(e) => runOrPromptAuth("save", e)}
@@ -72,9 +72,9 @@ export default function LikeSaveButtons({ spotId, url, size = "sm", stopPropagat
           {saved ? (
             <BookmarkCheck size={iconPx} strokeWidth={2} className="fill-orange-500 text-photo-accent-solid" />
           ) : (
-            <Bookmark size={iconPx} strokeWidth={2} className="text-photo-on-accent" />
+            <Bookmark size={iconPx} strokeWidth={2} className="text-photo-on-media" />
           )}
-          {saveCount > 0 && <span className="text-photo-nav font-semibold text-photo-on-accent pr-0.5">{saveCount}</span>}
+          {saveCount > 0 && <span className="text-photo-nav font-semibold text-photo-on-media pr-0.5">{saveCount}</span>}
         </button>
       </div>
 

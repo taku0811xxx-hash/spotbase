@@ -63,13 +63,13 @@ export default function PhotoSignUpPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-orange-50 to-white flex flex-col">
+    <div className="min-h-dvh bg-photo-page flex flex-col">
       <PhotoHeader backHref="/" />
       <div className="flex-1 flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-photo-surface rounded-photo-sheet border border-photo-line shadow-photo-card overflow-hidden">
         <div className="photo-gradient-accent py-8 flex flex-col items-center gap-1">
-          <Logo className="text-photo-on-accent" size="lg" />
-          <p className="text-white/90 text-xs">写真で探すフォトスポット共有アプリ</p>
+          <Logo className="text-photo-on-amber" size="lg" />
+          <p className="text-photo-on-amber opacity-80 text-xs">写真で探すフォトスポット共有アプリ</p>
         </div>
         <div className="p-8">
           <h1 className="text-lg font-bold text-photo-ink mb-1 text-center">会員登録</h1>
@@ -157,7 +157,7 @@ export default function PhotoSignUpPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-photo-control py-2.5 font-medium text-photo-on-accent photo-gradient-accent shadow-photo-card hover:shadow-photo-float hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
+              className="w-full rounded-photo-control py-2.5 font-medium text-photo-on-amber photo-gradient-accent shadow-photo-card hover:shadow-photo-float hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
             >
               {submitting ? "登録中..." : "会員登録する"}
             </button>

@@ -188,7 +188,7 @@ export default function MyPage() {
 
         {/* ✨ 撮影履歴に基づくおすすめ提案 */}
         {recommendation && (
-          <div className="bg-gradient-to-br from-orange-50 to-pink-50 border border-orange-100 rounded-photo-sheet p-5">
+          <div className="bg-photo-surface border border-photo-accent-line rounded-photo-sheet p-5">
             <h2 className="text-sm font-bold text-photo-heading mb-1">✨ あなたの撮影履歴からのおすすめ提案</h2>
             <p className="text-xs text-photo-body-sub mb-3">{recommendation.message}</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -250,7 +250,7 @@ export default function MyPage() {
                     <img src={photo.url} alt={photo.locationName || getSpotTitle(spot)} className="w-full h-full object-cover" />
                     {spot.visibility === "private" && (
                       <div
-                        className="absolute top-1 left-1 bg-black/60 text-photo-on-accent rounded-photo-pill w-5 h-5 flex items-center justify-center"
+                        className="absolute top-1 left-1 bg-black/60 text-photo-on-media rounded-photo-pill w-5 h-5 flex items-center justify-center"
                         title="自分のみ(非公開)"
                       >
                         <Lock size={11} strokeWidth={2} />
@@ -272,7 +272,7 @@ export default function MyPage() {
               </p>
               <button
                 onClick={() => shellRef.current?.requestLogin()}
-                className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-accent shadow-photo-card hover:shadow-photo-float"
+                className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber shadow-photo-card hover:shadow-photo-float"
               >
                 無料登録する
               </button>

@@ -270,7 +270,7 @@ export default function PhotoGalleryView({
                   </div>
                 )}
                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-2 pt-4 pb-1.5 flex items-end justify-between">
-                  <span className="text-photo-on-accent text-xs text-left truncate opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="text-photo-on-media text-xs text-left truncate opacity-0 group-hover:opacity-100 transition-opacity">
                     {getSpotTitle(item.spot)}
                   </span>
                   <div className="bg-black/30 rounded-photo-pill backdrop-blur-sm">
@@ -400,7 +400,7 @@ export default function PhotoGalleryView({
                     </div>
                   )}
                   {selected.spot.accessNote && (
-                    <p className="text-xs text-amber-700 bg-amber-50 rounded-photo-control px-2 py-1.5 mt-2">
+                    <p className="text-xs text-photo-accent bg-photo-surface-sub border border-photo-accent-line rounded-photo-control px-2 py-1.5 mt-2">
                       撮影アドバイス: {selected.spot.accessNote}
                     </p>
                   )}
@@ -418,7 +418,7 @@ export default function PhotoGalleryView({
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-sm font-medium text-photo-heading">{lot.name}</p>
                             {lot.isCoinParking && (
-                              <span className="text-photo-nav px-1.5 py-0.5 rounded-photo-pill bg-blue-100 text-blue-700 flex-shrink-0">
+                              <span className="text-photo-nav px-1.5 py-0.5 rounded-photo-pill bg-blue-500/15 text-blue-300 flex-shrink-0">
                                 コインパーキング
                               </span>
                             )}
@@ -427,7 +427,7 @@ export default function PhotoGalleryView({
                             {lot.distance}
                             {lot.capacity && ` ・ ${lot.capacity}`}
                           </p>
-                          {lot.note && <p className="text-xs text-amber-700 mt-1">⚠ {lot.note}</p>}
+                          {lot.note && <p className="text-xs text-photo-accent mt-1">⚠ {lot.note}</p>}
                         </li>
                       ))}
                     </ul>

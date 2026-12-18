@@ -43,7 +43,7 @@ function FilterChip({
   onClick: () => void;
 }) {
   const activeClass = {
-    orange: "bg-photo-accent-solid border-photo-accent-solid text-photo-on-accent",
+    orange: "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber",
     pink: "bg-pink-500 border-pink-500 text-photo-on-accent",
     indigo: "bg-indigo-500 border-indigo-500 text-photo-on-accent",
   }[color];

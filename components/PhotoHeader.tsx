@@ -15,18 +15,18 @@ type Props = {
 
 export default function PhotoHeader({ title = "ここトレ！", backHref }: Props) {
   return (
-    <div className="app-header relative z-(--z-photo-chrome) photo-gradient-header flex-shrink-0">
+    <div className="app-header relative z-(--z-photo-chrome) bg-photo-surface border-b border-photo-line flex-shrink-0">
       <div className="relative w-full max-w-full box-border px-3 pb-3 flex items-center justify-center">
         {backHref && (
           <Link
             href={backHref}
             aria-label="ホームへ戻る"
-            className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-11 h-11 text-photo-on-accent"
+            className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-11 h-11 text-photo-ink"
           >
             <ChevronLeft size={24} />
           </Link>
         )}
-        <h1 className="font-rounded text-xl font-extrabold tracking-wide text-photo-on-accent drop-shadow-sm">{title}</h1>
+        <h1 className="font-rounded text-xl font-extrabold tracking-wide text-photo-accent">{title}</h1>
       </div>
     </div>
   );

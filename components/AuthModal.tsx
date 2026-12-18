@@ -68,7 +68,7 @@ export default function AuthModal({ onClose }: Props) {
         <div className="space-y-2.5">
           <button
             onClick={goToLogin}
-            className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-accent photo-gradient-accent hover:shadow-photo-float transition-shadow"
+            className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-amber photo-gradient-accent hover:shadow-photo-float transition-shadow"
           >
             ログイン
           </button>

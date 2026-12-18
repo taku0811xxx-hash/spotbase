@@ -39,7 +39,7 @@ export default function QuickMemoButton({ onRequestLogin }: { onRequestLogin?: (
       </div>
       {open && <QuickMemoModal type={open} onClose={() => setOpen(null)} onSaved={saved} />}
       {message && (
-        <div role="status" className="fixed bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom)+0.5rem)] left-1/2 -translate-x-1/2 z-(--z-photo-toast) bg-gray-800 text-photo-on-accent text-xs px-4 py-2 rounded-photo-pill shadow-photo-pop">
+        <div role="status" className="fixed bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom)+0.5rem)] left-1/2 -translate-x-1/2 z-(--z-photo-toast) bg-photo-surface-strong text-photo-ink border border-photo-line text-xs px-4 py-2 rounded-photo-pill shadow-photo-pop">
           {message}
         </div>
       )}

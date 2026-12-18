@@ -86,7 +86,7 @@ export default function PhotoNearbyInfoSheet({ spot, photo, onClose, onSaved }: 
                   onClick={() => toggleChip(parkingChips, setParkingChips, chip)}
                   className={`px-3 py-1.5 rounded-photo-pill text-xs font-medium border transition-colors ${
                     parkingChips.includes(chip)
-                      ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-accent"
+                      ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber"
                       : "border-photo-line-strong text-photo-body-sub hover:bg-photo-surface-sub"
                   }`}
                 >
@@ -148,7 +148,7 @@ export default function PhotoNearbyInfoSheet({ spot, photo, onClose, onSaved }: 
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-accent shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
+            className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
           >
             {saving ? "保存中..." : "保存する"}
           </button>

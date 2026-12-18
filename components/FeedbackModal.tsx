@@ -39,7 +39,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
         {done ? (
           <div className="text-center py-6 space-y-3">
             <p className="text-sm text-photo-body">ご意見ありがとうございます！送信しました。</p>
-            <button onClick={onClose} className="px-5 py-2 text-sm font-semibold rounded-photo-control bg-gray-900 text-photo-on-accent">
+            <button onClick={onClose} className="px-5 py-2 text-sm font-semibold rounded-photo-control bg-photo-surface-strong text-photo-ink">
               閉じる
             </button>
           </div>
@@ -51,7 +51,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
                   key={c}
                   onClick={() => setCategory(c)}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-photo-pill border ${
-                    category === c ? "bg-photo-accent-solid text-photo-on-accent border-photo-accent-solid" : "border-photo-line text-photo-body-sub"
+                    category === c ? "bg-photo-accent-solid text-photo-on-amber border-photo-accent-solid" : "border-photo-line text-photo-body-sub"
                   }`}
                 >
                   {c}
@@ -70,7 +70,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
             <button
               onClick={handleSend}
               disabled={sending || !message.trim()}
-              className="w-full py-2.5 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-accent disabled:opacity-40"
+              className="w-full py-2.5 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber disabled:opacity-40"
             >
               {sending ? "送信中..." : "送信する"}
             </button>

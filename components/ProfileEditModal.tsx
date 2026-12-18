@@ -62,7 +62,7 @@ export default function ProfileEditModal({ defaultDisplayName, onClose }: Props)
             ) : (
               nameInput.charAt(0) || "?"
             )}
-            <span className="absolute bottom-0 right-0 w-6 h-6 rounded-photo-pill bg-gray-900 text-photo-on-accent text-xs flex items-center justify-center border-2 border-white">
+            <span className="absolute bottom-0 right-0 w-6 h-6 rounded-photo-pill bg-photo-surface-strong text-photo-ink text-xs flex items-center justify-center border-2 border-white">
               📷
             </span>
           </button>
@@ -96,7 +96,7 @@ export default function ProfileEditModal({ defaultDisplayName, onClose }: Props)
 
         <button
           onClick={handleSave}
-          className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-accent photo-gradient-accent hover:shadow-photo-float transition-shadow"
+          className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-amber photo-gradient-accent hover:shadow-photo-float transition-shadow"
         >
           保存する
         </button>

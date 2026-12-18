@@ -225,7 +225,7 @@ export default function PlanView() {
               </div>
             </div>
           ))}
-          <button onClick={() => setStep(3)} className="w-full py-2.5 text-sm font-semibold rounded-photo-control bg-photo-accent-solid text-photo-on-accent">
+          <button onClick={() => setStep(3)} className="w-full py-2.5 text-sm font-semibold rounded-photo-control bg-photo-accent-solid text-photo-on-amber">
             次へ: 必要機材
           </button>
         </div>
@@ -253,7 +253,7 @@ export default function PlanView() {
               </button>
             );
           })}
-          <button onClick={() => setStep(4)} className="w-full py-2.5 text-sm font-semibold rounded-photo-control bg-photo-accent-solid text-photo-on-accent">
+          <button onClick={() => setStep(4)} className="w-full py-2.5 text-sm font-semibold rounded-photo-control bg-photo-accent-solid text-photo-on-amber">
             次へ: タイムスケジュール
           </button>
         </div>
