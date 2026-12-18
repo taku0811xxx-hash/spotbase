@@ -57,7 +57,7 @@ export default function PhotoBottomNav({ onRequestUpload, onFilesSelected }: Pro
 
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-[9999] bg-photo-surface border-t border-photo-line pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 inset-x-0 z-(--z-photo-chrome) bg-photo-surface border-t border-photo-line pb-[env(safe-area-inset-bottom)]"
       aria-label="下部ナビゲーション"
     >
       <div className="flex items-stretch max-w-2xl mx-auto">
