@@ -10,6 +10,7 @@ import type { PhotoSpot } from "@/lib/types/photoSpot";
 import PhotoGalleryView from "@/components/PhotoGalleryView";
 import PhotoShell, { type PhotoShellHandle } from "@/components/PhotoShell";
 import QuickMemoButton from "@/components/QuickMemoButton";
+import PhotoIntro from "@/components/PhotoIntro";
 
 export default function PhotoHome() {
   const { user, loading: authLoading } = useAuth();
@@ -84,6 +85,7 @@ export default function PhotoHome() {
 
   return (
     <PhotoShell ref={shellRef} layout="fixed" onPosted={refetchPhotoSpots}>
+      <PhotoIntro />
       <QuickMemoButton onRequestLogin={() => shellRef.current?.requestLogin()} />
       <PhotoGalleryView
         spots={filterVisibleSpots(photoSpots, user?.uid, blockedUserIds)}

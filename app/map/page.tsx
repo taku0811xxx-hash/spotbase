@@ -17,6 +17,7 @@ import { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav
 import PhotoShell from "@/components/PhotoShell";
 import { getSpotTitle } from "@/lib/spotTitle";
 import PhotoMapSearchBar from "@/components/PhotoMapSearchBar";
+import { readPhotoIntro, writePhotoIntro } from "@/lib/photoIntro";
 import PhotoMapCard from "@/components/PhotoMapCard";
 import { getSunTimes } from "@/lib/sunCalc";
 import { deriveBestTime, isBestNow, matchesSlot, matchesWeekend, type TimeSlot } from "@/lib/photoBestTime";
@@ -33,6 +34,17 @@ export default function PhotoSpotsMapPage() {
   const [fetchError, setFetchError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [filters, setFilters] = useState<PhotoSpotFilters>(EMPTY_PHOTO_SPOT_FILTERS);
+  // 初回の紹介で「あとで」を選んだ場合は、現在地の許可を求めない(「現在地を使う」を押すまで)
+  const [introLater, setIntroLater] = useState<boolean | null>(null);
+  const [mapKey, setMapKey] = useState(0);
+  useEffect(() => {
+    readPhotoIntro().then((v) => setIntroLater(v === "later"));
+  }, []);
+  async function useCurrentLocation() {
+    await writePhotoIntro("location");
+    setIntroLater(false);
+    setMapKey((k) => k + 1); // 地図を作り直し、現在地を取得させる
+  }
   const [query, setQuery] = useState("");
   const [slot, setSlot] = useState<TimeSlot | null>(null);
   // 写真をクリックした際に地図をその撮影場所へflyToし、該当ピンを強調表示するためのID
@@ -121,7 +133,7 @@ export default function PhotoSpotsMapPage() {
   return (
     <PhotoShell layout="fixed" onPosted={refetchPhotoSpots}>
       <div className={`relative flex-1 min-h-0 box-border ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
-        {loading ? (
+        {loading || introLater === null ? (
           <PhotoStatus kind="loading" className="w-full h-full" />
         ) : fetchError ? (
           <PhotoStatus kind="error" onRetry={() => setRetryKey((k) => k + 1)} className="w-full h-full px-6" />
@@ -137,12 +149,23 @@ export default function PhotoSpotsMapPage() {
               count={filteredSpots.length}
             />
             <PhotoSpotsMapView
+              key={mapKey}
+              preferCurrentLocation={!introLater}
               spots={filteredSpots}
               focusedSpotId={focusedSpotId}
               onMarkerClick={setFocusedSpotId}
               pinLabels={pinLabels}
               showPopup={false}
             />
+            {introLater && (
+              <button
+                type="button"
+                onClick={useCurrentLocation}
+                className="absolute right-3 bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom)+5.5rem)] z-[1100] min-h-11 px-4 rounded-photo-pill bg-photo-surface border border-photo-accent-line text-photo-accent text-sm font-semibold shadow-photo-card"
+              >
+                現在地を使う
+              </button>
+            )}
             {focusedSpot && (
               <PhotoMapCard
                 spot={focusedSpot}

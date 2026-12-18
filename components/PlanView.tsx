@@ -14,20 +14,10 @@ import { useSavedPhotoKeys } from "@/lib/hooks/usePhotoInteractions";
 import { getSunTimes } from "@/lib/sunCalc";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
 import { getSpotTitle } from "@/lib/spotTitle";
+import { seasonMonths } from "@/lib/photoBestTime";
 
-// 撮影月(EXIFのshotAt優先、なければ投稿日)。0始まりではなく1〜12。
-function spotMonths(spot: PhotoSpot): number[] {
-  const months = new Set<number>();
-  for (const p of getPhotoSpotPhotos(spot)) {
-    const d = p.exif?.shotAt ? new Date(p.exif.shotAt) : null;
-    if (d && !isNaN(d.getTime())) months.add(d.getMonth() + 1);
-  }
-  if (months.size === 0 && spot.postedAt) {
-    const d = new Date(spot.postedAt);
-    if (!isNaN(d.getTime())) months.add(d.getMonth() + 1);
-  }
-  return [...months];
-}
+// 撮影月(1〜12)。投稿者のおすすめの季節 → 撮影月 → 投稿月の順(lib/photoBestTime.ts)
+const spotMonths = seasonMonths;
 
 // "1/250" → 0.004 / "2" → 2 (秒)
 function parseShutter(s?: string): number | null {
@@ -111,12 +101,23 @@ export default function PlanView() {
 
   useEffect(() => {
     getAllPhotoSpots()
-      .then(setSpots)
+      .then((all) => {
+        setSpots(all);
+        // /plan?spot=<id> (スポット詳細の「この時間に撮りに行く」)で来たら、そのスポットの Step 4 から始める。
+        // 見える範囲のスポットだけを対象にする(非公開・ブロック済みは除く)
+        const id = new URLSearchParams(window.location.search).get("spot");
+        const target = id ? filterVisibleSpots(all, user?.uid, blockedUserIds).find((v) => v.id === id) : undefined;
+        if (target) {
+          setSelected(target);
+          setStep(4);
+        }
+      })
       .catch((e) => {
         console.error("ここトレ！: スポット取得に失敗しました", e);
         setFetchError(true);
       })
       .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryKey]);
 
   const visible = useMemo(() => filterVisibleSpots(spots, user?.uid, blockedUserIds), [spots, user, blockedUserIds]);
