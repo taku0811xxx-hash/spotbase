@@ -16,7 +16,7 @@ type Props = {
 export default function PhotoHeader({ title = "ここトレ！", backHref }: Props) {
   return (
     <div className="app-header relative z-(--z-photo-chrome) photo-gradient-header flex-shrink-0">
-      <div className="relative w-full max-w-full box-border px-3 pt-3 pb-3 flex items-center justify-center">
+      <div className="relative w-full max-w-full box-border px-3 pb-3 flex items-center justify-center">
         {backHref && (
           <Link
             href={backHref}
