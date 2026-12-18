@@ -19,6 +19,8 @@ import PhotoBestTime from "@/components/spot/PhotoBestTime";
 import PhotoSeasons from "@/components/spot/PhotoSeasons";
 import PhotoParking from "@/components/spot/PhotoParking";
 import PhotoCrowdPhotos from "@/components/spot/PhotoCrowdPhotos";
+import { useAuth } from "@/components/AuthProvider";
+import PhotoShotPoint from "@/components/spot/PhotoShotPoint";
 import PhotoSpotCta from "@/components/spot/PhotoSpotCta";
 import ReportBlockMenu from "@/components/ReportBlockMenu";
 
@@ -88,6 +90,7 @@ export default function PhotoGalleryView({
   hasMore = false,
   loadingMore = false,
 }: Props) {
+  const { user } = useAuth();
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const [selected, setSelected] = useState<PhotoItem | null>(null);
   const [filters, setFilters] = useState<PhotoSpotFilters>(EMPTY_PHOTO_SPOT_FILTERS);
@@ -414,6 +417,7 @@ export default function PhotoGalleryView({
 
                 <PhotoBestTime spot={selected.spot} />
                 <PhotoSeasons spot={selected.spot} />
+                <PhotoShotPoint spot={selected.spot} isOwner={!!user && selected.spot.postedBy === user.uid} />
                 <PhotoParking
                   spot={selected.spot}
                   parkingInfo={getPhotoSpotPhotos(selected.spot).find((p) => p.url === selected.url)?.parkingInfo}

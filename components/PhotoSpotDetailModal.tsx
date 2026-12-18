@@ -22,6 +22,7 @@ import {
 } from "@/lib/types/photoSpot";
 import LikeSaveButtons from "@/components/LikeSaveButtons";
 import PhotoBestTime from "@/components/spot/PhotoBestTime";
+import PhotoShotPoint from "@/components/spot/PhotoShotPoint";
 import PhotoSeasons from "@/components/spot/PhotoSeasons";
 import PhotoNearbyInfoSheet from "@/components/PhotoNearbyInfoSheet";
 import { useAuth } from "@/components/AuthProvider";
@@ -262,6 +263,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               )}
               <PhotoBestTime spot={spot} />
               <PhotoSeasons spot={spot} />
+              <PhotoShotPoint spot={spot} isOwner={!!photoProfile && photoProfile.uid === spot.postedBy} />
               {spot.accessNote && (
                 <p className="text-xs text-photo-muted bg-photo-surface-sub rounded-photo-control px-3 py-2">{spot.accessNote}</p>
               )}

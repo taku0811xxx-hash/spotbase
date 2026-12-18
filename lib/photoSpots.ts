@@ -14,6 +14,7 @@ import {
   startAfter,
   Timestamp,
   updateDoc,
+  deleteField,
   where,
   type DocumentData,
   type QueryDocumentSnapshot,
@@ -359,6 +360,21 @@ export async function updatePhotoNearbyInfo(
   });
 
   await updateDoc(doc(db, PHOTO_SPOTS_COLLECTION, spot.id), { photos });
+}
+
+// 投稿済みスポットの撮影ポイント(shot)だけを、投稿者本人があとから追加・更新する。
+// null を渡すと削除する。値は保存の前に検査して整える(lib/photoShot.ts)。
+export async function updatePhotoSpotShot(spot: PhotoSpot, shot: PhotoSpotShot | null): Promise<PhotoSpotShot | undefined> {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) {
+    throw new Error("ログイン状態が確認できません。再度ログインしてください。");
+  }
+  if (currentUid !== spot.postedBy) {
+    throw new Error("この投稿を編集する権限がありません。");
+  }
+  const clean = shot ? sanitizeShot(shot) : undefined;
+  await updateDoc(doc(db, PHOTO_SPOTS_COLLECTION, spot.id), { shot: clean ?? deleteField() });
+  return clean;
 }
 
 type PhotoSpotDoc = Omit<PhotoSpot, "id" | "postedAt"> & { postedAt: Timestamp | null };
