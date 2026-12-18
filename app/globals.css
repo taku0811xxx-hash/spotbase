@@ -714,8 +714,8 @@ body.sb-pro {
   border: 1px solid var(--color-photo-line-strong);
   border-radius: var(--radius-photo-control);
   padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  line-height: 1.42857;
+  font-size: 1rem;
+  line-height: 1.5;
   transition-property: box-shadow;
   transition-duration: 150ms;
   &:focus {
@@ -731,4 +731,15 @@ body.sb-photo {
   background: var(--color-photo-page);
   color: var(--color-photo-ink);
   color-scheme: light;
+}
+
+/* 「ここトレ！」(photo)専用: 文字入力欄は 16px 以上にする。
+   iOS(WKWebView)は 16px 未満の入力欄にフォーカスすると画面を自動で拡大し、
+   閉じても元に戻らないことがあるため。個別の text-sm 等より優先させる
+   (レイヤー外のルールは Tailwind のユーティリティより強い)。
+   body.sb-photo 配下だけに効くので、pro(body.sb-pro)には影響しない。 */
+body.sb-photo input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="button"]):not([type="submit"]),
+body.sb-photo textarea,
+body.sb-photo select {
+  font-size: 16px;
 }
