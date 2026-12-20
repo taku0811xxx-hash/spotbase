@@ -18,7 +18,6 @@ export const LP_BLANK_LABELS: Record<keyof typeof LP_BLANKS, string> = {
 // 利用規約のページは未作成。URLを入れるとフッターに出る(空なら出さない)。
 export const LP_TERMS_URL = "";
 
-export const LP_SITE_URL = "https://spotbase-theta.vercel.app";
 export const LP_TITLE = "spotbase — ノウハウを、組織の資産にする。";
 export const LP_DESCRIPTION =
   "放送・映像制作の現場情報アプリ。ロケ・中継・ドラマ・CM・映画の現場で得た知見を、個人のメモで終わらせず、次に行く人へ。";

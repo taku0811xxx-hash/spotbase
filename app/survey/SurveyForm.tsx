@@ -10,7 +10,8 @@ type Value = string | string[];
 const field = "w-full border border-ink bg-white px-3.5 py-3 text-base text-ink";
 const choice = "flex min-h-11 items-center gap-2.5 border border-chip-line bg-white px-3 py-2 text-[15px]";
 
-export default function SurveyForm({ retention }: { retention: string }) {
+// about: 説明文の続き。回答前は、共有エリアをこの上に置く
+export default function SurveyForm({ retention, about }: { retention: string; about: React.ReactNode }) {
   const shownAt = useRef(0);
   const sendingRef = useRef(false);
   const [values, setValues] = useState<Record<string, Value>>({});
@@ -70,13 +71,14 @@ export default function SurveyForm({ retention }: { retention: string }) {
 
   if (done) {
     return (
-      <div className="border-2 border-ink bg-ground p-6">
-        <div role="status">
+      <>
+        {about}
+        <div role="status" className="mt-6 mb-6 border-2 border-ink bg-ground p-6">
           <p className="text-lg font-bold">ご回答ありがとうございました。</p>
           <p className="mt-2 text-ink-sub">送信が完了しました。</p>
         </div>
-        <ShareSurvey />
-      </div>
+        <ShareSurvey when="after" />
+      </>
     );
   }
 
@@ -137,8 +139,11 @@ export default function SurveyForm({ retention }: { retention: string }) {
   }
 
   return (
-    // method="post": スクリプトの読み込み前に押されても、入力内容をURLに載せない
-    <form method="post" onSubmit={submit} className="flex flex-col gap-8">
+    <>
+    <ShareSurvey when="before" />
+    <div className="mt-4">{about}</div>
+    {/* method="post": スクリプトの読み込み前に押されても、入力内容をURLに載せない */}
+    <form method="post" onSubmit={submit} className="mt-6 flex flex-col gap-8">
       {shown.map(renderField)}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <input name={SURVEY_HONEYPOT} tabIndex={-1} autoComplete="off" />
@@ -161,5 +166,6 @@ export default function SurveyForm({ retention }: { retention: string }) {
         {sending ? "送信中..." : "送信する"}
       </button>
     </form>
+    </>
   );
 }

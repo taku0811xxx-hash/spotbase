@@ -313,6 +313,26 @@ try {
     // (a) 必須2問だけ。質問は最初から全部出ている
     await form(1440, false);
     await shot(page, "pc-intro");
+    // 開始画面の共有(回答前)。スマホの1画面に収まり、ボタンは48px以上の横幅いっぱい
+    for (const [w, mobile] of [[390, true], [1440, false]]) {
+      const p = await open({ width: w, height: mobile ? 844 : 900 }, { scale: 1, mobile, login: null });
+      await p.addInitScript(() => Object.defineProperty(navigator, "share", { value: async () => {}, configurable: true }));
+      await p.goto(`${BASE}/survey`);
+      await p.waitForLoadState("networkidle");
+      await p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+      await p.getByText("周りの制作・放送関係の方にも、よろしければ送ってください").waitFor();
+      const area = p.locator('section[aria-labelledby="share-before"]');
+      const box = await area.boundingBox();
+      const heights = await area.locator("button, a").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+      console.log(`開始画面の共有(${w}px): 下端 ${Math.round(box.y + box.height)}px / ボタンの高さ ${heights.join(",")}`);
+      if (heights.length !== 3 || heights.some((h) => h < 48 || h > 56)) throw new Error("共有ボタンの大きさが想定と違います");
+      if (dir) await p.screenshot({ path: `${dir}/${mobile ? "sp" : "pc"}-start.png` });
+      await p.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }));
+      await p.getByRole("button", { name: "リンクをコピー", exact: true }).click();
+      await p.getByText("✓ コピーしました").waitFor();
+      if (await p.evaluate(() => window.__copied) !== "https://spotbase.jp/survey") throw new Error("開始画面でコピーしたURLが想定と違います");
+      await p.getByText("✓ コピーしました").waitFor({ state: "hidden", timeout: 4000 });
+    }
     if (await page.locator("form fieldset").count() !== 8 || await page.locator('input[name="contact"]').count()) throw new Error("最初の質問の一覧が想定と違います");
     await page.getByLabel("記者", { exact: true }).check();
     await page.getByLabel("11〜50件").check();
@@ -322,11 +342,12 @@ try {
       Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
       document.addEventListener("copy", () => { window.__copied = document.activeElement?.value; });
     });
-    await page.getByRole("heading", { name: "知り合いにも共有する" }).scrollIntoViewIfNeeded();
+    await page.getByText("ご協力ありがとうございました。周りの方にも、よろしければ共有してください").waitFor();
+    if (await page.getByRole("heading", { name: "このアンケートを知り合いに送る" }).count() !== 1) throw new Error("完了画面の共有エリアが1つではありません");
     await page.getByRole("button", { name: "リンクをコピー", exact: true }).click();
-    await page.getByRole("button", { name: "コピーしました" }).waitFor();
+    await page.getByText("✓ コピーしました").waitFor();
     if (await page.evaluate(() => window.__copied) !== "https://spotbase.jp/survey") throw new Error("コピーしたURLが想定と違います");
-    await page.getByRole("button", { name: "リンクをコピー", exact: true }).waitFor({ timeout: 4000 });
+    await page.getByText("✓ コピーしました").waitFor({ state: "hidden", timeout: 4000 });
     const line = await page.getByRole("link", { name: "LINEで送る" }).getAttribute("href");
     if (!line.startsWith("https://line.me/R/msg/text/?") || !decodeURIComponent(line).endsWith("\nhttps://spotbase.jp/survey")) throw new Error("LINEのリンクが想定と違います");
     await shot(page, "pc-share");
