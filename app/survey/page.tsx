@@ -8,6 +8,7 @@ import J from "../lp/Phrases";
 import Reveal from "../lp/Reveal";
 import SiteFooter from "../lp/SiteFooter";
 import SiteHeader from "../lp/SiteHeader";
+import ShareSurvey from "./ShareSurvey";
 import SurveyForm from "./SurveyForm";
 
 // タブの題名と説明には、製品名を出さない
@@ -23,7 +24,8 @@ export default function SurveyPage() {
         <h1 className="mb-4 font-display text-[26px] font-extrabold leading-snug sm:text-4xl"><J>{SURVEY_TITLE}</J></h1>
         {/* 末尾は分けない(最後の行に1〜2文字と句点だけが落ちないように) */}
         {SURVEY_INTRO.map((t) => <p key={t} className="mb-4 text-pretty text-ink-sub">{t.slice(0, -8)}<span className="whitespace-nowrap">{t.slice(-8)}</span></p>)}
-        <div className="mt-10"><SurveyForm retention={SURVEY_BLANKS.retention} /></div>
+        <ShareSurvey compact />
+        <div className="mt-6"><SurveyForm retention={SURVEY_BLANKS.retention} /></div>
       </main>
       <SiteFooter bordered neutral />
     </div>
