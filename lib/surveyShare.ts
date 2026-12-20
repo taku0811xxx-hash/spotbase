@@ -1,6 +1,7 @@
 // アンケートの「リンクを共有」(外部依存なし)。設問の版には依存しない。
 // 共有するのは固定の公開URLだけ。window.location は使わない(プレビューや旧ドメイン、クエリを混ぜない)。
-export const SITE_URL = "https://spotbase.jp";
+import { SITE_URL } from "./siteUrl.ts";
+
 export const SURVEY_SHARE_URL = `${SITE_URL}/survey`;
 export const SURVEY_SHARE_TITLE = "制作の現場についてのアンケート";
 export const SURVEY_SHARE_TEXT =

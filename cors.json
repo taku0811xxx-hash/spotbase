@@ -1,6 +1,7 @@
 [
   {
     "origin": [
+      "https://spotbase.jp",
       "https://spotbase-theta.vercel.app",
       "http://localhost:3000",
       "http://localhost:3001"

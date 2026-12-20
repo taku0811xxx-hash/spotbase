@@ -5,8 +5,9 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { APP_MODE } from "@/lib/config";
 import {
-  contactHref, isContactFormEnabled, isLpVisible, LP_DESCRIPTION, LP_SITE_URL, LP_TITLE, missingLpFields,
+  contactHref, isContactFormEnabled, isLpVisible, LP_DESCRIPTION, LP_TITLE, missingLpFields,
 } from "@/lib/lpContent";
+import { SITE_URL } from "@/lib/siteUrl";
 import Blank from "./Blank";
 import ContactForm from "./ContactForm";
 import J from "./Phrases";
@@ -15,7 +16,7 @@ import SiteFooter from "./SiteFooter";
 import SiteHeader, { ContactButton, wrap } from "./SiteHeader";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(LP_SITE_URL),
+  metadataBase: new URL(SITE_URL),
   title: { absolute: LP_TITLE },
   description: LP_DESCRIPTION,
   alternates: { canonical: "/lp" },
