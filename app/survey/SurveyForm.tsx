@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, type SurveyQuestion } from "@/lib/surveyContent";
 import { SURVEY_HONEYPOT, toggleOption, visibleQuestions } from "@/lib/surveyModel";
+import ShareSurvey from "./ShareSurvey";
 
 type Value = string | string[];
 const field = "w-full border border-ink bg-white px-3.5 py-3 text-base text-ink";
@@ -69,9 +70,12 @@ export default function SurveyForm({ retention }: { retention: string }) {
 
   if (done) {
     return (
-      <div role="status" className="border-2 border-ink bg-ground p-6">
-        <p className="text-lg font-bold">ご回答ありがとうございました。</p>
-        <p className="mt-2 text-ink-sub">送信が完了しました。</p>
+      <div className="border-2 border-ink bg-ground p-6">
+        <div role="status">
+          <p className="text-lg font-bold">ご回答ありがとうございました。</p>
+          <p className="mt-2 text-ink-sub">送信が完了しました。</p>
+        </div>
+        <ShareSurvey />
       </div>
     );
   }

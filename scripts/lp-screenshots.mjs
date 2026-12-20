@@ -317,6 +317,19 @@ try {
     await page.getByLabel("記者", { exact: true }).check();
     await page.getByLabel("11〜50件").check();
     await send(page);
+    // 完了画面の共有: クリップボードが使えなくてもコピーできる。表示は2秒で戻る
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+      document.addEventListener("copy", () => { window.__copied = document.activeElement?.value; });
+    });
+    await page.getByRole("heading", { name: "知り合いにも共有する" }).scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "リンクをコピー", exact: true }).click();
+    await page.getByRole("button", { name: "コピーしました" }).waitFor();
+    if (await page.evaluate(() => window.__copied) !== "https://spotbase.jp/survey") throw new Error("コピーしたURLが想定と違います");
+    await page.getByRole("button", { name: "リンクをコピー", exact: true }).waitFor({ timeout: 4000 });
+    const line = await page.getByRole("link", { name: "LINEで送る" }).getAttribute("href");
+    if (!line.startsWith("https://line.me/R/msg/text/?") || !decodeURIComponent(line).endsWith("\nhttps://spotbase.jp/survey")) throw new Error("LINEのリンクが想定と違います");
+    await shot(page, "pc-share");
     await nextSlot();
     // (b) 全項目。段階は2つまで、排他の選択肢
     await form(1440, false);
