@@ -31,7 +31,7 @@ export default function SurveyPage() {
     <div className="w-full bg-ground text-base leading-[1.8] text-ink">
       <SiteHeader onLp={false} />
       <Reveal />
-      <main className="mx-auto w-full max-w-[760px] px-5 pt-10 pb-20 sm:px-8">
+      <main className="sb-survey-page relative mx-auto w-full max-w-[760px] px-5 pt-10 pb-20 sm:px-8">
         <h1 className="mb-4 font-display text-[26px] font-extrabold leading-snug sm:text-4xl"><J>{SURVEY_TITLE}</J></h1>
         {/* 末尾は分けない(最後の行に1〜2文字と句点だけが落ちないように) */}
         {paragraph(SURVEY_INTRO[0])}

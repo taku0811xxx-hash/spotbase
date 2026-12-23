@@ -1,7 +1,7 @@
 "use client";
 
 // アンケートフォーム。検証はサーバー側が正。失敗しても入力は消さない。回答は必ずテキストとして扱う。
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SURVEY_OTHER_MAX, SURVEY_QUESTIONS, SURVEY_VERSION, type SurveyQuestion } from "@/lib/surveyContent";
 import { SURVEY_HONEYPOT, toggleOption, visibleQuestions } from "@/lib/surveyModel";
 import ShareSurvey from "./ShareSurvey";
@@ -23,6 +23,17 @@ export default function SurveyForm({ retention, about }: { retention: string; ab
   useEffect(() => {
     shownAt.current = Date.now();
   }, []);
+
+  // 本文の中の共有エリアは、回答を始めたら外す(回答の邪魔にしない)。PCの左のパネルは、いつでも出す
+  const answering = Object.keys(values).length > 0;
+  const inlineRef = useRef<HTMLDivElement>(null);
+  const inlineHeight = useRef(0);
+  useLayoutEffect(() => {
+    // 外れた分だけ、スクロールを戻す(iOS Safari には、位置を保つ仕組みがなく、質問が上へ跳ねる)
+    if (inlineRef.current) inlineHeight.current = inlineRef.current.offsetHeight;
+    else if (inlineHeight.current && !done) window.scrollBy(0, -inlineHeight.current);
+    if (!inlineRef.current) inlineHeight.current = 0;
+  }, [answering, done]);
 
   const set = (id: string, v: Value) => setValues((prev) => ({ ...prev, [id]: v }));
   const toggle = (q: SurveyQuestion, option: string) =>
@@ -69,15 +80,23 @@ export default function SurveyForm({ retention, about }: { retention: string; ab
     }
   }
 
+  // PCの左のパネル(1280px以上)。本文は中央のまま、左の余白に置く。幅は、余白に収まるように決める
+  const panel = (when: "before" | "after") => (
+    <aside aria-label="共有" className="absolute top-10 right-full bottom-0 mr-6 hidden xl:block" style={{ width: "min(260px, calc((100vw - 760px) / 2 - 48px))" }}>
+      <div className="sticky top-6"><ShareSurvey when={when} layout="panel" /></div>
+    </aside>
+  );
+
   if (done) {
     return (
       <>
+        {panel("after")}
         {about}
         <div role="status" className="mt-6 mb-6 border-2 border-ink bg-ground p-6">
           <p className="text-lg font-bold">ご回答ありがとうございました。</p>
           <p className="mt-2 text-ink-sub">送信が完了しました。</p>
         </div>
-        <ShareSurvey when="after" />
+        <div className="xl:hidden"><ShareSurvey when="after" layout="inline" /></div>
       </>
     );
   }
@@ -140,8 +159,9 @@ export default function SurveyForm({ retention, about }: { retention: string; ab
 
   return (
     <>
-    <ShareSurvey when="before" />
-    <div className="mt-4">{about}</div>
+    {panel("before")}
+    {!answering && <div ref={inlineRef} className="pb-4 xl:hidden"><ShareSurvey when="before" layout="inline" /></div>}
+    <div>{about}</div>
     {/* method="post": スクリプトの読み込み前に押されても、入力内容をURLに載せない */}
     <form method="post" onSubmit={submit} className="mt-6 flex flex-col gap-8">
       {shown.map(renderField)}

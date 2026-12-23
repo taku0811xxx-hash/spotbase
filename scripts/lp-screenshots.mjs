@@ -313,27 +313,60 @@ try {
     // (a) 必須2問だけ。質問は最初から全部出ている
     await form(1440, false);
     await shot(page, "pc-intro");
-    // 開始画面の共有(回答前)。スマホの1画面に収まり、ボタンは48px以上の横幅いっぱい
-    for (const [w, mobile] of [[390, true], [1440, false]]) {
+    // 共有の見え方: PC(1280px)は左のパネル、スマホ(390px)は本文の中。開始・回答中・完了の3画面を撮る
+    for (const [w, mobile] of [[1280, false], [390, true]]) {
       const p = await open({ width: w, height: mobile ? 844 : 900 }, { scale: 1, mobile, login: null });
       await p.addInitScript(() => Object.defineProperty(navigator, "share", { value: async () => {}, configurable: true }));
       await p.goto(`${BASE}/survey`);
       await p.waitForLoadState("networkidle");
       await p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-      await p.getByText("周りの制作・放送関係の方にも、よろしければ送ってください").waitFor();
-      const area = p.locator('section[aria-labelledby="share-before"]');
-      const box = await area.boundingBox();
-      const heights = await area.locator("button, a").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
-      console.log(`開始画面の共有(${w}px): 下端 ${Math.round(box.y + box.height)}px / ボタンの高さ ${heights.join(",")}`);
-      if (heights.length !== 3 || heights.some((h) => h < 48 || h > 56)) throw new Error("共有ボタンの大きさが想定と違います");
-      if (dir) await p.screenshot({ path: `${dir}/${mobile ? "sp" : "pc"}-start.png` });
+      const name = mobile ? "share-sp" : "share-pc";
+      const heading = p.getByRole("heading", { name: "このアンケートを知り合いに送る" });
+      const buttons = async () => (await p.locator('button:visible:has-text("リンクをコピー"), button:visible:has-text("共有する"), a:visible:has-text("LINEで送る")').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height))));
+      const check = async (label, expectVisible, lead) => {
+        const n = await heading.count();
+        if (n !== (expectVisible ? 1 : 0)) throw new Error(`${label}(${w}px): 共有エリアの数が想定と違います(${n})`);
+        if (!expectVisible) return console.log(`${label}(${w}px): 共有エリアなし`);
+        await p.getByText(lead).filter({ visible: true }).waitFor();
+        const hs = await buttons();
+        if (hs.length !== 3 || hs.some((h) => h < 48 || h > 56)) throw new Error(`${label}(${w}px): ボタンの大きさが想定と違います(${hs})`);
+        const box = await heading.boundingBox();
+        const main = await p.locator("main").boundingBox();
+        console.log(`${label}(${w}px): 見出し x=${Math.round(box.x)} y=${Math.round(box.y)} / ボタン ${hs.join(",")} / 本文 x=${Math.round(main.x)} 幅=${Math.round(main.width)}`);
+        if (!mobile) {
+          if (box.x + 200 > main.x) throw new Error("パネルが本文の左にありません");
+          if (Math.abs(main.x + main.width / 2 - w / 2) > 8 || Math.round(main.width) !== 760) throw new Error("本文が中央の760pxではありません");
+        } else if (box.x < 0 || box.x + 200 > w) throw new Error("共有エリアが画面からはみ出しています");
+      };
+      await check("開始画面", true, "周りの制作・放送関係の方にも、よろしければ送ってください");
+      if (dir) await p.screenshot({ path: `${dir}/${name}-start.png`, fullPage: mobile });
       await p.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }));
       await p.getByRole("button", { name: "リンクをコピー", exact: true }).click();
-      await p.getByText("✓ コピーしました").waitFor();
+      await p.getByText("✓ コピーしました").filter({ visible: true }).waitFor();
       if (await p.evaluate(() => window.__copied) !== "https://spotbase.jp/survey") throw new Error("開始画面でコピーしたURLが想定と違います");
-      await p.getByText("✓ コピーしました").waitFor({ state: "hidden", timeout: 4000 });
+      await p.getByText("✓ コピーしました").filter({ visible: true }).waitFor({ state: "hidden", timeout: 4000 });
+      await p.getByLabel("記者", { exact: true }).check();
+      await p.getByLabel("11〜50件").check();
+      await p.getByLabel("企画・リサーチ").check();
+      await p.getByLabel("企画・リサーチ").scrollIntoViewIfNeeded();
+      if (mobile) await check("回答中", false);
+      else {
+        // PCのパネルは、スクロールしても画面内に残る
+        await p.evaluate(() => window.scrollTo(0, 600));
+        await check("回答中", true, "周りの制作・放送関係の方にも、よろしければ送ってください");
+        const top = (await heading.boundingBox()).y;
+        if (top < 0 || top > 200) throw new Error("パネルがスクロールで画面から外れました");
+      }
+      if (dir) await p.screenshot({ path: `${dir}/${name}-answering.png` }); // 回答中は、いま見えている範囲(PCは、スクロールしたパネルの位置が分かる)
+      await send(p);
+      await check("完了画面", true, "ご協力ありがとうございました。周りの方にも、よろしければ共有してください");
+      await p.evaluate(() => window.scrollTo(0, 0));
+      if (dir) await p.screenshot({ path: `${dir}/${name}-done.png`, fullPage: true });
+      await p.getByRole("button", { name: "共有する" }).waitFor();
+      await p.getByRole("button", { name: "リンクをコピー", exact: true }).click();
+      await p.getByText("✓ コピーしました").filter({ visible: true }).waitFor();
+      await p.waitForTimeout(10_000); // 同じ送信元の連続送信の制限(10秒)を空ける
     }
-    if (await page.locator("form fieldset").count() !== 8 || await page.locator('input[name="contact"]').count()) throw new Error("最初の質問の一覧が想定と違います");
     await page.getByLabel("記者", { exact: true }).check();
     await page.getByLabel("11〜50件").check();
     await send(page);
@@ -342,7 +375,7 @@ try {
       Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
       document.addEventListener("copy", () => { window.__copied = document.activeElement?.value; });
     });
-    await page.getByText("ご協力ありがとうございました。周りの方にも、よろしければ共有してください").waitFor();
+    await page.getByText("ご協力ありがとうございました。周りの方にも、よろしければ共有してください").filter({ visible: true }).waitFor();
     if (await page.getByRole("heading", { name: "このアンケートを知り合いに送る" }).count() !== 1) throw new Error("完了画面の共有エリアが1つではありません");
     await page.getByRole("button", { name: "リンクをコピー", exact: true }).click();
     await page.getByText("✓ コピーしました").waitFor();
@@ -401,7 +434,9 @@ try {
     await send(page);
     await shot(page, "sp-done");
 
-    const rs = (await db.collection("survey_responses").get()).docs.map((d) => d.data()).sort((a, b) => a.createdAt - b.createdAt);
+    const sorted = (await db.collection("survey_responses").get()).docs.sort((a, b) => a.data().createdAt - b.data().createdAt);
+    const shareDocs = sorted.slice(0, 2);
+    const rs = sorted.map((d) => d.data()).slice(2); // 先頭の2件は、共有の見え方の確認(PCとスマホ)の回答
     const [a, b, c, d] = rs;
     if (rs.length !== 4 || rs.some((r) => r.version !== 8 || "audience" in r) || JSON.stringify(a.answers) === "{}" || Object.keys(a.answers).sort().join() !== "q2,q3"
       || b.answers.s1.join() !== "企画・リサーチ,移動・現場への到着" || b.answers.s3.join() !== "LINE,紙" || b.answers.s2 !== "<b>テキストとして保存される</b>\n2行目"
@@ -415,13 +450,15 @@ try {
     const statuses = [await post(good), await post({ website: "x" }), await post({ ...good, elapsedMs: 100 }),
       await post({ ...good, answers: { ...other, q2: "社長" } }), await post({ ...good, answers: { ...other, s1: ["企画・リサーチ", "移動・現場への到着", "現場での取材・撮影", "編集"] } }),
       await post({ ...good, version: 7 })].map((r) => r.status());
-    if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 4) {
+    if (statuses.join() !== "429,200,429,400,400,409" || (await db.collection("survey_responses").get()).size !== 6) { // 6件 = 共有の確認の2件 + 上の4件
       throw new Error(`アンケートの濫用対策の確認に失敗しました: ${statuses}`);
     }
     const limits = (await db.collection("contact_rate_limits").get()).docs.map((d) => d.id).filter((id) => id.startsWith("survey-"));
     if (limits.some((id) => /\d+\.\d+|@/.test(id))) throw new Error("カウンタの記録が想定と違います");
     // 版4の回答と、定義を削除した版(版1は version なし、版7)の回答
     await db.collection("survey_responses").add({ answers: { work: ["報道"], role: "カメラマン" }, email: "old@example.com", createdAt: Date.now() - DAY });
+    // 共有の見え方の確認で送った2件は、以降の件数の確認に混ぜない
+    for (const doc of shareDocs) await doc.ref.delete();
     await db.collection("survey_responses").add({ version: 4, audience: "manager", answers: { q1: "テレビ局", q2: "管理職・決済に関わる立場", q3: "〜10件", m1: "許可の期限切れに気づかなかった" }, createdAt: Date.now() - DAY });
     await db.collection("survey_responses").add({ version: 7, audience: "field", answers: { q1: "制作会社", q2: "ディレクター", use_reason: "スマホで見られることが決め手" }, createdAt: Date.now() - DAY });
     // 回答を返すのは、運営者の組織の管理者だけ

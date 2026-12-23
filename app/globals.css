@@ -25,6 +25,12 @@ body {
   overflow-x: hidden;
 }
 
+/* アンケートの左のパネル(position: sticky)のため。html と body の両方が overflow-x: hidden だと、
+   body がスクロール領域になって sticky が効かない。clip なら、横にはみ出さないまま、スクロール領域にならない。 */
+body:has(.sb-survey-page) {
+  overflow-x: clip;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
