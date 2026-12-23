@@ -330,6 +330,31 @@ try {
         await p.getByText(lead).filter({ visible: true }).waitFor();
         const hs = await buttons();
         if (hs.length !== 3 || hs.some((h) => h < 48 || h > 56)) throw new Error(`${label}(${w}px): ボタンの大きさが想定と違います(${hs})`);
+        // 見出しと説明文の、実際の行の分かれ方。区切り(<wbr>)以外で折り返していないこと
+        const wraps = await p.locator('section:visible > h2, section:visible > h2 + p').evaluateAll((els) => els.map((el) => {
+          const lines = [], parts = [...el.querySelector("span").childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent);
+          let top = null, at = 0;
+          const starts = new Set(parts.map((t) => { const s = at; at += t.length; return s; }));
+          const bad = [];
+          let i = 0;
+          for (const node of el.querySelector("span").childNodes) {
+            for (let k = 0; node.nodeType === 3 && k < node.textContent.length; k++, i++) {
+              const range = document.createRange();
+              range.setStart(node, k);
+              range.setEnd(node, k + 1);
+              const y = Math.round(range.getBoundingClientRect().top);
+              if (top === null || y > top + 4) {
+                if (!starts.has(i)) bad.push(i);
+                lines.push("");
+                top = y;
+              }
+              lines[lines.length - 1] += node.textContent[k];
+            }
+          }
+          return { text: lines.join(" / "), bad: bad.length };
+        }));
+        for (const l of wraps) console.log(`  改行(${label}, ${w}px): ${l.text}`);
+        if (wraps.length !== 2 || wraps.some((l) => l.bad)) throw new Error(`${label}(${w}px): 文節の途中で折り返しています`);
         const box = await heading.boundingBox();
         const main = await p.locator("main").boundingBox();
         console.log(`${label}(${w}px): 見出し x=${Math.round(box.x)} y=${Math.round(box.y)} / ボタン ${hs.join(",")} / 本文 x=${Math.round(main.x)} 幅=${Math.round(main.width)}`);
