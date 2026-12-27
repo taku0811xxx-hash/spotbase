@@ -1,12 +1,12 @@
 "use client";
 
 // アンケートのリンクの共有エリア。回答前と回答後で説明文を変える。
-// layout="inline": 本文の中(横幅いっぱい)。layout="panel": PCの左側のパネル(幅は呼び出し側が決める)。
+// layout="inline": 本文の中(横幅いっぱい)。layout="panel": PCの右側のパネル(幅は呼び出し側が決める)。
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { copyText, SURVEY_LINE_URL, SURVEY_SHARE_TEXT, SURVEY_SHARE_TITLE, SURVEY_SHARE_URL } from "@/lib/surveyShare";
 
 // 見出しと説明文の折り返せる位置は「|」で指定する(文節の区切り)。文章を差し替えるときも「|」を入れる。
-// 左のパネルは1行が約11字なので、1区切りはそれより短くする。
+// 右のパネルは1行が約11字なので、1区切りはそれより短くする。
 const TITLE = "この|アンケートを|知り合いに|送る";
 const LEAD = {
   before: "周りの|制作・放送|関係の方にも、|よろしければ|送ってください",

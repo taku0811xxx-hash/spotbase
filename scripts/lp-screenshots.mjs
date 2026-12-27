@@ -313,7 +313,7 @@ try {
     // (a) 必須2問だけ。質問は最初から全部出ている
     await form(1440, false);
     await shot(page, "pc-intro");
-    // 共有の見え方: PC(1280px)は左のパネル、スマホ(390px)は本文の中。開始・回答中・完了の3画面を撮る
+    // 共有の見え方: PC(1280px)は右のパネル、スマホ(390px)は本文の中。開始・回答中・完了の3画面を撮る
     for (const [w, mobile] of [[1280, false], [390, true]]) {
       const p = await open({ width: w, height: mobile ? 844 : 900 }, { scale: 1, mobile, login: null });
       await p.addInitScript(() => Object.defineProperty(navigator, "share", { value: async () => {}, configurable: true }));
@@ -359,7 +359,7 @@ try {
         const main = await p.locator("main").boundingBox();
         console.log(`${label}(${w}px): 見出し x=${Math.round(box.x)} y=${Math.round(box.y)} / ボタン ${hs.join(",")} / 本文 x=${Math.round(main.x)} 幅=${Math.round(main.width)}`);
         if (!mobile) {
-          if (box.x + 200 > main.x) throw new Error("パネルが本文の左にありません");
+          if (box.x < main.x + main.width || box.x + 200 > w) throw new Error("パネルが本文の右にありません");
           if (Math.abs(main.x + main.width / 2 - w / 2) > 8 || Math.round(main.width) !== 760) throw new Error("本文が中央の760pxではありません");
         } else if (box.x < 0 || box.x + 200 > w) throw new Error("共有エリアが画面からはみ出しています");
       };
