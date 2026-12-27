@@ -24,7 +24,7 @@ export default function SurveyForm({ retention, about }: { retention: string; ab
     shownAt.current = Date.now();
   }, []);
 
-  // 本文の中の共有エリアは、回答を始めたら外す(回答の邪魔にしない)。PCの左のパネルは、いつでも出す
+  // 本文の中の共有エリアは、回答を始めたら外す(回答の邪魔にしない)。PCの右のパネルは、いつでも出す
   const answering = Object.keys(values).length > 0;
   const inlineRef = useRef<HTMLDivElement>(null);
   const inlineHeight = useRef(0);
@@ -80,9 +80,9 @@ export default function SurveyForm({ retention, about }: { retention: string; ab
     }
   }
 
-  // PCの左のパネル(1280px以上)。本文は中央のまま、左の余白に置く。幅は、余白に収まるように決める
+  // PCの右のパネル(1280px以上)。本文は中央のまま、右の余白に置く。幅は、余白に収まるように決める
   const panel = (when: "before" | "after") => (
-    <aside aria-label="共有" className="absolute top-10 right-full bottom-0 mr-6 hidden xl:block" style={{ width: "min(260px, calc((100vw - 760px) / 2 - 48px))" }}>
+    <aside aria-label="共有" className="absolute top-10 left-full bottom-0 ml-6 hidden xl:block" style={{ width: "min(260px, calc((100vw - 760px) / 2 - 48px))" }}>
       <div className="sticky top-6"><ShareSurvey when={when} layout="panel" /></div>
     </aside>
   );
