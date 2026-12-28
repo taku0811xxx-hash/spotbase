@@ -160,3 +160,50 @@ export function seasonMonths(spot: Pick<PhotoSpot, "bestMonths" | "exif" | "phot
   if (set.size === 0) add(spot.postedAt);
   return [...set].sort((a, b) => a - b);
 }
+
+// ---- ここから、表示と地図の絞り込みで使う判定(投稿者が入力した値だけを使う) ----
+// 上の deriveBestTime / matchesSlot など(撮影時刻や日の出・日の入りからの推定)は、画面では使わない。
+
+// 画面に出すおすすめ時間帯。投稿者の入力が無ければ null(推定しない)
+export function authorBestTime(spot: Pick<PhotoSpot, "bestTime">): PhotoSpotBestTime | null {
+  return sanitizeBestTime(spot.bestTime) ?? null;
+}
+
+export type TimeBand = "morning" | "day" | "evening" | "night";
+export type MapChip = "near" | TimeBand | "season";
+
+// 開始時刻で区分する。朝 4〜9時 / 日中 9〜15時 / 夕方 15〜19時 / 夜 19〜4時(始まりを含み、終わりは含まない)
+export function timeBand(spot: Pick<PhotoSpot, "bestTime">): TimeBand | null {
+  const best = authorBestTime(spot);
+  if (!best) return null;
+  const s = hmToMinutes(best.start)!;
+  if (s >= 4 * 60 && s < 9 * 60) return "morning";
+  if (s >= 9 * 60 && s < 15 * 60) return "day";
+  if (s >= 15 * 60 && s < 19 * 60) return "evening";
+  return "night";
+}
+
+// 地図のチップの絞り込み。「近く」は並べ替えだけで、絞り込まない。未入力のスポットは、時間帯・季節では出さない
+export function matchesMapChip(chip: MapChip, spot: Pick<PhotoSpot, "bestTime" | "bestMonths">, now: Date): boolean {
+  if (chip === "near") return true;
+  if (chip === "season") return sanitizeMonths(spot.bestMonths)?.includes(now.getMonth() + 1) ?? false;
+  return timeBand(spot) === chip;
+}
+
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+export function sortByDistance<T extends { lat: number; lng: number }>(spots: T[], from: { lat: number; lng: number }): T[] {
+  return [...spots].sort((a, b) => distanceKm(from, a) - distanceKm(from, b));
+}
+
+// 撮影時刻から決めた区分(保存値は変えず、表示だけ中立の言葉にする)
+const TIME_OF_DAY_LABEL = { 早朝: "朝", 昼: "日中", 夕景: "夕方", 夜景: "夜" } as const;
+export function timeOfDayLabel(v: keyof typeof TIME_OF_DAY_LABEL): string {
+  return TIME_OF_DAY_LABEL[v] ?? v;
+}

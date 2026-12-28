@@ -11,11 +11,12 @@ import {
   toggleChipInValue,
 } from "@/lib/nearbyInfoChips";
 import { createPhotoSpot } from "@/lib/photoSpots";
-import type { PhotoSpotTimeOfDay, PhotoSpotVisibility } from "@/lib/types/photoSpot";
+import type { PhotoSpotShootingRule, PhotoSpotTimeOfDay, PhotoSpotVisibility } from "@/lib/types/photoSpot";
 import { geocodeQueryPoi, reverseGeocodePoi, type PoiGeocodeResult } from "@/lib/geocode";
 import { parseExif, type ParsedExif } from "@/lib/exifParser";
 import PhotoShotEditor from "@/components/PhotoShotEditor";
 import { sanitizeBestTime, minutesToHm } from "@/lib/photoBestTime";
+import { PROHIBITED_MESSAGE, RULE_NOTE_MAX, SHOOTING_RULE_OPTIONS } from "@/lib/photoRule";
 import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, hasShotExif, type ShotDraft } from "@/lib/photoShot";
 import { useAuth } from "@/components/AuthProvider";
 import { Capacitor } from "@capacitor/core";
@@ -157,6 +158,10 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   const [bestStart, setBestStart] = useState("");
   const [bestEnd, setBestEnd] = useState("");
   const [bestMonths, setBestMonths] = useState<number[]>([]);
+  // 撮影のルール(任意)。撮影禁止を選ぶと投稿できない
+  const [shootingRule, setShootingRule] = useState<PhotoSpotShootingRule | null>(null);
+  const [ruleNote, setRuleNote] = useState("");
+  const prohibited = shootingRule === "prohibited";
 
   const [addressResults, setAddressResults] = useState<PoiGeocodeResult[]>([]);
   const [searchingAddress, setSearchingAddress] = useState(false);
@@ -387,6 +392,10 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
       return;
     }
 
+    if (prohibited) {
+      setError(PROHIBITED_MESSAGE);
+      return;
+    }
     if (shotBlocking) {
       setError("撮影ポイントを確認して、「この内容にする」か「使わない」を選んでください");
       return;
@@ -411,6 +420,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
         shot: shotConfirmed ? draftToShot(shotConfirmed) : undefined,
         bestTime: bestTimeValue,
         bestMonths: bestMonths.length > 0 ? bestMonths : undefined,
+        shootingRule: shootingRule ?? undefined,
+        ruleNote: ruleNote || undefined,
         visibility,
         // 写真ごとの位置情報・メモ・周辺情報・撮影条件をそれぞれ個別に紐付けて保存する
         photos: photos.map((p) => ({
@@ -967,7 +978,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                     この写真の撮影時刻と月から入れる
                   </button>
                 )}
-                <p className="text-photo-caption text-photo-faint mb-2">空のままなら、写真の撮影時刻などから自動で表示します。</p>
+                <p className="text-photo-caption text-photo-faint mb-2">光の回り方や人の少なさなど、撮るのにおすすめの条件で選んでください。空なら「未入力」になります。</p>
                 <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="おすすめの季節(月)">
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
                     const on = bestMonths.includes(m);
@@ -988,6 +999,53 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                     );
                   })}
                 </div>
+              </div>
+
+              {/* 8. 撮影のルール(任意) */}
+              <div>
+                <p className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-xs font-bold mr-1.5">
+                    8
+                  </span>
+                  撮影のルール(任意)
+                </p>
+                <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="撮影のルール">
+                  {SHOOTING_RULE_OPTIONS.map((o) => {
+                    const on = shootingRule === o.value;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setShootingRule(on ? null : o.value)}
+                        className={`min-h-11 rounded-photo-control border text-xs ${
+                          on
+                            ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber font-semibold"
+                            : "bg-photo-surface-sub border-photo-line-strong text-photo-body"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {prohibited && <p className="mt-2 text-sm text-photo-danger">{PROHIBITED_MESSAGE}</p>}
+                {shootingRule && !prohibited && (
+                  <label className="block mt-2">
+                    <span className="text-xs font-semibold text-photo-body">注意事項のメモ(任意)</span>
+                    <textarea
+                      value={ruleNote}
+                      maxLength={RULE_NOTE_MAX}
+                      rows={2}
+                      onChange={(e) => setRuleNote(e.target.value)}
+                      placeholder="例: 三脚は事前の申請が必要"
+                      className="mt-1 w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm"
+                    />
+                    <span className="text-photo-caption text-photo-faint">
+                      {ruleNote.length}/{RULE_NOTE_MAX}
+                    </span>
+                  </label>
+                )}
               </div>
             </>
           )}
@@ -1010,7 +1068,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
           </button>
           <button
             onClick={handleSubmit}
-            disabled={submitting || shotBlocking}
+            disabled={submitting || shotBlocking || prohibited}
             className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
           >
             {submitting ? "投稿中..." : "写真を共有する"}

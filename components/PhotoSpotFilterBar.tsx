@@ -16,6 +16,7 @@ import type {
   PhotoSpotSubjectTag,
   PhotoSpotTimeOfDay,
 } from "@/lib/types/photoSpot";
+import { timeOfDayLabel } from "@/lib/photoBestTime";
 import { EMPTY_PHOTO_SPOT_FILTERS, hasActivePhotoSpotFilters, type PhotoSpotFilters } from "@/lib/photoSpotFilters";
 
 const TIME_OF_DAY_OPTIONS: PhotoSpotTimeOfDay[] = ["早朝", "昼", "夕景", "夜景"];
@@ -74,7 +75,7 @@ export default function PhotoSpotFilterBar({ filters, onChange, className = "" }
         {TIME_OF_DAY_OPTIONS.map((opt) => (
           <FilterChip
             key={opt}
-            label={opt}
+            label={`${timeOfDayLabel(opt)}に撮影`}
             active={filters.timeOfDay.includes(opt)}
             color="orange"
             onClick={() => onChange({ ...filters, timeOfDay: toggle(filters.timeOfDay, opt) })}

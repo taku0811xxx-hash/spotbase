@@ -224,6 +224,7 @@ test("photo_spots: shot / bestTime / bestMonths 付きの作成・更新が通�
     bestTime: { start: "16:00", end: "17:30" }, bestMonths: [10, 11],
   };
   const a = env.authenticatedContext("alice").firestore();
+  await assertSucceeds(a.doc("photo_spots/rule1").set({ ...doc, shootingRule: "permission", ruleNote: "申請が必要" }));
   await assertSucceeds(a.doc("photo_spots/shot1").set(doc));
   await assertSucceeds(a.doc("photo_spots/shot1").update({ shot: { bearing: 90 }, bestMonths: [12] }));
   // 公開の投稿は、他人・未ログインでも読める(shot 付きでも変わらない)

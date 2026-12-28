@@ -99,12 +99,12 @@ export default function PhotoIntro() {
         {/* 文字は画面の上から 2〜3 割。背景の暗い部分だけに載せ、明るい地平線側には重ねない */}
         <div className="relative px-6 pt-[calc(env(safe-area-inset-top)+16dvh)] max-w-md mx-auto">
           <h1 id="photo-intro-title" className="text-3xl font-bold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
-            東京の風景を、
+            あの景色を、
             <br />
-            一番いい時間に。
+            同じように撮ろう。
           </h1>
           <p className="mt-4 text-base text-[#e5e7eb] drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
-            日の出・日の入りに合わせて、いまから行ける撮影スポットと、いちばんきれいな時間帯がわかります。
+            どこから、どの向きで、いつ撮ればいいか。撮った人の情報で分かります。
           </p>
         </div>
       </div>

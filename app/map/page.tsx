@@ -19,8 +19,7 @@ import { getSpotTitle } from "@/lib/spotTitle";
 import PhotoMapSearchBar from "@/components/PhotoMapSearchBar";
 import { readPhotoIntro, writePhotoIntro } from "@/lib/photoIntro";
 import PhotoMapCard from "@/components/PhotoMapCard";
-import { getSunTimes } from "@/lib/sunCalc";
-import { deriveBestTime, isBestNow, matchesSlot, matchesWeekend, type TimeSlot } from "@/lib/photoBestTime";
+import { authorBestTime, distanceKm, matchesMapChip, sortByDistance, type MapChip } from "@/lib/photoBestTime";
 
 // LeafletはSSR非対応なのでクライアント側のみで読み込む
 const PhotoSpotsMapView = dynamic(() => import("@/components/PhotoSpotsMapView"), { ssr: false });
@@ -46,7 +45,29 @@ export default function PhotoSpotsMapPage() {
     setMapKey((k) => k + 1); // 地図を作り直し、現在地を取得させる
   }
   const [query, setQuery] = useState("");
-  const [slot, setSlot] = useState<TimeSlot | null>(null);
+  const [chip, setChip] = useState<MapChip | null>(null);
+  // 「近く」用の現在地。紹介画面で「あとで」を選んだ間は、許可を求めない
+  const [here, setHere] = useState<{ lat: number; lng: number } | "denied" | null>(null);
+  useEffect(() => {
+    if (introLater !== false) return;
+    if (!navigator.geolocation) {
+      setHere("denied");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => setHere({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => setHere("denied"),
+      { timeout: 10000, maximumAge: 5 * 60 * 1000 }
+    );
+  }, [introLater]);
+  const position = here === "denied" ? null : here;
+  const nearUnavailable = position
+    ? null
+    : introLater
+      ? "「近く」は、「現在地を使う」で位置情報を許可すると使えます"
+      : here === "denied"
+        ? "「近く」は、位置情報を許可すると使えます"
+        : "現在地を確認しています…";
   // 写真をクリックした際に地図をその撮影場所へflyToし、該当ピンを強調表示するためのID
   const [focusedSpotId, setFocusedSpotId] = useState<string | undefined>(undefined);
 
@@ -78,44 +99,26 @@ export default function PhotoSpotsMapPage() {
       .finally(() => setLoading(false));
   }, [authLoading, user, photoProfile, router, retryKey]);
 
-  // スポットごとのベストタイム(今日の日の出・日の入りを基準にした導出)
-  const bestById = useMemo(() => {
-    const now = new Date();
-    const map = new Map<string, { best: ReturnType<typeof deriveBestTime>; sun: ReturnType<typeof getSunTimes> }>();
-    for (const spot of spots) {
-      const sun = getSunTimes(now, spot.lat, spot.lng);
-      map.set(spot.id, { best: deriveBestTime(spot, sun), sun });
-    }
-    return map;
-  }, [spots]);
-
   const filteredSpots = useMemo(() => {
     const q = query.trim().toLowerCase();
     const now = new Date();
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    return filterVisibleSpots(spots, user?.uid, blockedUserIds).filter((spot) => {
+    const list = filterVisibleSpots(spots, user?.uid, blockedUserIds).filter((spot) => {
       if (!matchesPhotoSpotFilters(spot, filters)) return false;
       if (q && !`${getSpotTitle(spot)} ${spot.address} ${spot.description ?? ""}`.toLowerCase().includes(q)) return false;
-      if (slot) {
-        const info = bestById.get(spot.id);
-        if (slot === "now") return isBestNow(info?.best ?? null, nowMin);
-        if (slot === "weekend") return matchesWeekend(spot, now);
-        return matchesSlot(slot, spot, info?.sun);
-      }
-      return true;
+      return chip ? matchesMapChip(chip, spot, now) : true;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spots, filters, query, slot, bestById, user?.uid, blockedUserIds]);
+    return chip === "near" && position ? sortByDistance(list, position) : list;
+  }, [spots, filters, query, chip, position, user?.uid, blockedUserIds]);
 
-  // ピンの時刻ラベル(ベストタイムの開始時刻)
+  // ピンの時刻ラベル(投稿者のおすすめの時間帯の開始。無ければラベルなし)
   const pinLabels = useMemo(() => {
     const labels: Record<string, string> = {};
     for (const spot of filteredSpots) {
-      const start = bestById.get(spot.id)?.best?.start;
+      const start = authorBestTime(spot)?.start;
       if (start) labels[spot.id] = start;
     }
     return labels;
-  }, [filteredSpots, bestById]);
+  }, [filteredSpots]);
 
   const focusedSpot = focusedSpotId ? filteredSpots.find((s) => s.id === focusedSpotId) : undefined;
 
@@ -142,8 +145,9 @@ export default function PhotoSpotsMapPage() {
             <PhotoMapSearchBar
               query={query}
               onQueryChange={setQuery}
-              slot={slot}
-              onSlotChange={setSlot}
+              chip={chip}
+              onChipChange={setChip}
+              nearUnavailable={nearUnavailable}
               filters={filters}
               onFiltersChange={setFilters}
               count={filteredSpots.length}
@@ -169,9 +173,28 @@ export default function PhotoSpotsMapPage() {
             {focusedSpot && (
               <PhotoMapCard
                 spot={focusedSpot}
-                best={bestById.get(focusedSpot.id)?.best ?? null}
                 onClose={() => setFocusedSpotId(undefined)}
               />
+            )}
+            {/* 「近く」: 近い順の一覧。押すと地図がその場所へ移り、下のカードになる */}
+            {!focusedSpot && chip === "near" && position && filteredSpots.length > 0 && (
+              <ol
+                aria-label="近い順の撮影スポット"
+                className="absolute left-3 right-16 bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom)+0.75rem)] z-[1100] flex gap-2 overflow-x-auto"
+              >
+                {filteredSpots.slice(0, 10).map((s) => (
+                  <li key={s.id} className="flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setFocusedSpotId(s.id)}
+                      className="w-40 min-h-14 px-3 py-2 text-left rounded-photo-card bg-photo-surface border border-photo-line shadow-photo-pop"
+                    >
+                      <span className="block text-sm font-semibold text-photo-heading truncate">{getSpotTitle(s)}</span>
+                      <span className="block text-xs text-photo-muted tabular-nums">{distanceKm(position, s).toFixed(1)} km</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
             )}
           </>
         )}

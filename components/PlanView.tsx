@@ -14,7 +14,7 @@ import { useSavedPhotoKeys } from "@/lib/hooks/usePhotoInteractions";
 import { getSunTimes } from "@/lib/sunCalc";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
 import { getSpotTitle } from "@/lib/spotTitle";
-import { seasonMonths } from "@/lib/photoBestTime";
+import { authorBestTime, hmToMinutes, minutesToHm, seasonMonths, timeOfDayLabel } from "@/lib/photoBestTime";
 
 // 撮影月(1〜12)。投稿者のおすすめの季節 → 撮影月 → 投稿月の順(lib/photoBestTime.ts)
 const spotMonths = seasonMonths;
@@ -57,38 +57,22 @@ function fmt(d: Date | null): string {
   return d ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "--:--";
 }
 
-// targetTime: 「この時間に撮りに行く」から渡された、ベストタイムの開始時刻("HH:MM")。あれば、現地到着(30 分前)と撮影開始を入れる。
-function buildTimeline(spot: PhotoSpot, targetTime: string | null): { time: string; label: string }[] {
-  let day = new Date();
-  let t = getSunTimes(day, spot.lat, spot.lng);
-  if (t.sunset && t.sunset.getTime() < Date.now()) {
-    day = new Date(day.getTime() + 86400000);
-    t = getSunTimes(day, spot.lat, spot.lng);
-  }
-  const shift = (d: Date | null, min: number) => (d ? new Date(d.getTime() + min * 60000) : null);
-  const golden = t.goldenHourEveningStart ?? shift(t.sunset, -60);
-  const base = [
-    { time: fmt(shift(golden, -30)), label: "現地到着・機材セッティング" },
-    { time: fmt(golden), label: "ゴールデンアワー開始" },
-    { time: fmt(t.sunset), label: "日没" },
-    { time: fmt(t.duskBlueHourStart), label: "マジックアワー(ブルーアワー)開始" },
-    { time: fmt(t.duskBlueHourEnd), label: "撮影終了の目安" },
+// targetTime: おすすめの時間帯の開始("HH:MM")。あるときだけ、現地到着(30 分前)と撮影開始を入れる。
+// 無いときは、時刻の予定を作らない(日の出・日の入りから推定しない)。
+function buildTimeline(targetTime: string | null): { time: string; label: string }[] {
+  const start = targetTime ? hmToMinutes(targetTime) : null;
+  if (start === null) return [];
+  return [
+    { time: minutesToHm(start - 30), label: "現地到着・機材セッティング(30分前)" },
+    { time: minutesToHm(start), label: "撮影開始(おすすめの時間帯)" },
   ];
-  const m = targetTime ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(targetTime) : null;
-  if (!m) return base;
-  const mins = Number(m[1]) * 60 + Number(m[2]);
-  const hm = (v: number) => `${String(Math.floor((((v % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String((((v % 1440) + 1440) % 1440) % 60).padStart(2, "0")}`;
-  // ベストタイムが日没の前後(3 時間以内)なら、既定の日没基準の予定にベストタイムの 2 行を足して時刻順に並べる。
-  // 朝焼けなど日没と離れているときは、ベストタイムを中心にした予定にする(日没基準の行は混ぜない)。
-  const sunsetMin = t.sunset ? t.sunset.getHours() * 60 + t.sunset.getMinutes() : null;
-  const extra = [
-    { time: hm(mins - 30), label: "現地到着・機材セッティング(ベストタイムの30分前)" },
-    { time: targetTime as string, label: "ベストタイム開始(撮影開始)" },
-  ];
-  if (sunsetMin !== null && Math.abs(mins - sunsetMin) <= 180) {
-    return [...base.filter((b) => b.label !== "現地到着・機材セッティング"), ...extra].sort((a, b) => a.time.localeCompare(b.time));
-  }
-  return extra;
+}
+
+// 参考の日の出・日の入り。今日の日の入りを過ぎていたら翌日の分
+function sunReference(spot: PhotoSpot): string {
+  let t = getSunTimes(new Date(), spot.lat, spot.lng);
+  if (t.sunset && t.sunset.getTime() < Date.now()) t = getSunTimes(new Date(Date.now() + 86400000), spot.lat, spot.lng);
+  return `参考: 日の出 ${fmt(t.sunrise)} ・ 日の入り ${fmt(t.sunset)}`;
 }
 
 function navUrl(spot: PhotoSpot): string {
@@ -107,7 +91,7 @@ export default function PlanView() {
   const [retryKey, setRetryKey] = useState(0);
   const [step, setStep] = useState(1);
   const [selected, setSelected] = useState<PhotoSpot | null>(null);
-  // /plan?t=HH:MM(スポット詳細の「この時間に撮りに行く」から。ベストタイムの開始時刻)
+  // /plan?t=HH:MM(スポット詳細の「この時間に撮りに行く」から。おすすめの時間帯の開始)
   const [targetTime, setTargetTime] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
 
@@ -149,6 +133,7 @@ export default function PlanView() {
 
   function pick(spot: PhotoSpot) {
     setSelected(spot);
+    setTargetTime(authorBestTime(spot)?.start ?? null);
     setChecked(new Set());
     setStep(2);
   }
@@ -241,7 +226,7 @@ export default function PlanView() {
                 {p.exif?.fNumber && <span>F{p.exif.fNumber}</span>}
                 {p.exif?.exposureTime && <span>SS {p.exif.exposureTime}</span>}
                 {p.exif?.iso && <span>ISO {p.exif.iso}</span>}
-                {p.exif?.timeOfDay && <span>{p.exif.timeOfDay}</span>}
+                {p.exif?.timeOfDay && <span>{timeOfDayLabel(p.exif.timeOfDay)}</span>}
                 {p.memo && <p className="w-full text-photo-muted">{p.memo}</p>}
               </div>
             </div>
@@ -286,12 +271,16 @@ export default function PlanView() {
             <Clock size={16} /> 当日のタイムスケジュール(目安)
           </h3>
           <div className={`${card} p-4 space-y-3`}>
-            {buildTimeline(selected, targetTime).map(({ time, label }) => (
+            {buildTimeline(targetTime).length === 0 && (
+              <p className="text-sm text-photo-muted">おすすめの時間帯が未入力のため、時刻の予定はありません。</p>
+            )}
+            {buildTimeline(targetTime).map(({ time, label }) => (
               <div key={label} className="flex items-center gap-3">
                 <span className="text-sm font-bold text-photo-accent w-14 tabular-nums">{time}</span>
                 <span className="text-sm text-photo-body">{label}</span>
               </div>
             ))}
+            <p className="text-photo-nav text-photo-faint">{sunReference(selected)}</p>
             <p className="text-photo-nav text-photo-faint">現地への移動時間を考慮し、余裕を持って出発してください。</p>
           </div>
           <AroundLocations spotId={selected.id} lat={selected.lat} lng={selected.lng} />

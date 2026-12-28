@@ -25,6 +25,7 @@ import { compressImage } from "./imageCompression";
 import { assertNoImageMetadata } from "./exifGuard";
 import { sanitizeShot } from "./photoShot";
 import { sanitizeBestTime, sanitizeMonths } from "./photoBestTime";
+import { PROHIBITED_MESSAGE, sanitizeShootingRule } from "./photoRule";
 import type {
   PhotoSpot,
   PhotoSpotCameraGear,
@@ -33,6 +34,7 @@ import type {
   PhotoSpotLicenseType,
   PhotoSpotBestTime,
   PhotoSpotPhotoItem,
+  PhotoSpotShootingRule,
   PhotoSpotShot,
   PhotoSpotSubjectTag,
   PhotoSpotVisibility,
@@ -73,6 +75,8 @@ export type NewPhotoSpotInput = {
   shot?: PhotoSpotShot; // 撮影ポイント(任意。代表=先頭の写真に対応。投稿者が確認した値だけ)
   bestTime?: PhotoSpotBestTime; // おすすめ時間帯(任意)
   bestMonths?: number[]; // おすすめの季節(1〜12。任意)
+  shootingRule?: PhotoSpotShootingRule; // 撮影のルール(任意)。prohibited は投稿できない
+  ruleNote?: string; // 撮影の注意事項(80字以内)
   isFree?: boolean; // 無料ダウンロードを許可するか
   allowCommercial?: boolean; // 商用利用を許可するか
   postedBy: string; // 投稿者のuid(photo_users)。firestore.rulesの本人判定に使う
@@ -173,6 +177,10 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
   if (input.photos.length === 0) {
     throw new Error("写真を1枚以上選択してください。");
   }
+  // 画像を送る前に止める
+  if (input.shootingRule === "prohibited") {
+    throw new Error(PROHIBITED_MESSAGE);
+  }
 
   const spotRef = doc(collection(db, PHOTO_SPOTS_COLLECTION));
   const photoUrls = await uploadPhotoSpotPhotos(
@@ -207,6 +215,7 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
   const shot = sanitizeShot(input.shot);
   const bestTime = sanitizeBestTime(input.bestTime);
   const bestMonths = sanitizeMonths(input.bestMonths);
+  const rule = sanitizeShootingRule(input.shootingRule, input.ruleNote);
 
   try {
     await setDoc(spotRef, {
@@ -223,6 +232,7 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
       ...(shot ? { shot } : {}),
       ...(bestTime ? { bestTime } : {}),
       ...(bestMonths ? { bestMonths } : {}),
+      ...rule,
       accessNote: input.accessNote ?? "",
       subjectTags: input.subjectTags ?? [],
       equipmentTags: input.equipmentTags ?? [],

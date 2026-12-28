@@ -23,6 +23,8 @@ import {
 } from "@/lib/types/photoSpot";
 import LikeSaveButtons from "@/components/LikeSaveButtons";
 import PhotoBestTime from "@/components/spot/PhotoBestTime";
+import PhotoShootingRule from "@/components/spot/PhotoShootingRule";
+import { timeOfDayLabel } from "@/lib/photoBestTime";
 import PhotoShotPoint from "@/components/spot/PhotoShotPoint";
 import PhotoBestEdit from "@/components/spot/PhotoBestEdit";
 import PhotoSeasons from "@/components/spot/PhotoSeasons";
@@ -104,7 +106,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
     { icon: Timer, label: exif?.exposureTime ? `SS ${exif.exposureTime}` : null },
     { icon: Gauge, label: exif?.iso != null ? `ISO ${exif.iso}` : null },
     { icon: Ruler, label: exif?.focalLength ? exif.focalLength : null },
-    { icon: Calendar, label: shotAtLabel ?? (exif?.timeOfDay || null) },
+    { icon: Calendar, label: shotAtLabel ?? (exif?.timeOfDay ? timeOfDayLabel(exif.timeOfDay) : null) },
   ].filter((row) => row.label);
 
   const nearbyInfoRows = [
@@ -266,6 +268,7 @@ export default function PhotoSpotDetailModal({ spot, photo, onClose, onUpdated }
               {photo.address && photo.address !== photo.locationName && (
                 <p className="text-photo-caption text-photo-muted">{photo.address}</p>
               )}
+              <PhotoShootingRule spot={spot} />
               <PhotoBestTime spot={viewSpot} />
               <PhotoSeasons spot={viewSpot} />
               <PhotoBestEdit

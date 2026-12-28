@@ -1,7 +1,7 @@
 "use client";
 
 // 「ここトレ！」スポット詳細: おすすめ時間帯と季節を、投稿者本人があとから編集する(撮影ポイントの追加・編集と同じ導線)。
-// 本人以外には何も出さない。空にして保存すると、その項目を削除する(写真の撮影時刻などからの自動表示に戻る)。
+// 本人以外には何も出さない。空にして保存すると、その項目を削除する(時間帯は未入力の表示に戻る)。
 import { useState } from "react";
 import { Clock } from "lucide-react";
 import { updatePhotoSpotBest } from "@/lib/photoSpots";
@@ -90,7 +90,7 @@ export default function PhotoBestEdit({ spot, isOwner, onSaved }: Props) {
           );
         })}
       </div>
-      <p className="text-photo-caption text-photo-faint">空にして保存すると、写真の撮影時刻などからの自動表示に戻ります。</p>
+      <p className="text-photo-caption text-photo-faint">空にして保存すると、「未入力」の表示に戻ります。</p>
       {error && <p className="text-sm text-photo-danger">{error}</p>}
       <div className="flex gap-2">
         <button type="button" disabled={saving} onClick={save} className="flex-1 min-h-12 rounded-photo-control photo-gradient-accent text-photo-on-amber font-bold disabled:opacity-50">

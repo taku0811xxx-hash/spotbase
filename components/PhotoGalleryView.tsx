@@ -16,6 +16,8 @@ import { getLicenseBadges, canDownloadFree } from "@/lib/photoSpotLicense";
 import { Download } from "lucide-react";
 import AroundLocations from "@/components/AroundLocations";
 import PhotoBestTime from "@/components/spot/PhotoBestTime";
+import PhotoShootingRule from "@/components/spot/PhotoShootingRule";
+import { timeOfDayLabel } from "@/lib/photoBestTime";
 import PhotoBestEdit from "@/components/spot/PhotoBestEdit";
 import PhotoSeasons from "@/components/spot/PhotoSeasons";
 import PhotoParking from "@/components/spot/PhotoParking";
@@ -73,7 +75,7 @@ function buildExifLines(spot: PhotoSpot): string[] {
     exif?.focalLength ? exif.focalLength : null,
   ].filter(Boolean);
   if (settings.length > 0) lines.push(`設定: ${settings.join(" / ")}`);
-  if (exif?.timeOfDay) lines.push(`撮影時間帯: ${exif.timeOfDay}`);
+  if (exif?.timeOfDay) lines.push(`撮影時間帯: ${timeOfDayLabel(exif.timeOfDay)}`);
   return lines;
 }
 
@@ -335,6 +337,7 @@ export default function PhotoGalleryView({
                   {selected.spot.address && <p className="text-sm text-photo-muted mt-0.5">{selected.spot.address}</p>}
                 </div>
 
+                <PhotoShootingRule spot={selected.spot} />
                 <PhotoBestTime spot={selected.spot} />
                 <PhotoSeasons spot={selected.spot} />
                 <PhotoBestEdit

@@ -4,19 +4,18 @@
 import Link from "next/link";
 import { ChevronRight, X } from "lucide-react";
 import { getSpotTitle } from "@/lib/spotTitle";
-import type { DerivedBestTime } from "@/lib/photoBestTime";
+import { authorBestTime } from "@/lib/photoBestTime";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
 
 export default function PhotoMapCard({
   spot,
-  best,
   onClose,
 }: {
   spot: PhotoSpot;
-  best: DerivedBestTime | null;
   onClose: () => void;
 }) {
   const thumb = spot.photoUrls?.[0];
+  const best = authorBestTime(spot);
   return (
     <div className="absolute inset-x-3 bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom)+0.75rem)] z-[1100] flex items-stretch gap-3 bg-photo-surface rounded-photo-card border border-photo-line shadow-photo-pop p-2">
       <Link href={`/?spot=${encodeURIComponent(spot.id)}`} className="flex flex-1 min-w-0 items-center gap-3" aria-label={`${getSpotTitle(spot)}の詳細を見る`}>

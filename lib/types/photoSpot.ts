@@ -90,6 +90,9 @@ export type PhotoSpotShot = {
   note?: string; // 立ち位置のメモ(80字以内)
 };
 
+// 撮影のルール(任意)。prohibited の場所は投稿できない(lib/photoSpots.ts)
+export type PhotoSpotShootingRule = "ok" | "permission" | "prohibited";
+
 // おすすめ時間帯("HH:MM" の24時間表記。同じ日の中。開始 < 終了)
 export type PhotoSpotBestTime = { start: string; end: string };
 
@@ -128,6 +131,8 @@ export type PhotoSpot = {
   organizationId?: string;
   category?: string;
   shot?: PhotoSpotShot; // 撮影ポイント(任意)
+  shootingRule?: PhotoSpotShootingRule; // 撮影のルール(任意)
+  ruleNote?: string; // 撮影の注意事項(80字以内)
   bestTime?: PhotoSpotBestTime; // 投稿者のおすすめ時間帯(任意)
   bestMonths?: number[]; // 投稿者のおすすめの季節(1〜12。任意)
   postedBy: string; // 投稿者のuid(photo_users)

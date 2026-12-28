@@ -1,23 +1,22 @@
 "use client";
 
-// 「ここトレ！」スポット詳細の下部に固定する操作バー。「この時間に撮りに行く」(プランへ)と共有。
+// 「ここトレ！」スポット詳細の下部に固定する操作バー。「この時間に撮りに行く」(おすすめの時間帯が無ければ「プランに追加」)と共有。
 // 共有は端末の共有シート(navigator.share)。使えない環境ではクリップボードにコピーする。
 // 公開用のリンク・画像カードは、サーバーを持たない構成のため今回は含めない。
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, type MotionValue } from "framer-motion";
 import Link from "next/link";
 import { Share2 } from "lucide-react";
-import { deriveBestTime } from "@/lib/photoBestTime";
-import { getSunTimes } from "@/lib/sunCalc";
+import { authorBestTime } from "@/lib/photoBestTime";
 import { getSpotTitle } from "@/lib/spotTitle";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
 
 export function buildShareText(spot: PhotoSpot): string {
-  const best = deriveBestTime(spot, getSunTimes(new Date(), spot.lat, spot.lng));
+  const best = authorBestTime(spot);
   const lines = [`${getSpotTitle(spot)}(ここトレ！)`];
   if (spot.address) lines.push(spot.address);
-  if (best) lines.push(`ベストタイム ${best.start}–${best.end}`);
+  if (best) lines.push(`おすすめの時間帯 ${best.start}–${best.end}`);
   lines.push(`https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`);
   return lines.join("\n");
 }
@@ -26,11 +25,9 @@ export function buildShareText(spot: PhotoSpot): string {
 // 動くパネルの transform の影響(position: fixed が効かなくなる)を受けないようにする。
 export default function PhotoSpotCta({ spot, x }: { spot: PhotoSpot; x?: MotionValue<number> }) {
   const [message, setMessage] = useState("");
-  // ベストタイムの開始時刻を、プランの画面に渡す(Step 4 のタイムラインの初期値)
-  const planHref = useMemo(() => {
-    const best = deriveBestTime(spot, getSunTimes(new Date(), spot.lat, spot.lng));
-    return `/plan?spot=${encodeURIComponent(spot.id)}${best ? `&t=${encodeURIComponent(best.start)}` : ""}`;
-  }, [spot]);
+  // おすすめの時間帯があれば、開始時刻をプランの画面に渡す(Step 4 のタイムラインの初期値)
+  const start = authorBestTime(spot)?.start;
+  const planHref = `/plan?spot=${encodeURIComponent(spot.id)}${start ? `&t=${encodeURIComponent(start)}` : ""}`;
 
   async function share() {
     const text = buildShareText(spot);
@@ -62,7 +59,7 @@ export default function PhotoSpotCta({ spot, x }: { spot: PhotoSpot; x?: MotionV
           href={planHref}
           className="flex-1 min-h-12 flex items-center justify-center rounded-photo-control photo-gradient-accent text-photo-on-amber text-sm font-bold shadow-photo-float"
         >
-          この時間に撮りに行く
+          {start ? "この時間に撮りに行く" : "プランに追加"}
         </Link>
         <button
           type="button"
