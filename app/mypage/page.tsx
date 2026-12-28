@@ -228,6 +228,12 @@ export default function MyPage() {
           ))}
         </div>
 
+        {tab === "saved" && process.env.NEXT_PUBLIC_PHOTO_WEB === "1" && (
+          <p className="text-xs text-photo-faint">
+            いいねと保存は、このブラウザの中だけに記録されます。ほかの端末には引き継がれず、ブラウザの設定で消えることがあります。
+          </p>
+        )}
+
         {loading ? (
           <PhotoStatus kind="loading" tone="faint" className="py-10" />
         ) : tab === "memo" ? (
@@ -333,6 +339,9 @@ export default function MyPage() {
         <div className="mt-3 flex justify-center gap-4 text-xs text-photo-muted">
           <Link href="/terms" className="underline">利用規約</Link>
           <Link href="/support" className="underline">サポート</Link>
+          {process.env.NEXT_PUBLIC_PHOTO_WEB === "1" && (
+            <Link href="/privacy-policy" className="underline">プライバシーポリシー</Link>
+          )}
         </div>
         <button
           onClick={() => setShowDeleteAccountModal(true)}

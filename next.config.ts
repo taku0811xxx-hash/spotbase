@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
   // LP の公開切り替え(サーバー側の LP_ENABLED)を、画面の分岐にも使う。値はビルド時に固定される。
   env: { NEXT_PUBLIC_LP_ENABLED: process.env.LP_ENABLED === "true" ? "true" : "" },
 
+  // dev:photo:web だけ、Web版のルート(*.web.tsx)も読み込む。pro と iOS 用のビルドには影響しない。
+  ...(process.env.PHOTO_WEB === "1" && {
+    pageExtensions: ["web.tsx", "web.ts", "tsx", "ts", "jsx", "js"],
+    env: {
+      NEXT_PUBLIC_PHOTO_WEB: "1",
+      NEXT_PUBLIC_PHOTO_SITE_URL: process.env.NEXT_PUBLIC_PHOTO_SITE_URL ?? "http://localhost:3000",
+    },
+  }),
+
   // dev:photo(Turbopack)でも photo 用フォントを読み込ませる。
   // build:photo 側の差し替えは next.config.photo.ts にある。
   ...(process.env.NEXT_PUBLIC_APP_MODE === "photo" && {

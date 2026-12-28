@@ -7,6 +7,7 @@
 // 狭いエリアに写真ピンが密集するとポップアップが押し合って選べなくなるため、
 // react-leaflet-cluster(内部でleaflet.markercluster)でクラスタリングし、
 // ズームインすると自動的に個別ピンへ分解される。
+import { photoSpotHref } from "@/lib/photoSpotHref";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { getSpotTitle } from "@/lib/spotTitle";
 import Link from "next/link";
@@ -370,7 +371,7 @@ export default function PhotoSpotsMapView({
                   </p>
                   {settings && <p className="text-xs text-photo-muted">{settings}</p>}
                   <Link
-                    href={`/?spot=${spot.id}`}
+                    href={photoSpotHref(spot.id)}
                     className="inline-block mt-1.5 text-xs font-semibold text-photo-accent hover:text-photo-accent-strong"
                   >
                     詳細を見る →

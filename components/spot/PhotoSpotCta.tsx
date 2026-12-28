@@ -2,7 +2,7 @@
 
 // 「ここトレ！」スポット詳細の下部に固定する操作バー。「この時間に撮りに行く」(おすすめの時間帯が無ければ「プランに追加」)と共有。
 // 共有は端末の共有シート(navigator.share)。使えない環境ではクリップボードにコピーする。
-// 公開用のリンク・画像カードは、サーバーを持たない構成のため今回は含めない。
+// 公開の投稿は、サイトの URL(NEXT_PUBLIC_PHOTO_SITE_URL)があれば /spot/<id> を送る。画像カードはリンク先の OGP。
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, type MotionValue } from "framer-motion";
@@ -10,14 +10,16 @@ import Link from "next/link";
 import { Share2 } from "lucide-react";
 import { authorBestTime } from "@/lib/photoBestTime";
 import { getSpotTitle } from "@/lib/spotTitle";
+import { shareSpotUrl } from "@/lib/photoPublic";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
 
-export function buildShareText(spot: PhotoSpot): string {
+// url を渡すときは、地図のリンクを入れない(リンクが2つあるとプレビューがずれる)
+export function buildShareText(spot: PhotoSpot, url?: string | null): string {
   const best = authorBestTime(spot);
   const lines = [`${getSpotTitle(spot)}(ここトレ！)`];
   if (spot.address) lines.push(spot.address);
   if (best) lines.push(`おすすめの時間帯 ${best.start}–${best.end}`);
-  lines.push(`https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`);
+  if (!url) lines.push(`https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`);
   return lines.join("\n");
 }
 
@@ -30,13 +32,14 @@ export default function PhotoSpotCta({ spot, x }: { spot: PhotoSpot; x?: MotionV
   const planHref = `/plan?spot=${encodeURIComponent(spot.id)}${start ? `&t=${encodeURIComponent(start)}` : ""}`;
 
   async function share() {
-    const text = buildShareText(spot);
+    const url = shareSpotUrl(process.env.NEXT_PUBLIC_PHOTO_SITE_URL, spot);
+    const text = buildShareText(spot, url);
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        await navigator.share({ title: getSpotTitle(spot), text });
+        await navigator.share({ title: getSpotTitle(spot), text, ...(url && { url }) });
         return;
       }
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(url ? `${text}\n${url}` : text);
       setMessage("コピーしました");
       window.setTimeout(() => setMessage(""), 2000);
     } catch (e) {

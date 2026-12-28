@@ -112,7 +112,8 @@ exiftool -GPSLatitude=35.6560 -GPSLatitudeRef=N -GPSLongitude=139.7480 -GPSLongi
 6. 「この内容にする」→ 要約になり、投稿できるようになる。「編集する」「使わない」が押せる。
 7. 「7. おすすめの時間帯・季節」: 16:00〜17:30 と月を 2 つ。説明は「光の回り方や人の少なさなど…」。「この写真の撮影時刻と月から入れる」も試す。写真のメモのチップは「人が少ない」がある(「マジックアワー」は無い)。
 8. 開始だけ、開始≧終了 → エラーが出て投稿されない。
-9. 直して「写真を共有する」→ 詳細に、撮影ポイント、おすすめの時間帯 16:00–17:30(「投稿者のおすすめ」)、季節が出る。
+9. 「公開設定」は未選択で始まる。「自分のみ(非公開メモ)」か「全体公開」を選ぶまで「写真を共有する」は押せない。
+   直して「写真を共有する」→ 詳細に、撮影ポイント、おすすめの時間帯 16:00–17:30(「投稿者のおすすめ」)、季節が出る。
 10. 時間帯を空にして投稿すると「おすすめの時間帯は、まだ入力されていません」(撮影時刻や日の入りから推定しない)。
 11. 「使わない」で投稿 → 撮影ポイントのセクションが出ず、「撮影ポイントを追加」が出る。
 12. `test-noexif.jpg` → 位置が入らない。地図をタップしてピンを置く。パネルは閉じていて、開かなくても投稿できる。
@@ -131,7 +132,7 @@ curl -s -H "Authorization: Bearer owner" "http://127.0.0.1:8187/v1/projects/demo
 ```
 1. `shot.position` は確認画面で確定した座標。`shot.bearing` は 321、`shot.fovHorizontalDeg` は 73.7。「使わない」の投稿には `shot` がない。
 2. `photoUrls` の URL をブラウザで開いて保存し、Finder の「情報を見る」か `exiftool` で調べる → GPS・カメラ名・撮影日時が**ない**。
-3. 形式は、現状 **JPEG** になる(コードは WebP を指定しているが、対応判定 `isWebPSupported` の画像が読めず、常に JPEG に切り替わる。`lib/imageCompression.ts`)。ファイル名の拡張子は元のまま。
+3. 形式は、Chrome では WebP(拡張子 `.webp`)。Safari と iOS は WebP を書き出せないため JPEG(`.jpg`)になる。
 
 ### 5. ホーム・詳細・プラン・マイページ
 全体公開の投稿を 1 件作ってから確認します。
@@ -161,6 +162,42 @@ curl -s -H "Authorization: Bearer owner" "http://127.0.0.1:8187/v1/projects/demo
 ---
 
 # B. iPhone 実機でしか確認できない項目
+
+## W. Web版(サーバー描画)の確認
+
+### W-1. PC で起動する(エミュレータ)
+
+A で起動したエミュレータと同じ環境変数で、`dev:photo` の代わりに次を使う(Web版のルートが有効になる)。
+
+```bash
+NEXT_PUBLIC_FIREBASE_EMULATORS=1 NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-spotbase-photo NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-spotbase-photo.appspot.com NEXT_PUBLIC_FIREBASE_API_KEY=demo-key NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=demo-spotbase-photo.firebaseapp.com npm run dev:photo:web
+```
+
+本番用のビルドは `npm run build:photo:web`(出力は `.next`)。iOS 用の `npm run build:photo`(出力は `out/`)とは別で、**同じフォルダで同時に実行しない**。
+
+### W-2. 確認項目
+
+1. 投稿フォーム: 公開設定は**未選択**で始まり、選ぶまで「写真を共有する」が押せない。
+2. 公開の投稿の詳細の「共有」→ `…/spot/<id>` の URL が入る。非公開の投稿では URL が入らない。
+3. `…/spot/<id>` を直接開く → 詳細が出る。初回の案内は出ない。「一覧」で `/` に戻る。
+4. 非公開の投稿の ID、存在しない ID → 404。公開を非公開にした直後も 404。
+5. `…/?spot=<id>` → `/spot/<id>` に移る(新着20件より古い投稿も開く)。
+6. 地図の「詳細を見る」→ `/spot/<id>`。
+7. `…/sitemap.xml` に公開の投稿だけが載る。`…/robots.txt` に sitemap の行がある。
+8. `/mypage` `/plan` `/login` `/signup` の応答に `X-Robots-Tag: noindex`。
+9. `/privacy-policy` が出る。新規登録とマイページにリンクがある。
+10. 位置情報の無い写真を選ぶと、ブラウザが位置情報を外すことがある旨が出る。
+11. PC の Chrome で HEIC を選ぶと、読み込めない旨が出る。
+12. マイページの「保存したスポット」に、このブラウザだけに記録される旨が出る。
+13. `/api/…` `/admin/…` `/lp` は 404(pro の画面が混ざっていない)。
+
+### W-3. 公開後、実物でしか確認できないこと
+
+1. iPhone の Safari と Android の Chrome で、ライブラリから選んだ写真に位置情報が残るか。撮ってすぐ投稿した場合も。
+2. iPhone で HEIC の写真を選んで投稿できるか。
+3. LINE と X に `…/spot/<id>` を貼って、タイトル・画像・説明が出るか(画像が WebP でも出るか)。
+4. LINE・X・Instagram のアプリ内ブラウザで開いて、閲覧、現在地、ログインがどうなるか。
+5. Safari を閉じて数日後に、ログインといいね・保存が残っているか。
 
 ## B-0. 先に知っておくこと
 - **本番の Firebase に書き込みます。** テスト投稿は自分のアカウントのものだけにし、最後に B-5 の方法で消します。

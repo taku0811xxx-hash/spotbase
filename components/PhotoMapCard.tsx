@@ -2,6 +2,7 @@
 
 // 「ここトレ！」地図画面の下に出る、選択中スポットのカード(サムネ・名前・エリア・おすすめ時間帯)。
 import Link from "next/link";
+import { photoSpotHref } from "@/lib/photoSpotHref";
 import { ChevronRight, X } from "lucide-react";
 import { getSpotTitle } from "@/lib/spotTitle";
 import { authorBestTime } from "@/lib/photoBestTime";
@@ -18,7 +19,7 @@ export default function PhotoMapCard({
   const best = authorBestTime(spot);
   return (
     <div className="absolute inset-x-3 bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom)+0.75rem)] z-[1100] flex items-stretch gap-3 bg-photo-surface rounded-photo-card border border-photo-line shadow-photo-pop p-2">
-      <Link href={`/?spot=${encodeURIComponent(spot.id)}`} className="flex flex-1 min-w-0 items-center gap-3" aria-label={`${getSpotTitle(spot)}の詳細を見る`}>
+      <Link href={photoSpotHref(spot.id)} className="flex flex-1 min-w-0 items-center gap-3" aria-label={`${getSpotTitle(spot)}の詳細を見る`}>
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={thumb} alt="" className="w-16 h-16 rounded-photo-control object-cover flex-shrink-0" />

@@ -9,6 +9,8 @@
     "dev:walk": "NEXT_PUBLIC_APP_MODE=walk next dev",
     "build": "next build --webpack",
     "build:photo": "node scripts/build-photo.mjs",
+    "build:photo:web": "node scripts/build-photo.mjs --web",
+    "dev:photo:web": "NEXT_PUBLIC_APP_MODE=photo PHOTO_WEB=1 next dev",
     "cap:sync:photo": "node scripts/build-photo.mjs --sync",
     "cap:open:photo": "NEXT_PUBLIC_APP_MODE=photo npx cap open ios",
     "start": "next start",

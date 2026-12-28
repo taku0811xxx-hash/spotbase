@@ -16,6 +16,7 @@ import { geocodeQueryPoi, reverseGeocodePoi, type PoiGeocodeResult } from "@/lib
 import { parseExif, type ParsedExif } from "@/lib/exifParser";
 import PhotoShotEditor from "@/components/PhotoShotEditor";
 import { sanitizeBestTime, minutesToHm } from "@/lib/photoBestTime";
+import { canDecode, isHeic, UNREADABLE_PHOTO_MESSAGE } from "@/lib/photoFile";
 import { PROHIBITED_MESSAGE, RULE_NOTE_MAX, SHOOTING_RULE_OPTIONS } from "@/lib/photoRule";
 import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, hasShotExif, type ShotDraft } from "@/lib/photoShot";
 import { useAuth } from "@/components/AuthProvider";
@@ -166,9 +167,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   const [addressResults, setAddressResults] = useState<PoiGeocodeResult[]>([]);
   const [searchingAddress, setSearchingAddress] = useState(false);
 
-  // 公開範囲。デフォルトは「自分のみ(非公開)」にして投稿の心理的ハードルを
-  // 下げ、全体公開したい場合のみ明示的に切り替えてもらう。
-  const [visibility, setVisibility] = useState<PhotoSpotVisibility>("private");
+  // 公開範囲。初期値は未選択で、投稿する人に必ず選んでもらう。
+  const [visibility, setVisibility] = useState<PhotoSpotVisibility | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -185,7 +185,11 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   // replaceExisting指定時は現在の選択を全て破棄してから取り込む(「写真を変更」用)。
   // 各写真ごとに個別にExifを解析し、対応するインデックスのデータだけを更新する。
   async function addFiles(files: FileList | File[], options?: { replaceExisting?: boolean }) {
-    const imageFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    // HEIC は、ブラウザによって type が空になる。読み込めない写真は、ここで理由を出して外す
+    const picked = Array.from(files).filter((f) => f.type.startsWith("image/") || isHeic(f));
+    const readable = await Promise.all(picked.map(canDecode));
+    const imageFiles = picked.filter((_, i) => readable[i]);
+    setError(imageFiles.length < picked.length ? UNREADABLE_PHOTO_MESSAGE : "");
     if (imageFiles.length === 0) return;
 
     const next: PreviewPhoto[] = imageFiles.map((file) => ({
@@ -375,6 +379,10 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
 
   async function handleSubmit() {
     if (!photoProfile) return;
+    if (!visibility) {
+      setError("公開範囲(非公開 / 公開)を選んでください");
+      return;
+    }
     if (photos.length === 0) {
       setError("まずは写真を選択してください");
       return;
@@ -607,14 +615,13 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
           {/* 写真が選ばれるまでは、以降の入力を表示しない(Photo-First) */}
           {currentPhoto && (
             <>
-              {/* 1. 公開設定: フォーム上部に配置。自分だけの備忘録として使いたい
-                  場合の心理的ハードルを下げるため、デフォルトは「自分のみ(非公開)」。 */}
+              {/* 1. 公開設定: フォーム上部に配置。初期値は未選択(必ず選ぶ) */}
               <div className="rounded-photo-control border border-photo-line p-3 space-y-2">
                 <p className="text-xs font-semibold text-photo-muted">
                   <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-photo-nav font-bold mr-1.5 align-middle">
                     1
                   </span>
-                  公開設定
+                  公開設定(必須)
                 </p>
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input
@@ -641,7 +648,9 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   />
                   <span className="text-sm text-photo-body">
                     全体公開
-                    <span className="block text-xs text-photo-faint">みんなの検索地図にも表示します</span>
+                    <span className="block text-xs text-photo-faint">
+                      みんなの検索地図に表示し、Web と検索エンジンからも見られます。撮影位置と表示名も公開されます。
+                    </span>
                   </span>
                 </label>
               </div>
@@ -679,6 +688,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                 {!currentPhoto.exifChecking && !currentPhoto.data.position && (
                   <p className="text-xs text-photo-muted mb-2">
                     写真に位置情報が見つかりませんでした(SNS保存画像等はExifが失われていることがあります)。地図をタップして「この位置で撮影した」場所を選んでください。
+                    {process.env.NEXT_PUBLIC_PHOTO_WEB === "1" &&
+                      " スマホのブラウザは、写真を選ぶときに位置情報を外すことがあります。"}
                   </p>
                 )}
 
@@ -1054,6 +1065,11 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
         </div>
 
         <div className="sticky bottom-0 bg-photo-surface border-t border-photo-line-soft px-5 py-4 flex flex-wrap items-center justify-end gap-2 rounded-b-photo-sheet">
+          {currentPhoto && !visibility && (
+            <p role="status" className="w-full text-xs text-photo-accent text-right">
+              公開設定で「非公開」か「公開」を選ぶと、投稿できます。
+            </p>
+          )}
           {shotBlocking && (
             <p role="status" className="w-full text-xs text-photo-accent text-right">
               撮影ポイントの「この内容にする」か「使わない」を選ぶと、投稿できます。
@@ -1068,7 +1084,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
           </button>
           <button
             onClick={handleSubmit}
-            disabled={submitting || shotBlocking || prohibited}
+            disabled={submitting || shotBlocking || prohibited || (!!currentPhoto && !visibility)}
             className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
           >
             {submitting ? "投稿中..." : "写真を共有する"}

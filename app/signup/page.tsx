@@ -152,6 +152,11 @@ export default function PhotoSignUpPage() {
             <p className="text-xs text-photo-muted text-center">
               会員登録することで
               <Link href="/terms" className="text-photo-accent underline">利用規約</Link>
+              {process.env.NEXT_PUBLIC_PHOTO_WEB === "1" && (
+                <>
+                  ・<Link href="/privacy-policy" className="text-photo-accent underline">プライバシーポリシー</Link>
+                </>
+              )}
               に同意したものとみなします。不適切なコンテンツの投稿や嫌がらせ行為は禁止で、違反した場合はアカウント停止等の措置を行います。
             </p>
             <button

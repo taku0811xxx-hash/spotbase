@@ -60,6 +60,8 @@ type Props = {
   onLoadMore?: () => void;
   hasMore?: boolean;
   loadingMore?: boolean;
+  // 指定すると、詳細を閉じたときに一覧へ戻らず、これを呼ぶ(スポット単体のページ用)
+  onDetailClose?: () => void;
 };
 
 // 写真1件分に紐づく撮影メタデータを、キャプション用の短い文字列配列に整形する。
@@ -93,6 +95,7 @@ export default function PhotoGalleryView({
   onLoadMore,
   hasMore = false,
   loadingMore = false,
+  onDetailClose,
 }: Props) {
   const { user } = useAuth();
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -210,6 +213,7 @@ export default function PhotoGalleryView({
       duration: 0.22,
       ease: "easeOut",
       onComplete: () => {
+        if (onDetailClose) return onDetailClose();
         setSelected(null);
         dragX.jump(0);
       },
