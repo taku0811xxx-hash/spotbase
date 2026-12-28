@@ -1,5 +1,6 @@
 // 「ここトレ！」利用規約。静的エクスポート(Capacitor)で配信するため、サーバー機能は使わない。
 import Link from "next/link";
+import { APP_MODE } from "@/lib/config";
 
 export const metadata = { title: "利用規約 | ここトレ！" };
 
@@ -58,6 +59,7 @@ export default function TermsPage() {
             ))}
           </section>
         ))}
+        {APP_MODE === "photo" && <p className="text-sm text-gray-700">運営者: ここトレ運営</p>}
         <div className="flex gap-4 text-sm">
           <Link href="/" className="text-orange-600 hover:underline">← ホームへ戻る</Link>
           <Link href="/support" className="text-orange-600 hover:underline">サポート</Link>

@@ -3,6 +3,7 @@
 // 「ここトレ！」サポート・お問い合わせページ(App Store提出用の公開ページ)。
 import { useState } from "react";
 import Link from "next/link";
+import { APP_MODE } from "@/lib/config";
 import { SUPPORT_CATEGORIES, sendSupportInquiry, type SupportCategory } from "@/lib/support";
 
 export default function SupportPage() {
@@ -41,6 +42,7 @@ export default function SupportPage() {
           使い方のご質問、不具合のご報告、機能のご要望などを下記のフォームからお送りください。
           内容を確認のうえ、必要に応じてご記入いただいたメールアドレスへご連絡します。
         </p>
+        {APP_MODE === "photo" && <p className="text-sm text-gray-700">運営者: ここトレ運営</p>}
         <p className="text-xs text-gray-500">
           不適切な投稿やユーザーの通報は、アプリ内の各投稿の「…」メニューから行えます。
         </p>
