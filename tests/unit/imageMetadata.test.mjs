@@ -36,13 +36,16 @@ test("GPS 付きの JPEG を投稿用に書き出すと、Exif が残らない",
         const { file } = await compressImage(input, { maxWidth: 1200, maxHeight: 1200, format });
         out.push({ name: file.name, type: file.type, bytes: Array.from(new Uint8Array(await file.arrayBuffer())) });
       }
-      return { input: Array.from(source), out };
+      // pro(lib/orgStorage.ts)の指定: JPEG で、元のファイル名のまま
+      const { file: kept } = await compressImage(input, { format: "jpeg", keepName: true });
+      return { input: Array.from(source), out, kept: [kept.name, kept.type] };
     });
     assert.equal(containsImageMetadata(new Uint8Array(result.input)), true, "元の画像には Exif がある");
     const [webp, jpeg] = result.out;
     assert.deepEqual([webp.name, webp.type], ["IMG_0001.webp", "image/webp"]);
     assert.deepEqual([jpeg.name, jpeg.type], ["IMG_0001.jpg", "image/jpeg"]);
     assert.equal(Buffer.from(webp.bytes.slice(8, 12)).toString(), "WEBP");
+    assert.deepEqual(result.kept, ["IMG_0001.JPG", "image/jpeg"]);
     for (const file of result.out) assert.equal(containsImageMetadata(new Uint8Array(file.bytes)), false, file.type);
   } finally {
     await browser.close();

@@ -9,6 +9,7 @@ export interface CompressionOptions {
   quality?: number; // デフォルト: 0.8 (0-1)
   format?: "webp" | "jpeg" | "png"; // デフォルト: "webp"
   maxSizeKB?: number; // デフォルト: 500KB
+  keepName?: boolean; // 元のファイル名(拡張子も)をそのまま使う
 }
 
 export interface CompressionResult {
@@ -53,6 +54,7 @@ export async function compressImage(
     quality = 0.8,
     format = "webp",
     maxSizeKB = 500,
+    keepName = false,
   } = options;
 
   // 元のサイズを記録
@@ -101,9 +103,10 @@ export async function compressImage(
   const { blob } = await encodeUnder(encode, quality, maxSizeKB * 1024);
   const compressedSize = blob.size;
 
-  // File に変換(拡張子は実際の形式に合わせる)
+  // File に変換(keepName でなければ、拡張子は実際の形式に合わせる)
   const extension = actualFormat === "jpeg" ? "jpg" : actualFormat;
-  const compressedFile = new File([blob], `${file.name.replace(/\.[^.]*$/, "")}.${extension}`, {
+  const name = keepName ? file.name : `${file.name.replace(/\.[^.]*$/, "")}.${extension}`;
+  const compressedFile = new File([blob], name, {
     type: `image/${actualFormat}`,
     lastModified: Date.now(),
   });

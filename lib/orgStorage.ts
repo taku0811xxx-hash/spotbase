@@ -9,9 +9,10 @@ import { ALLOWED_CONTENT_TYPE, MAX_UPLOAD_BYTES, recordFilePath, siteFilePath } 
 
 export type FileKind = "photo" | "drawing";
 
+// pro は JPEG で、元のファイル名のまま保存する(WebP に変える場合は、表示と印刷を確認してから)
 const IMAGE_OPTIONS = {
-  photo: { maxWidth: 1920, maxHeight: 1920, quality: 0.8, format: "webp", maxSizeKB: 500 },
-  drawing: { maxWidth: 2400, maxHeight: 2400, quality: 0.85, format: "webp", maxSizeKB: 2000 },
+  photo: { maxWidth: 1920, maxHeight: 1920, quality: 0.8, format: "jpeg", maxSizeKB: 500, keepName: true },
+  drawing: { maxWidth: 2400, maxHeight: 2400, quality: 0.85, format: "jpeg", maxSizeKB: 2000, keepName: true },
 } as const;
 
 // 組織IDは入力値ではなく、ログイン中の本人のプロフィールから取る
