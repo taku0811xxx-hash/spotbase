@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/icons/Icon";
+import { useBlockedUserIds } from "@/lib/moderation";
 import { useEffect, useState, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -96,6 +97,9 @@ const renderPinMeta = SiteListStats ? (pin: Pin) => <SiteListStats siteId={pin.i
 export default function ProHome() {
   const router = useRouter();
   const { user, profile, loading: authLoading } = useAuth();
+  // 戻り値は使わないが、消さないこと。main と同じく読み込み直後に一度描き直され、
+  // 画面遷移で "/" に来たときの地図が待たされずに出る(消すと約0.3秒遅れる)。
+  useBlockedUserIds(user?.uid);
   const [pins, setPins] = useState<Pin[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
