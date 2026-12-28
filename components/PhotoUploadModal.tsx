@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import PhotoModal from "@/components/PhotoModal";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Copy } from "lucide-react";
 import {
@@ -10,9 +11,14 @@ import {
   toggleChipInValue,
 } from "@/lib/nearbyInfoChips";
 import { createPhotoSpot } from "@/lib/photoSpots";
-import type { PhotoSpotTimeOfDay, PhotoSpotVisibility } from "@/lib/types/photoSpot";
+import type { PhotoSpotShootingRule, PhotoSpotTimeOfDay, PhotoSpotVisibility } from "@/lib/types/photoSpot";
 import { geocodeQueryPoi, reverseGeocodePoi, type PoiGeocodeResult } from "@/lib/geocode";
-import { parseExif } from "@/lib/exifParser";
+import { parseExif, type ParsedExif } from "@/lib/exifParser";
+import PhotoShotEditor from "@/components/PhotoShotEditor";
+import { sanitizeBestTime, minutesToHm } from "@/lib/photoBestTime";
+import { canDecode, isHeic, UNREADABLE_PHOTO_MESSAGE } from "@/lib/photoFile";
+import { PROHIBITED_MESSAGE, RULE_NOTE_MAX, SHOOTING_RULE_OPTIONS } from "@/lib/photoRule";
+import { compassLabel, draftFromExif, draftToShot, fovFromFocal35, hasShotExif, type ShotDraft } from "@/lib/photoShot";
 import { useAuth } from "@/components/AuthProvider";
 import { Capacitor } from "@capacitor/core";
 import { pickPhotosFromLibrary } from "@/lib/nativePhotoPicker";
@@ -108,8 +114,8 @@ function ChipRow({
             key={chip}
             type="button"
             onClick={() => onToggle(chip)}
-            className={`flex-shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium border whitespace-nowrap transition-colors ${
-              isSelected ? `${colorClass} text-white` : "border-gray-300 text-gray-600 hover:bg-gray-50"
+            className={`flex-shrink-0 px-2.5 py-1 rounded-photo-pill text-photo-caption font-medium border whitespace-nowrap transition-colors ${
+              isSelected ? `${colorClass} text-photo-on-accent` : "border-photo-line-strong text-photo-body-sub hover:bg-photo-surface-sub"
             }`}
           >
             {chip}
@@ -138,13 +144,31 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   const replaceOnNextPickRef = useRef(false);
 
   const [description, setDescription] = useState("");
+  // 撮影ポイント(shot)。代表(1枚目)の写真の EXIF から自動入力し、投稿者が確認した内容だけ保存する
+  const [shotParsed, setShotParsed] = useState<ParsedExif | null>(null); // 1枚目の写真の EXIF
+  // 確認(「この内容にする」か「使わない」)を済ませたか。EXIF から撮影情報が取れたときは、済ませないと投稿できない
+  const [shotDecided, setShotDecided] = useState(false);
+  const [shotOpen, setShotOpen] = useState(false);
+  const [shotConfirmed, setShotConfirmed] = useState<ShotDraft | null>(null);
+  // おすすめ時間帯・季節(任意)
+  const spotPos = photos[0]?.data.position ?? null;
+  const shotRequired = hasShotExif(shotParsed);
+  const shotSeed = useMemo(() => (spotPos ? draftFromExif(shotParsed ?? {}, spotPos) : null), [shotParsed, spotPos]);
+  const shotPanelOpen = !!spotPos && !!shotSeed && (shotOpen || (shotRequired && !shotDecided));
+  const shotBlocking = shotRequired && !shotDecided;
+  const [bestStart, setBestStart] = useState("");
+  const [bestEnd, setBestEnd] = useState("");
+  const [bestMonths, setBestMonths] = useState<number[]>([]);
+  // 撮影のルール(任意)。撮影禁止を選ぶと投稿できない
+  const [shootingRule, setShootingRule] = useState<PhotoSpotShootingRule | null>(null);
+  const [ruleNote, setRuleNote] = useState("");
+  const prohibited = shootingRule === "prohibited";
 
   const [addressResults, setAddressResults] = useState<PoiGeocodeResult[]>([]);
   const [searchingAddress, setSearchingAddress] = useState(false);
 
-  // 公開範囲。デフォルトは「自分のみ(非公開)」にして投稿の心理的ハードルを
-  // 下げ、全体公開したい場合のみ明示的に切り替えてもらう。
-  const [visibility, setVisibility] = useState<PhotoSpotVisibility>("private");
+  // 公開範囲。初期値は未選択で、投稿する人に必ず選んでもらう。
+  const [visibility, setVisibility] = useState<PhotoSpotVisibility | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -161,7 +185,11 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   // replaceExisting指定時は現在の選択を全て破棄してから取り込む(「写真を変更」用)。
   // 各写真ごとに個別にExifを解析し、対応するインデックスのデータだけを更新する。
   async function addFiles(files: FileList | File[], options?: { replaceExisting?: boolean }) {
-    const imageFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    // HEIC は、ブラウザによって type が空になる。読み込めない写真は、ここで理由を出して外す
+    const picked = Array.from(files).filter((f) => f.type.startsWith("image/") || isHeic(f));
+    const readable = await Promise.all(picked.map(canDecode));
+    const imageFiles = picked.filter((_, i) => readable[i]);
+    setError(imageFiles.length < picked.length ? UNREADABLE_PHOTO_MESSAGE : "");
     if (imageFiles.length === 0) return;
 
     const next: PreviewPhoto[] = imageFiles.map((file) => ({
@@ -185,10 +213,18 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
     // 新しく追加した写真(の先頭)をファーストビューに表示する
     setCurrentIndex(startIndex);
 
+    // 1枚目の写真が変わる(置き換え)ときは、撮影ポイントの下書きも捨てる
+    if (startIndex === 0) {
+      setShotParsed(null);
+      setShotDecided(false);
+      setShotOpen(false);
+      setShotConfirmed(null);
+    }
     await Promise.all(
       imageFiles.map(async (file, offset) => {
         const targetIndex = startIndex + offset;
         const parsed = await parseExif(file);
+        if (targetIndex === 0) setShotParsed(parsed);
         setPhotos((prev) =>
           prev.map((p, i) => {
             if (i !== targetIndex) return p;
@@ -343,6 +379,10 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
 
   async function handleSubmit() {
     if (!photoProfile) return;
+    if (!visibility) {
+      setError("公開範囲(非公開 / 公開)を選んでください");
+      return;
+    }
     if (photos.length === 0) {
       setError("まずは写真を選択してください");
       return;
@@ -360,6 +400,21 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
       return;
     }
 
+    if (prohibited) {
+      setError(PROHIBITED_MESSAGE);
+      return;
+    }
+    if (shotBlocking) {
+      setError("撮影ポイントを確認して、「この内容にする」か「使わない」を選んでください");
+      return;
+    }
+    // おすすめ時間帯は、開始と終了の両方が入っていて、開始 < 終了のときだけ保存する
+    const bestTimeValue = bestStart || bestEnd ? sanitizeBestTime({ start: bestStart, end: bestEnd }) : undefined;
+    if ((bestStart || bestEnd) && !bestTimeValue) {
+      setError("おすすめ時間帯は、開始と終了の両方を、開始より後の終了で入力してください(例 16:00〜17:30)");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
     try {
@@ -369,6 +424,12 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
         // 固定文言は表示しない)。
         name: photos[0].data.locationName.trim(),
         description: description.trim() || undefined,
+        // 投稿者が「この内容にする」で確認した撮影ポイントだけを保存する
+        shot: shotConfirmed ? draftToShot(shotConfirmed) : undefined,
+        bestTime: bestTimeValue,
+        bestMonths: bestMonths.length > 0 ? bestMonths : undefined,
+        shootingRule: shootingRule ?? undefined,
+        ruleNote: ruleNote || undefined,
         visibility,
         // 写真ごとの位置情報・メモ・周辺情報・撮影条件をそれぞれ個別に紐付けて保存する
         photos: photos.map((p) => ({
@@ -415,13 +476,18 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
   }
 
   return (
-    <div className="fixed inset-0 z-[10000] bg-black/50 flex items-center justify-center p-4 overflow-x-hidden">
-      <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden shadow-xl">
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between rounded-t-2xl">
-          <h2 className="text-lg font-bold text-gray-900">写真を投稿</h2>
+    <PhotoModal
+      onClose={onClose}
+      dismissible={false}
+      size="lg"
+      overlayClassName="p-4 overflow-x-hidden"
+      panelClassName="max-h-[90dvh] overflow-y-auto overflow-x-hidden shadow-photo-modal"
+    >
+        <div className="sticky top-0 bg-photo-surface border-b border-photo-line-soft px-5 py-4 flex items-center justify-between rounded-t-photo-sheet">
+          <h2 className="text-lg font-bold text-photo-ink">写真を投稿</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-700 text-xl leading-none"
+            className="photo-tap relative text-photo-faint hover:text-photo-body text-xl leading-none"
             aria-label="閉じる"
           >
             ×
@@ -437,7 +503,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   <div
                     ref={carouselRef}
                     onScroll={handleCarouselScroll}
-                    className="flex w-full max-w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory rounded-xl bg-gray-100"
+                    className="flex w-full max-w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory rounded-photo-card bg-photo-page"
                     style={{
                       touchAction: "pan-x",
                       overscrollBehaviorX: "contain",
@@ -451,11 +517,11 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                         <img
                           src={p.url}
                           alt=""
-                          className="block w-full h-full object-contain bg-gray-100"
+                          className="block w-full h-full object-contain bg-photo-page"
                         />
                         <button
                           onClick={() => removePhoto(i)}
-                          className="absolute top-2 right-2 bg-black/60 text-white rounded-full w-6 h-6 text-sm flex items-center justify-center"
+                          className="photo-tap absolute top-2 right-2 bg-black/60 text-photo-on-media rounded-photo-pill w-6 h-6 text-sm flex items-center justify-center"
                           aria-label="この写真を削除"
                         >
                           ×
@@ -471,7 +537,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                         <button
                           onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
                           aria-label="前の写真"
-                          className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full w-8 h-8 flex items-center justify-center text-lg"
+                          className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-photo-on-media rounded-photo-pill w-8 h-8 flex items-center justify-center text-lg"
                         >
                           ‹
                         </button>
@@ -480,7 +546,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                         <button
                           onClick={() => setCurrentIndex((i) => Math.min(photos.length - 1, i + 1))}
                           aria-label="次の写真"
-                          className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full w-8 h-8 flex items-center justify-center text-lg"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-photo-on-media rounded-photo-pill w-8 h-8 flex items-center justify-center text-lg"
                         >
                           ›
                         </button>
@@ -496,8 +562,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                         key={p.url}
                         onClick={() => setCurrentIndex(i)}
                         aria-label={`${i + 1}枚目を表示`}
-                        className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                          i === currentIndex ? "bg-orange-500" : "bg-gray-300"
+                        className={`w-1.5 h-1.5 rounded-photo-pill transition-colors ${
+                          i === currentIndex ? "bg-photo-accent-solid" : "bg-photo-line-strong"
                         }`}
                       />
                     ))}
@@ -505,19 +571,19 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                 )}
 
                 <div className="flex items-center justify-between gap-2 mt-3">
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-photo-faint">
                     {photos.length}枚選択中(スワイプで切り替え・{currentIndex + 1}枚目を編集中)
                   </p>
                   <div className="flex gap-2 flex-shrink-0">
                     <button
                       onClick={() => handleOpenPicker()}
-                      className="text-xs font-semibold text-orange-600 hover:text-orange-700 border border-orange-200 rounded-full px-3 py-1.5"
+                      className="text-xs font-semibold text-photo-accent hover:text-photo-accent-strong border border-photo-accent-line rounded-photo-pill px-3 py-1.5"
                     >
                       ＋ 枚数追加
                     </button>
                     <button
                       onClick={() => handleOpenPicker({ replaceExisting: true })}
-                      className="text-xs font-semibold text-gray-500 hover:text-gray-700 border border-gray-200 rounded-full px-3 py-1.5"
+                      className="text-xs font-semibold text-photo-muted hover:text-photo-body border border-photo-line rounded-photo-pill px-3 py-1.5"
                     >
                       写真を変更
                     </button>
@@ -527,9 +593,9 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
             ) : (
               <div
                 onClick={() => handleOpenPicker()}
-                className="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors border-gray-300 hover:border-gray-400"
+                className="border-2 border-dashed rounded-photo-card p-8 text-center cursor-pointer transition-colors border-photo-line-strong hover:border-photo-accent-line"
               >
-                <p className="text-sm text-gray-500">タップして写真を選択(複数選択可)</p>
+                <p className="text-sm text-photo-muted">タップして写真を選択(複数選択可)</p>
               </div>
             )}
             <input
@@ -549,14 +615,13 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
           {/* 写真が選ばれるまでは、以降の入力を表示しない(Photo-First) */}
           {currentPhoto && (
             <>
-              {/* 1. 公開設定: フォーム上部に配置。自分だけの備忘録として使いたい
-                  場合の心理的ハードルを下げるため、デフォルトは「自分のみ(非公開)」。 */}
-              <div className="rounded-lg border border-gray-200 p-3 space-y-2">
-                <p className="text-xs font-semibold text-gray-500">
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white text-[10px] font-bold mr-1.5 align-middle">
+              {/* 1. 公開設定: フォーム上部に配置。初期値は未選択(必ず選ぶ) */}
+              <div className="rounded-photo-control border border-photo-line p-3 space-y-2">
+                <p className="text-xs font-semibold text-photo-muted">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-photo-nav font-bold mr-1.5 align-middle">
                     1
                   </span>
-                  公開設定
+                  公開設定(必須)
                 </p>
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input
@@ -566,9 +631,9 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                     onChange={() => setVisibility("private")}
                     className="mt-0.5"
                   />
-                  <span className="text-sm text-gray-700">
+                  <span className="text-sm text-photo-body">
                     自分のみ(非公開メモ)
-                    <span className="block text-xs text-gray-400">
+                    <span className="block text-xs text-photo-faint">
                       自分だけの撮影ログ・備忘録として保存します(他のユーザーの地図には表示されません)
                     </span>
                   </span>
@@ -581,9 +646,11 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                     onChange={() => setVisibility("public")}
                     className="mt-0.5"
                   />
-                  <span className="text-sm text-gray-700">
+                  <span className="text-sm text-photo-body">
                     全体公開
-                    <span className="block text-xs text-gray-400">みんなの検索地図にも表示します</span>
+                    <span className="block text-xs text-photo-faint">
+                      みんなの検索地図に表示し、Web と検索エンジンからも見られます。撮影位置と表示名も公開されます。
+                    </span>
                   </span>
                 </label>
               </div>
@@ -591,8 +658,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
               {/* 2. 場所名・位置情報(写真から自動セット、なければ地図タップ) */}
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <label className="block text-sm font-semibold text-gray-700">
-                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white text-[10px] font-bold mr-1.5 align-middle">
+                  <label className="block text-sm font-semibold text-photo-body">
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-photo-nav font-bold mr-1.5 align-middle">
                       2
                     </span>
                     場所名・位置情報{photos.length > 1 ? `(${currentIndex + 1}枚目)` : ""}
@@ -602,7 +669,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   {photos.length > 1 && currentIndex > 0 && (
                     <button
                       onClick={() => copyLocationFromFirstPhoto(currentIndex)}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700 border border-orange-200 rounded-full px-2.5 py-1 flex-shrink-0"
+                      className="flex items-center gap-1 text-photo-caption font-semibold text-photo-accent hover:text-photo-accent-strong border border-photo-accent-line rounded-photo-pill px-2.5 py-1 flex-shrink-0"
                     >
                       <Copy size={11} strokeWidth={2} />
                       1枚目の情報をコピー
@@ -611,16 +678,18 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                 </div>
 
                 {currentPhoto.exifChecking && (
-                  <p className="text-xs text-gray-400 mb-2">写真のExif情報を解析しています...</p>
+                  <p className="text-xs text-photo-faint mb-2">写真のExif情報を解析しています...</p>
                 )}
                 {!currentPhoto.exifChecking && currentPhoto.data.positionSource === "exif" && (
-                  <p className="text-xs text-green-700 bg-green-50 rounded-lg px-3 py-2 mb-2">
+                  <p className="text-xs text-green-300 bg-green-500/10 rounded-photo-control px-3 py-2 mb-2">
                     写真の位置情報(Exif)から撮影場所を自動セットしました。ズレている場合は地図をタップして修正できます。
                   </p>
                 )}
                 {!currentPhoto.exifChecking && !currentPhoto.data.position && (
-                  <p className="text-xs text-gray-500 mb-2">
+                  <p className="text-xs text-photo-muted mb-2">
                     写真に位置情報が見つかりませんでした(SNS保存画像等はExifが失われていることがあります)。地図をタップして「この位置で撮影した」場所を選んでください。
+                    {process.env.NEXT_PUBLIC_PHOTO_WEB === "1" &&
+                      " スマホのブラウザは、写真を選ぶときに位置情報を外すことがあります。"}
                   </p>
                 )}
 
@@ -631,36 +700,36 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                     onChange={(e) => updatePhotoData(currentIndex, { locationName: e.target.value })}
                     onKeyDown={(e) => e.key === "Enter" && handleAddressSearch()}
                     placeholder="施設名・場所名(例: 井の頭恩賜公園)"
-                    className="flex-1 min-w-0 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                    className="flex-1 min-w-0 w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm"
                   />
                   <button
                     onClick={handleAddressSearch}
                     disabled={searchingAddress}
-                    className="flex-shrink-0 whitespace-nowrap px-3 py-2 text-sm rounded-lg bg-gray-800 text-white disabled:opacity-50"
+                    className="flex-shrink-0 whitespace-nowrap px-3 py-2 text-sm rounded-photo-control bg-photo-surface-strong text-photo-ink disabled:opacity-50"
                   >
                     {searchingAddress ? "検索中..." : "検索"}
                   </button>
                 </div>
                 {/* 裏で保持している正式住所(取得できた場合のみ表示。参考情報) */}
                 {currentPhoto.data.formalAddress && (
-                  <p className="text-[11px] text-gray-400 mb-2 truncate">{currentPhoto.data.formalAddress}</p>
+                  <p className="text-photo-caption text-photo-faint mb-2 truncate">{currentPhoto.data.formalAddress}</p>
                 )}
                 {addressResults.length > 0 && (
-                  <ul className="border border-gray-200 rounded-lg mb-2 divide-y divide-gray-100 max-h-40 overflow-y-auto">
+                  <ul className="border border-photo-line rounded-photo-control mb-2 divide-y divide-gray-100 max-h-40 overflow-y-auto">
                     {addressResults.map((r, i) => (
                       <li key={i}>
                         <button
                           onClick={() => selectAddressResult(r)}
-                          className="w-full text-left px-3 py-2 hover:bg-gray-50"
+                          className="w-full text-left px-3 py-2 hover:bg-photo-surface-sub"
                         >
-                          <p className="text-xs font-medium text-gray-800 truncate">{r.locationName}</p>
-                          <p className="text-[11px] text-gray-400 truncate">{r.address}</p>
+                          <p className="text-xs font-medium text-photo-heading truncate">{r.locationName}</p>
+                          <p className="text-photo-caption text-photo-faint truncate">{r.address}</p>
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
-                <p className="text-xs text-gray-400 mb-2">
+                <p className="text-xs text-photo-faint mb-2">
                   地図をタップ/クリックして「この位置で撮影した」場所を設定・微調整できます
                 </p>
                 <LocationPicker
@@ -674,8 +743,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   シャッタースピード・ISO・焦点距離・撮影日時・時間帯はEXIFから
                   自動取得して裏で保存するため、個別の入力欄は設けない) */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white text-[10px] font-bold mr-1.5 align-middle">
+                <label className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-photo-nav font-bold mr-1.5 align-middle">
                     3
                   </span>
                   写真のメモ・補足(任意){photos.length > 1 ? `(${currentIndex + 1}枚目)` : ""}
@@ -683,7 +752,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                 <ChipRow
                   value={currentPhoto.data.memo}
                   chips={PHOTO_MEMO_CHIPS}
-                  colorClass="bg-gray-700 border-gray-700"
+                  colorClass="bg-slate-500 border-slate-500"
                   onToggle={(chip) =>
                     updatePhotoData(currentIndex, { memo: toggleChipInValue(currentPhoto.data.memo, chip, PHOTO_MEMO_CHIPS) })
                   }
@@ -693,7 +762,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   onChange={(e) => updatePhotoData(currentIndex, { memo: e.target.value })}
                   rows={2}
                   placeholder="この写真についてのメモ(機材・撮影設定はExifから自動入力されます)"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                  className="w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm"
                 />
               </div>
 
@@ -717,17 +786,17 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   d.iso && `ISO ${d.iso}`,
                 ].filter(Boolean) as string[];
                 return (
-                  <details className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-gray-700 list-none flex items-center justify-between">
+                  <details className="rounded-photo-control border border-photo-line bg-photo-surface-sub px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-semibold text-photo-body list-none flex items-center justify-between">
                       <span>📷 機材・撮影設定{photos.length > 1 ? `(${currentIndex + 1}枚目)` : ""}</span>
-                      <span className="text-[10px] font-normal text-gray-400">
+                      <span className="text-photo-nav font-normal text-photo-faint">
                         {currentPhoto.exifChecking ? "解析中..." : chips.length > 0 ? "Exif自動入力・タップで編集" : "タップして入力"}
                       </span>
                     </summary>
                     {chips.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {chips.map((c) => (
-                          <span key={c} className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-gray-200 text-gray-600">
+                          <span key={c} className="text-photo-caption px-2 py-0.5 rounded-photo-pill bg-photo-surface border border-photo-line text-photo-body-sub">
                             {c}
                           </span>
                         ))}
@@ -736,13 +805,13 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                     <div className="grid grid-cols-2 gap-2 mt-3">
                       {fields.map((f) => (
                         <label key={f.key} className={`block ${f.wide ? "col-span-2" : ""}`}>
-                          <span className="text-[10px] text-gray-500">{f.label}</span>
+                          <span className="text-photo-nav text-photo-muted">{f.label}</span>
                           <input
                             value={d[f.key]}
                             onChange={(e) => updatePhotoData(currentIndex, { [f.key]: e.target.value })}
                             placeholder={f.placeholder}
                             inputMode={f.key === "fNumber" || f.key === "iso" ? "decimal" : undefined}
-                            className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white"
+                            className="w-full border border-photo-line-strong rounded-md px-2 py-1.5 text-sm bg-photo-surface"
                           />
                         </label>
                       ))}
@@ -753,8 +822,8 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
 
               {/* 4. おすすめの理由・構図のコツ(投稿全体で1つ) */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white text-[10px] font-bold mr-1.5 align-middle">
+                <label className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-photo-nav font-bold mr-1.5 align-middle">
                     4
                   </span>
                   おすすめの理由・構図のコツ(任意)
@@ -764,14 +833,14 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   onChange={(e) => setDescription(e.target.value)}
                   rows={2}
                   placeholder="おすすめの理由・構図のコツなど"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                  className="w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm"
                 />
               </div>
 
               {/* 5. 周辺情報・アクセス(駐車場・飲食店など。1つの入力欄のみ) */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-r from-orange-500 to-pink-500 text-white text-[10px] font-bold mr-1.5 align-middle">
+                <label className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-photo-nav font-bold mr-1.5 align-middle">
                     5
                   </span>
                   周辺情報・アクセス(任意){photos.length > 1 ? `(${currentIndex + 1}枚目)` : ""}
@@ -779,7 +848,7 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                 <ChipRow
                   value={currentPhoto.data.nearbyInfo}
                   chips={NEARBY_INFO_CHIPS}
-                  colorClass="bg-orange-500 border-orange-500"
+                  colorClass="bg-photo-accent-solid border-photo-accent-solid"
                   onToggle={(chip) =>
                     updatePhotoData(currentIndex, {
                       nearbyInfo: toggleChipInValue(currentPhoto.data.nearbyInfo, chip, NEARBY_INFO_CHIPS),
@@ -791,32 +860,236 @@ export default function PhotoUploadModal({ onClose, onCreated, initialFiles }: P
                   onChange={(e) => updatePhotoData(currentIndex, { nearbyInfo: e.target.value })}
                   rows={2}
                   placeholder="駐車場・飲食店・トイレの有無・徒歩アクセスなど"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                  className="w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm"
                 />
+              </div>
+
+              {/* 6. 撮影ポイント(任意。同じように撮るための情報。EXIF から自動入力して確認する) */}
+              <div>
+                <label className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-xs font-bold mr-1.5">
+                    6
+                  </span>
+                  撮影ポイント{shotRequired ? "(確認が必要)" : "(任意)"}{photos.length > 1 ? "(1枚目の写真)" : ""}
+                </label>
+                {shotPanelOpen && spotPos && shotSeed ? (
+                  <PhotoShotEditor
+                    spot={spotPos}
+                    initial={shotConfirmed ?? shotSeed.draft}
+                    autoBaseline={shotSeed.draft}
+                    auto={shotSeed.auto}
+                    onConfirm={(draft) => {
+                      setShotConfirmed(draftToShot(draft) ? draft : null);
+                      setShotDecided(true);
+                      setShotOpen(false);
+                    }}
+                    onSkip={() => {
+                      // 「使わない」: shot は保存しない
+                      setShotConfirmed(null);
+                      setShotDecided(true);
+                      setShotOpen(false);
+                    }}
+                  />
+                ) : shotConfirmed ? (
+                  <div className="rounded-photo-control border border-photo-line bg-photo-surface-sub p-3 text-sm text-photo-body">
+                    <p className="font-semibold">撮影ポイントを追加します</p>
+                    <p className="text-xs text-photo-muted mt-1">
+                      {[
+                        shotConfirmed.position ? "撮影位置あり" : null,
+                        shotConfirmed.bearing !== null && shotConfirmed.position ? `向き ${compassLabel(shotConfirmed.bearing)}` : null,
+                        shotConfirmed.focalLength35mm
+                          ? `35mm換算 ${shotConfirmed.focalLength35mm}mm${fovFromFocal35(Number(shotConfirmed.focalLength35mm)) ? `(画角 約${fovFromFocal35(Number(shotConfirmed.focalLength35mm))}°)` : ""}`
+                          : shotConfirmed.focalLengthMm
+                            ? `${shotConfirmed.focalLengthMm}mm`
+                            : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" ・ ")}
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={() => setShotOpen(true)} className="min-h-11 px-3 rounded-photo-control border border-photo-line-strong text-xs">
+                        編集する
+                      </button>
+                      <button type="button" onClick={() => { setShotConfirmed(null); setShotDecided(true); }} className="min-h-11 px-3 rounded-photo-control text-xs text-photo-muted">
+                        使わない
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-photo-control border border-photo-line bg-photo-surface-sub p-3">
+                    <p className="text-xs text-photo-muted">
+                      どこから・どの向き・何mmで撮ったかを残すと、ほかの人が同じように撮れます。
+                      {shotRequired
+                        ? "写真から撮影情報を読み取れました。先に撮影場所(地図)を設定すると、確認画面が開きます。"
+                        : shotDecided
+                          ? "撮影ポイントは使いません。"
+                          : "この写真からは撮影情報を読み取れなかったので、地図で位置を指定できます(任意)。"}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={!photos[0]?.data.position || photos[0].exifChecking}
+                      onClick={() => setShotOpen(true)}
+                      className="mt-2 min-h-11 px-4 rounded-photo-control border border-photo-accent-line text-photo-accent text-sm font-semibold disabled:opacity-50"
+                    >
+                      撮影ポイントを確認する
+                    </button>
+                    {!photos[0]?.data.position && (
+                      <p className="text-photo-caption text-photo-faint mt-1">先に、撮影場所(地図)を設定してください</p>
+                    )}
+                    {shotRequired && !shotDecided && (
+                      <button
+                        type="button"
+                        onClick={() => setShotDecided(true)}
+                        className="mt-1 min-h-11 px-3 rounded-photo-control text-xs text-photo-muted border border-photo-line-strong"
+                      >
+                        使わない
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* 7. おすすめ時間帯・季節(任意。投稿全体で1つ) */}
+              <div>
+                <label className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-xs font-bold mr-1.5">
+                    7
+                  </span>
+                  おすすめの時間帯・季節(任意)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="time"
+                    value={bestStart}
+                    onChange={(e) => setBestStart(e.target.value)}
+                    aria-label="おすすめ時間帯の開始"
+                    className="flex-1 min-w-0 min-h-11 border border-photo-line-strong rounded-photo-control px-3 tabular-nums"
+                  />
+                  <span className="text-photo-muted">〜</span>
+                  <input
+                    type="time"
+                    value={bestEnd}
+                    onChange={(e) => setBestEnd(e.target.value)}
+                    aria-label="おすすめ時間帯の終了"
+                    className="flex-1 min-w-0 min-h-11 border border-photo-line-strong rounded-photo-control px-3 tabular-nums"
+                  />
+                </div>
+                {photos[0]?.data.shotAt && !Number.isNaN(new Date(photos[0].data.shotAt).getTime()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d = new Date(photos[0].data.shotAt);
+                      const m = d.getHours() * 60 + d.getMinutes();
+                      setBestStart(minutesToHm(Math.max(0, m - 30)));
+                      setBestEnd(minutesToHm(Math.min(1439, m + 30)));
+                      setBestMonths((prev) => (prev.length > 0 ? prev : [d.getMonth() + 1]));
+                    }}
+                    className="mt-1 min-h-11 text-xs font-semibold text-photo-accent"
+                  >
+                    この写真の撮影時刻と月から入れる
+                  </button>
+                )}
+                <p className="text-photo-caption text-photo-faint mb-2">光の回り方や人の少なさなど、撮るのにおすすめの条件で選んでください。空なら「未入力」になります。</p>
+                <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="おすすめの季節(月)">
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                    const on = bestMonths.includes(m);
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setBestMonths((prev) => (on ? prev.filter((x) => x !== m) : [...prev, m].sort((a, b) => a - b)))}
+                        className={`min-h-11 rounded-photo-control border text-xs tabular-nums ${
+                          on
+                            ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber font-semibold"
+                            : "bg-photo-surface-sub border-photo-line-strong text-photo-body"
+                        }`}
+                      >
+                        {m}月
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 8. 撮影のルール(任意) */}
+              <div>
+                <p className="block text-sm font-semibold text-photo-body mb-2">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-photo-pill photo-gradient-accent text-photo-on-amber text-xs font-bold mr-1.5">
+                    8
+                  </span>
+                  撮影のルール(任意)
+                </p>
+                <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="撮影のルール">
+                  {SHOOTING_RULE_OPTIONS.map((o) => {
+                    const on = shootingRule === o.value;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setShootingRule(on ? null : o.value)}
+                        className={`min-h-11 rounded-photo-control border text-xs ${
+                          on
+                            ? "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber font-semibold"
+                            : "bg-photo-surface-sub border-photo-line-strong text-photo-body"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {prohibited && <p className="mt-2 text-sm text-photo-danger">{PROHIBITED_MESSAGE}</p>}
+                {shootingRule && !prohibited && (
+                  <label className="block mt-2">
+                    <span className="text-xs font-semibold text-photo-body">注意事項のメモ(任意)</span>
+                    <textarea
+                      value={ruleNote}
+                      maxLength={RULE_NOTE_MAX}
+                      rows={2}
+                      onChange={(e) => setRuleNote(e.target.value)}
+                      placeholder="例: 三脚は事前の申請が必要"
+                      className="mt-1 w-full border border-photo-line-strong rounded-photo-control px-3 py-2 text-sm"
+                    />
+                    <span className="text-photo-caption text-photo-faint">
+                      {ruleNote.length}/{RULE_NOTE_MAX}
+                    </span>
+                  </label>
+                )}
               </div>
             </>
           )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-photo-danger">{error}</p>}
         </div>
 
-        <div className="sticky bottom-0 bg-white border-t border-gray-100 px-5 py-4 flex justify-end gap-2 rounded-b-2xl">
+        <div className="sticky bottom-0 bg-photo-surface border-t border-photo-line-soft px-5 py-4 flex flex-wrap items-center justify-end gap-2 rounded-b-photo-sheet">
+          {currentPhoto && !visibility && (
+            <p role="status" className="w-full text-xs text-photo-accent text-right">
+              公開設定で「非公開」か「公開」を選ぶと、投稿できます。
+            </p>
+          )}
+          {shotBlocking && (
+            <p role="status" className="w-full text-xs text-photo-accent text-right">
+              撮影ポイントの「この内容にする」か「使わない」を選ぶと、投稿できます。
+            </p>
+          )}
           <button
             onClick={onClose}
             disabled={submitting}
-            className="px-4 py-2 text-sm rounded-lg text-gray-600 hover:bg-gray-100"
+            className="px-4 py-2 text-sm rounded-photo-control text-photo-body-sub hover:bg-photo-page"
           >
             キャンセル
           </button>
           <button
             onClick={handleSubmit}
-            disabled={submitting}
-            className="px-5 py-2 text-sm font-semibold rounded-lg bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-sm hover:shadow-md disabled:opacity-50"
+            disabled={submitting || shotBlocking || prohibited || (!!currentPhoto && !visibility)}
+            className="px-5 py-2 text-sm font-semibold rounded-photo-control photo-gradient-accent text-photo-on-amber shadow-photo-card hover:shadow-photo-float disabled:opacity-50"
           >
             {submitting ? "投稿中..." : "写真を共有する"}
           </button>
         </div>
-      </div>
-    </div>
+    </PhotoModal>
   );
 }

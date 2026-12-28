@@ -631,3 +631,211 @@ body.sb-pro {
     font-size: 16px !important;
   }
 }
+
+/* ============================================================
+   ここトレ！(photo)デザイントークン
+   photo の色・文字サイズ・角丸・影・重ね順は、ここだけで定義する。
+   値は Tailwind 標準の値と同一(置き換え前後で見た目が変わらないように
+   リテラルで書き写している)。名前は用途で付ける。pro のトークンとは
+   接頭辞 photo- で分けてあり、pro には影響しない。
+   ============================================================ */
+@theme {
+  /* 文字・面・線 */
+  --color-photo-ink: #f3f4f6; /* 強い文字 */
+  --color-photo-heading: #e8eaee; /* 見出し */
+  --color-photo-body: #cdd1d9; /* 本文 */
+  --color-photo-body-sub: #aeb4c0; /* 準本文 */
+  --color-photo-muted: #9aa1ae; /* 補助 */
+  --color-photo-faint: #7c8493; /* 薄い補助 */
+  --color-photo-line-strong: #3a4050; /* 入力の枠 */
+  --color-photo-line: #2a2f3a; /* カード・区切り */
+  --color-photo-line-soft: #20242d; /* 薄い区切り */
+  --color-photo-surface: #171a21; /* カード・モーダル・ナビ */
+  --color-photo-surface-sub: #1d212a; /* 入力・薄い面 */
+  --color-photo-page: #0f1115; /* ページ背景 */
+  --color-photo-surface-strong: #2a2f3a; /* 無効・区切り */
+  --color-photo-on-accent: #fff; /* 彩度の高い背景(赤・青・ピンク)の上の文字 */
+  --color-photo-on-amber: #1a1205; /* 琥珀の上の文字 */
+  --color-photo-on-media: #fff; /* 写真・黒い半透明の上の文字 */
+  --color-photo-overlay: rgb(0 0 0 / 0.65); /* モーダルの幕 */
+
+  /* アクセント(オレンジ) */
+  --color-photo-accent: #f2a33a; /* 文字・選択中(琥珀) */
+  --color-photo-accent-strong: #ffb95c; /* ホバー */
+  --color-photo-accent-solid: #f2a33a; /* ボタン・下線 */
+  --color-photo-accent-line: #5a4220; /* 琥珀の薄い枠 */
+
+  /* リンク・危険 */
+  --color-photo-link: #3b82f6; /* リンク・青のボタン */
+  --color-photo-danger: #dc2626; /* 赤のボタン・警告 */
+  --color-photo-danger-strong: #fca5a5; /* 警告の文字 */
+  --color-photo-danger-light: #f87171; /* 赤(明るい) */
+  --color-photo-danger-soft: #2a1517; /* 警告の背景 */
+  --color-photo-danger-line: #5b2a2e; /* 警告の枠 */
+
+  /* 文字サイズ(標準の xs / sm / lg / xl 以外の任意値だけを名前付きにする) */
+  --text-photo-nav: 10px; /* 下部ナビのラベル */
+  --text-photo-caption: 11px; /* キャプション・バッジ */
+
+  /* 角丸 */
+  --radius-photo-control: 0.5rem; /* ボタン・入力 */
+  --radius-photo-card: 0.75rem; /* カード */
+  --radius-photo-sheet: 1rem; /* モーダル・シート */
+  --radius-photo-pill: 9999px; /* 丸・アバター・チップ */
+
+  /* 影 */
+  --shadow-photo-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-photo-raised: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-photo-float: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-photo-pop: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-photo-modal: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+
+/* レイアウト定数と重ね順(z-(--z-photo-modal) のように使う) */
+:root {
+  --photo-bottom-nav-h: 64px; /* 下部ナビの高さ(セーフエリアを除く) */
+  --z-photo-chrome: 9999; /* ヘッダー・下部ナビ */
+  --z-photo-modal: 10000;
+  --z-photo-modal-nested: 10100; /* モーダルの上に出るシート */
+  --z-photo-toast: 10200;
+}
+
+/* ヘッダー・主ボタンのグラデーション */
+@utility photo-gradient-header {
+  background-image: linear-gradient(to right, var(--color-photo-surface), var(--color-photo-surface));
+}
+@utility photo-gradient-accent {
+  background-image: linear-gradient(to right, #f2a33a, #f7b955);
+}
+
+/* フォーム部品 */
+@utility photo-label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.42857;
+  font-weight: 500;
+  color: var(--color-photo-body);
+}
+/* タップ領域を 44px 以上に広げる(見た目は変えない)。当たり判定だけを疑似要素で広げる。
+   使う要素は position が static でないこと(relative / absolute / fixed / sticky)。 */
+@utility photo-tap {
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+@utility photo-input {
+  width: 100%;
+  background-color: var(--color-photo-surface-sub);
+  color: var(--color-photo-ink);
+  border: 1px solid var(--color-photo-line-strong);
+  border-radius: var(--radius-photo-control);
+  padding: 0.5rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  transition-property: box-shadow;
+  transition-duration: 150ms;
+  &:focus {
+    outline: none;
+    border-color: transparent;
+    box-shadow: 0 0 0 2px var(--color-photo-accent);
+  }
+}
+
+/* photo は常にダーク表示に固定する(端末がライト設定でも、暗い配色のまま)。
+   pro は body.sb-pro で同様に固定している。photo のときだけ app/layout.tsx が付ける。 */
+body.sb-photo {
+  background: var(--color-photo-page);
+  color: var(--color-photo-ink);
+  color-scheme: dark;
+}
+
+/* 「ここトレ！」(photo)専用: 文字入力欄は 16px 以上にする。
+   iOS(WKWebView)は 16px 未満の入力欄にフォーカスすると画面を自動で拡大し、
+   閉じても元に戻らないことがあるため。個別の text-sm 等より優先させる
+   (レイヤー外のルールは Tailwind のユーティリティより強い)。
+   body.sb-photo 配下だけに効くので、pro(body.sb-pro)には影響しない。 */
+body.sb-photo input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="button"]):not([type="submit"]),
+body.sb-photo textarea,
+body.sb-photo select {
+  font-size: 16px;
+}
+
+/* photo は暗い配色に固定する(OS の設定に関わらず)。入力欄・選択欄の既定の色を
+   ダークに合わせる。@layer base に入れて、個別のクラス(bg-* / text-*)が優先されるようにする。 */
+@layer base {
+  body.sb-photo input,
+  body.sb-photo textarea,
+  body.sb-photo select {
+    background-color: var(--color-photo-surface-sub);
+    color: var(--color-photo-ink);
+  }
+  body.sb-photo input::placeholder,
+  body.sb-photo textarea::placeholder {
+    color: var(--color-photo-faint);
+  }
+}
+
+/* photo: 画面の端(オーバースクロール)・地図の読み込み中も背景を暗くそろえる */
+html:has(body.sb-photo) {
+  background: var(--color-photo-page);
+}
+body.sb-photo .leaflet-container {
+  background: var(--color-photo-page);
+}
+
+/* photo: 地図の吹き出し・コントロールをダークに合わせる(タイル自体は明るいまま) */
+body.sb-photo .leaflet-popup-content-wrapper,
+body.sb-photo .leaflet-popup-tip {
+  background: var(--color-photo-surface);
+  color: var(--color-photo-ink);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+}
+body.sb-photo .leaflet-bar a {
+  background-color: var(--color-photo-surface);
+  color: var(--color-photo-ink);
+  border-bottom-color: var(--color-photo-line);
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+}
+body.sb-photo .leaflet-bar a:hover {
+  background-color: var(--color-photo-surface-sub);
+}
+body.sb-photo .leaflet-control-attribution {
+  background: rgba(15, 17, 21, 0.75);
+  color: var(--color-photo-muted);
+}
+body.sb-photo .leaflet-control-attribution a {
+  color: var(--color-photo-accent);
+}
+body.sb-photo .marker-cluster div {
+  color: #1a1205;
+  font-weight: 700;
+}
+
+/* photo: 地図タイルだけを暗くする(ピン・コントロール・吹き出しは別レイヤーなので影響しない)。
+   反転で背景を暗くし、hue-rotate で色相を戻して道路・水の色味を保つ。body.sb-photo 配下だけに効く。 */
+body.sb-photo .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.7);
+}
+
+/* photo: 地図のクラスタ(ピンの集約)の丸を、既定の緑・黄から、琥珀の背景+暗い文字にする */
+body.sb-photo .marker-cluster-small,
+body.sb-photo .marker-cluster-medium,
+body.sb-photo .marker-cluster-large {
+  background-color: rgba(242, 163, 58, 0.4);
+}
+body.sb-photo .marker-cluster-small div,
+body.sb-photo .marker-cluster-medium div,
+body.sb-photo .marker-cluster-large div {
+  background-color: #f2a33a;
+  color: #1a1205;
+}

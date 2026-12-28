@@ -76,7 +76,7 @@ export default function PhotoSpotMap({ spot }: Props) {
           <Popup className="kokotore-compact-popup">
             <div className="text-xs leading-tight">
               <p className="font-semibold">{getSpotTitle(spot)}</p>
-              <p className="text-gray-500">{spot.address}</p>
+              <p className="text-photo-muted">{spot.address}</p>
             </div>
           </Popup>
         </Marker>
@@ -86,11 +86,11 @@ export default function PhotoSpotMap({ spot }: Props) {
               <Popup className="kokotore-compact-popup">
                 <div className="text-xs leading-tight">
                   <p className="font-semibold">🚗 {lot.name}</p>
-                  <p className="text-gray-500">
+                  <p className="text-photo-muted">
                     {lot.distance}
                     {lot.capacity && ` ・ ${lot.capacity}`}
                   </p>
-                  {lot.note && <p className="text-amber-700 text-[10px] mt-1">⚠ {lot.note}</p>}
+                  {lot.note && <p className="text-photo-accent text-photo-nav mt-1">⚠ {lot.note}</p>}
                 </div>
               </Popup>
             </Marker>
@@ -101,10 +101,10 @@ export default function PhotoSpotMap({ spot }: Props) {
       {parkingLotsWithPosition.length > 0 && (
         <button
           onClick={() => setShowParking((v) => !v)}
-          className={`absolute top-2 right-2 z-[1000] text-xs font-semibold px-2.5 py-1.5 rounded-full shadow-sm border transition-colors ${
+          className={`absolute top-2 right-2 z-[1000] text-xs font-semibold px-2.5 py-1.5 rounded-photo-pill shadow-photo-card border transition-colors ${
             showParking
-              ? "bg-blue-600 text-white border-blue-600"
-              : "bg-white text-gray-600 border-gray-300"
+              ? "bg-photo-link text-photo-on-accent border-blue-600"
+              : "bg-photo-surface text-photo-body-sub border-photo-line-strong"
           }`}
         >
           🅿️ 駐車場を{showParking ? "隠す" : "表示"}

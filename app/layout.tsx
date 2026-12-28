@@ -20,18 +20,29 @@ export const metadata: Metadata = {
   description: APP_MODE_META[APP_MODE].description,
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1.0,
-  maximumScale: 1.0,
-  userScalable: false,
-  viewportFit: "cover",
-};
+// pro / walk は従来どおり拡大を禁止する。photo(ここトレ！)だけは、小さな文字を
+// 拡大して読めるよう、ズームを許可する(ビルド時のモードで決まる)。
+export const viewport: Viewport =
+  APP_MODE === "photo"
+    ? {
+        width: "device-width",
+        initialScale: 1.0,
+        viewportFit: "cover",
+        themeColor: "#0f1115",
+        colorScheme: "dark",
+      }
+    : {
+        width: "device-width",
+        initialScale: 1.0,
+        maximumScale: 1.0,
+        userScalable: false,
+        viewportFit: "cover",
+      };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja" className={`h-full antialiased ${FONT_VARIABLES}`}>
-      <body className={`min-h-full flex flex-col ${APP_MODE === "photo" ? "font-rounded" : "sb-pro"}`}>
+      <body className={`min-h-full flex flex-col ${APP_MODE === "photo" ? "font-rounded sb-photo" : "sb-pro"}`}>
         <AuthProvider>
           {children}
           {APP_MODE === "photo" && <PhotoAuthErrorToast />}

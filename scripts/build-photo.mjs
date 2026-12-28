@@ -69,11 +69,15 @@ process.on("uncaughtException", (err) => {
   process.exitCode = 1;
 });
 
+// --web: Web版(サーバー描画。出力は .next)。付けなければ iOS 用の静的書き出し(出力は out/)
+const web = process.argv.includes("--web");
+
 async function build(staging) {
+  if (web && process.argv.includes("--sync")) throw new Error("--web と --sync は同時に指定できません");
   process.env.NEXT_PUBLIC_APP_MODE = "photo";
 
   // next.config.ts を退避し、next.config.photo.ts の内容を next.config.ts として使う
-  await staging.swapConfig("next.config.photo.ts");
+  await staging.swapConfig(web ? "next.config.photo-web.ts" : "next.config.photo.ts");
   for (const target of excluded) {
     await staging.moveAside(target);
   }

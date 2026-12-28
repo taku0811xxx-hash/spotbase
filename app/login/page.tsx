@@ -6,7 +6,7 @@ import Link from "next/link";
 import { authErrorMessage, login, requestPasswordReset } from "@/lib/auth";
 import { APP_MODE } from "@/lib/config";
 import Logo from "@/components/Logo";
-import PhotoBottomNav from "@/components/PhotoBottomNav";
+import PhotoHeader from "@/components/PhotoHeader";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -68,12 +68,13 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <div
-      className={`min-h-screen bg-gray-50 flex items-center justify-center p-4 ${
-        APP_MODE === "photo" ? "pb-20" : ""
-      }`}
-    >
+  // フォーカス色: pro は従来どおり青。photo はオレンジ(photo-input)。
+  const inputClass =
+    APP_MODE === "photo"
+      ? "photo-input"
+      : "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow";
+
+  const card = (
       <div className="w-full max-w-sm bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="bg-gray-900 sb-auth-band py-6 flex justify-center">
           <Logo className="text-white" size="lg" />
@@ -94,7 +95,7 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
+                  className={inputClass}
                 />
               </div>
               <div>
@@ -106,7 +107,7 @@ export default function LoginPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
+                  className={inputClass}
                 />
               </div>
               {error && (
@@ -160,7 +161,7 @@ export default function LoginPage() {
                   type="email"
                   value={resetEmail}
                   onChange={(e) => setResetEmail(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
+                  className={inputClass}
                 />
               </div>
               {resetMessage && (
@@ -195,15 +196,18 @@ export default function LoginPage() {
           )}
         </div>
       </div>
-      {APP_MODE === "photo" && (
-        <PhotoBottomNav
-          onRequestUpload={() => {
-            router.push("/");
-            return false;
-          }}
-          onFilesSelected={() => {}}
-        />
-      )}
-    </div>
   );
+
+  // photo: 下部ナビは出さず、ヘッダーからホーム(/)へ戻れるようにする
+  if (APP_MODE === "photo") {
+    return (
+      <div className="min-h-dvh bg-gray-50 flex flex-col">
+        <PhotoHeader backHref="/" />
+        <div className="flex-1 flex items-center justify-center p-4">{card}</div>
+      </div>
+    );
+  }
+
+  // pro(従来どおりの見た目)
+  return <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">{card}</div>;
 }

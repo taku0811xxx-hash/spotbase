@@ -55,7 +55,8 @@ export function getCurrentPosition(): Promise<{ lat: number; lng: number }> {
 
 // 最寄りの公開スポットに周辺情報として紐付ける。紐付けたスポットIDを返す(なければnull)。
 async function linkToNearestSpot(type: QuickMemoType, lat: number, lng: number, photoUrl?: string): Promise<string | null> {
-  const spots = filterVisibleSpots(await getAllPhotoSpots(), null);
+  // 一覧を取得できないときは、周辺情報への紐付けだけを諦めてメモ自体は保存する
+  const spots = filterVisibleSpots(await getAllPhotoSpots().catch(() => []), null);
   let best: { id: string; d: number } | null = null;
   for (const s of spots) {
     const d = distanceMeters(lat, lng, s.lat, s.lng);

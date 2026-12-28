@@ -16,6 +16,7 @@ import type {
   PhotoSpotSubjectTag,
   PhotoSpotTimeOfDay,
 } from "@/lib/types/photoSpot";
+import { timeOfDayLabel } from "@/lib/photoBestTime";
 import { EMPTY_PHOTO_SPOT_FILTERS, hasActivePhotoSpotFilters, type PhotoSpotFilters } from "@/lib/photoSpotFilters";
 
 const TIME_OF_DAY_OPTIONS: PhotoSpotTimeOfDay[] = ["早朝", "昼", "夕景", "夜景"];
@@ -43,16 +44,16 @@ function FilterChip({
   onClick: () => void;
 }) {
   const activeClass = {
-    orange: "bg-orange-500 border-orange-500 text-white",
-    pink: "bg-pink-500 border-pink-500 text-white",
-    indigo: "bg-indigo-500 border-indigo-500 text-white",
+    orange: "bg-photo-accent-solid border-photo-accent-solid text-photo-on-amber",
+    pink: "bg-pink-500 border-pink-500 text-photo-on-accent",
+    indigo: "bg-indigo-500 border-indigo-500 text-photo-on-accent",
   }[color];
 
   return (
     <button
       onClick={onClick}
-      className={`shrink-0 px-3 py-2 rounded-full text-xs font-medium border whitespace-nowrap transition-colors ${
-        active ? activeClass : "border-gray-300 text-gray-600 bg-white hover:bg-gray-50"
+      className={`shrink-0 min-h-11 px-3 rounded-photo-pill text-xs font-medium border whitespace-nowrap transition-colors ${
+        active ? activeClass : "border-photo-line-strong text-photo-body-sub bg-photo-surface hover:bg-photo-surface-sub"
       }`}
     >
       {label}
@@ -64,7 +65,7 @@ export default function PhotoSpotFilterBar({ filters, onChange, className = "" }
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {/* 上段: ラベルは固定表示(スクロールしない) */}
-      <div className="flex items-center gap-1 text-xs font-semibold text-gray-600">
+      <div className="flex items-center gap-1 text-xs font-semibold text-photo-body-sub">
         <span>絞り込み条件</span>
         <span>🔍</span>
       </div>
@@ -74,14 +75,14 @@ export default function PhotoSpotFilterBar({ filters, onChange, className = "" }
         {TIME_OF_DAY_OPTIONS.map((opt) => (
           <FilterChip
             key={opt}
-            label={opt}
+            label={`${timeOfDayLabel(opt)}に撮影`}
             active={filters.timeOfDay.includes(opt)}
             color="orange"
             onClick={() => onChange({ ...filters, timeOfDay: toggle(filters.timeOfDay, opt) })}
           />
         ))}
 
-        <span className="shrink-0 w-px h-4 bg-gray-200 mx-0.5" />
+        <span className="shrink-0 w-px h-4 bg-photo-surface-strong mx-0.5" />
 
         {PHOTO_SPOT_SUBJECT_TAGS.map((opt: PhotoSpotSubjectTag) => (
           <FilterChip
@@ -93,7 +94,7 @@ export default function PhotoSpotFilterBar({ filters, onChange, className = "" }
           />
         ))}
 
-        <span className="shrink-0 w-px h-4 bg-gray-200 mx-0.5" />
+        <span className="shrink-0 w-px h-4 bg-photo-surface-strong mx-0.5" />
 
         {PHOTO_SPOT_EQUIPMENT_TAGS.map((opt: PhotoSpotEquipmentTag) => (
           <FilterChip
@@ -108,7 +109,7 @@ export default function PhotoSpotFilterBar({ filters, onChange, className = "" }
         {hasActivePhotoSpotFilters(filters) && (
           <button
             onClick={() => onChange(EMPTY_PHOTO_SPOT_FILTERS)}
-            className="shrink-0 whitespace-nowrap text-xs text-gray-400 hover:text-gray-700 underline ml-1"
+            className="shrink-0 whitespace-nowrap text-xs text-photo-faint hover:text-photo-body underline ml-1"
           >
             リセット
           </button>

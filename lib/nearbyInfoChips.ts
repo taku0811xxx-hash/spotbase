@@ -29,7 +29,7 @@ export const PHOTO_MEMO_CHIPS = [
   "要手持ち",
   "順光",
   "逆光",
-  "マジックアワー",
+  "人が少ない",
   "要フィルター",
 ] as const;
 

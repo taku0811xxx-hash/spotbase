@@ -33,24 +33,24 @@ export default function PhotoAuthErrorToast() {
   }
 
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[2000] animate-[toast-in_0.25s_ease-out]">
-      <div className="flex items-center gap-3 rounded-xl shadow-lg border border-red-200 bg-white px-4 py-3 min-w-[280px] max-w-sm">
-        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-100 flex items-center justify-center">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+    <div className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-1/2 -translate-x-1/2 z-(--z-photo-toast) animate-[toast-in_0.25s_ease-out]">
+      <div className="flex items-center gap-3 rounded-photo-card shadow-photo-pop border border-photo-danger-line bg-photo-surface px-4 py-3 min-w-[280px] max-w-sm">
+        <div className="flex-shrink-0 w-8 h-8 rounded-photo-pill bg-photo-danger-soft flex items-center justify-center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-photo-danger-light" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </div>
-        <p className="text-sm text-gray-800 flex-1">{photoProfileError}</p>
+        <p className="text-sm text-photo-heading flex-1">{photoProfileError}</p>
         <button
           onClick={handleRetry}
           disabled={retrying}
-          className="flex-shrink-0 text-xs font-semibold text-orange-600 hover:text-orange-700 disabled:opacity-50"
+          className="flex-shrink-0 text-xs font-semibold text-photo-accent hover:text-photo-accent-strong disabled:opacity-50"
         >
           {retrying ? "再試行中..." : "再試行"}
         </button>
         <button
           onClick={() => setVisible(false)}
-          className="text-gray-400 hover:text-gray-600 flex-shrink-0"
+          className="text-photo-faint hover:text-photo-body-sub flex-shrink-0"
           aria-label="閉じる"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

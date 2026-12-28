@@ -26,12 +26,12 @@ export default function QuickMemoButton({ onRequestLogin }: { onRequestLogin?: (
     window.setTimeout(() => setMessage(""), 3000);
   }
 
-  const btn = "flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg border border-gray-200 bg-white text-gray-700";
+  const btn = "flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-photo-control border border-photo-line bg-photo-surface text-photo-body";
   return (
-    <div className="px-3 py-2 bg-gray-50 border-b border-gray-200">
+    <div className="px-3 py-2 bg-photo-surface-sub border-b border-photo-line">
       <div className="flex gap-2 max-w-2xl mx-auto">
         <button onClick={() => start("parking")} className={btn}>
-          <ParkingSquare size={16} className="text-blue-600" /> パーキング保存
+          <ParkingSquare size={16} className="text-photo-link" /> パーキング保存
         </button>
         <button onClick={() => start("cafe")} className={btn}>
           <Coffee size={16} className="text-amber-600" /> カフェ/休憩メモ
@@ -39,7 +39,7 @@ export default function QuickMemoButton({ onRequestLogin }: { onRequestLogin?: (
       </div>
       {open && <QuickMemoModal type={open} onClose={() => setOpen(null)} onSaved={saved} />}
       {message && (
-        <div role="status" className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[3100] bg-gray-800 text-white text-xs px-4 py-2 rounded-full shadow-lg">
+        <div role="status" className="fixed bottom-[calc(var(--photo-bottom-nav-h)+env(safe-area-inset-bottom)+0.5rem)] left-1/2 -translate-x-1/2 z-(--z-photo-toast) bg-photo-surface-strong text-photo-ink border border-photo-line text-xs px-4 py-2 rounded-photo-pill shadow-photo-pop">
           {message}
         </div>
       )}

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { APP_MODE } from "@/lib/config";
 import type { PhotoSpot } from "@/lib/types/photoSpot";
-import PhotoHeaderNav from "@/components/PhotoHeaderNav";
+import PhotoHeader from "@/components/PhotoHeader";
 import PhotoBottomNav, { PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS } from "@/components/PhotoBottomNav";
 import PhotoUploadModal from "@/components/PhotoUploadModal";
 import AuthModal from "@/components/AuthModal";
@@ -45,9 +45,7 @@ export default function ToolsPage() {
 
   return (
     <div className="w-full max-w-full overflow-x-hidden flex flex-col bg-gray-100 min-h-[100dvh]">
-      <div className="app-header relative z-[9999] bg-gradient-to-r from-blue-500 to-indigo-600 flex-shrink-0">
-        <PhotoHeaderNav />
-      </div>
+      <PhotoHeader />
 
       <div className={`flex-1 max-w-2xl w-full mx-auto p-4 sm:p-6 space-y-4 ${PHOTO_BOTTOM_NAV_SAFE_PADDING_CLASS}`}>
         <div>

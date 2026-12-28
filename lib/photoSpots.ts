@@ -14,19 +14,28 @@ import {
   startAfter,
   Timestamp,
   updateDoc,
+  deleteField,
+  where,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { auth, db, storage } from "./firebase";
 import { compressImage } from "./imageCompression";
+import { assertNoImageMetadata } from "./exifGuard";
+import { sanitizeShot } from "./photoShot";
+import { sanitizeBestTime, sanitizeMonths } from "./photoBestTime";
+import { PROHIBITED_MESSAGE, sanitizeShootingRule } from "./photoRule";
 import type {
   PhotoSpot,
   PhotoSpotCameraGear,
   PhotoSpotEquipmentTag,
   PhotoSpotExif,
   PhotoSpotLicenseType,
+  PhotoSpotBestTime,
   PhotoSpotPhotoItem,
+  PhotoSpotShootingRule,
+  PhotoSpotShot,
   PhotoSpotSubjectTag,
   PhotoSpotVisibility,
 } from "./types/photoSpot";
@@ -63,6 +72,11 @@ export type NewPhotoSpotInput = {
   accessNote?: string;
   subjectTags?: PhotoSpotSubjectTag[];
   equipmentTags?: PhotoSpotEquipmentTag[];
+  shot?: PhotoSpotShot; // 撮影ポイント(任意。代表=先頭の写真に対応。投稿者が確認した値だけ)
+  bestTime?: PhotoSpotBestTime; // おすすめ時間帯(任意)
+  bestMonths?: number[]; // おすすめの季節(1〜12。任意)
+  shootingRule?: PhotoSpotShootingRule; // 撮影のルール(任意)。prohibited は投稿できない
+  ruleNote?: string; // 撮影の注意事項(80字以内)
   isFree?: boolean; // 無料ダウンロードを許可するか
   allowCommercial?: boolean; // 商用利用を許可するか
   postedBy: string; // 投稿者のuid(photo_users)。firestore.rulesの本人判定に使う
@@ -89,7 +103,9 @@ function deriveLicenseType(isFree: boolean, allowCommercial: boolean): PhotoSpot
   return "permission_required";
 }
 
-async function uploadPhotoSpotPhotos(spotId: string, files: File[]): Promise<string[]> {
+// 保存先は photo_posts/{uid}/{spotId}/… (storage.rules は uid が本人のときだけ書き込みを許可する)。
+// 旧パス photo_spots/{spotId}/… は読み取り専用で、既存の投稿の画像だけが残っている。
+async function uploadPhotoSpotPhotos(uid: string, spotId: string, files: File[]): Promise<string[]> {
   const urls: string[] = [];
   for (const [i, file] of files.entries()) {
     try {
@@ -106,9 +122,11 @@ async function uploadPhotoSpotPhotos(spotId: string, files: File[]): Promise<str
       if (compressedResult.file.size === 0) {
         throw new Error(`圧縮後の画像データが空です(${file.name})`);
       }
+      // 位置情報などの撮影データが残っていないことを、送る直前に確かめる(残っていれば中止)
+      await assertNoImageMetadata(compressedResult.file, file.name);
       const storageRef = ref(
         storage,
-        `photo_spots/${spotId}/${Date.now()}-${i}-${compressedResult.file.name}`
+        `photo_posts/${uid}/${spotId}/${Date.now()}-${i}-${compressedResult.file.name}`
       );
       // 投稿写真は編集不可(差し替えは新規アップロード)の公開画像のため、CDN/端末側で
       // 長期キャッシュしてよい。Cache-Controlを設定し、再読み込み時の帯域課金を防ぐ。
@@ -159,9 +177,14 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
   if (input.photos.length === 0) {
     throw new Error("写真を1枚以上選択してください。");
   }
+  // 画像を送る前に止める
+  if (input.shootingRule === "prohibited") {
+    throw new Error(PROHIBITED_MESSAGE);
+  }
 
   const spotRef = doc(collection(db, PHOTO_SPOTS_COLLECTION));
   const photoUrls = await uploadPhotoSpotPhotos(
+    currentUid,
     spotRef.id,
     input.photos.map((p) => p.file)
   );
@@ -188,6 +211,11 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
   // 既存箇所向けの後方互換フィールド)。addressは正式住所が取れていればそれを、
   // 無ければ場所名(施設名等)をそのまま使う。
   const primary = photos[0];
+  // 撮影ポイント・おすすめ時間帯・季節は、保存の前に検査して整える(不正な値は捨てる)
+  const shot = sanitizeShot(input.shot);
+  const bestTime = sanitizeBestTime(input.bestTime);
+  const bestMonths = sanitizeMonths(input.bestMonths);
+  const rule = sanitizeShootingRule(input.shootingRule, input.ruleNote);
 
   try {
     await setDoc(spotRef, {
@@ -201,6 +229,10 @@ export async function createPhotoSpot(input: NewPhotoSpotInput): Promise<string>
       visibility: input.visibility,
       ...(primary.cameraGear ? { cameraGear: primary.cameraGear } : {}),
       ...(primary.exif ? { exif: primary.exif } : {}),
+      ...(shot ? { shot } : {}),
+      ...(bestTime ? { bestTime } : {}),
+      ...(bestMonths ? { bestMonths } : {}),
+      ...rule,
       accessNote: input.accessNote ?? "",
       subjectTags: input.subjectTags ?? [],
       equipmentTags: input.equipmentTags ?? [],
@@ -340,37 +372,87 @@ export async function updatePhotoNearbyInfo(
   await updateDoc(doc(db, PHOTO_SPOTS_COLLECTION, spot.id), { photos });
 }
 
+// 投稿済みスポットの撮影ポイント(shot)だけを、投稿者本人があとから追加・更新する。
+// null を渡すと削除する。値は保存の前に検査して整える(lib/photoShot.ts)。
+export async function updatePhotoSpotShot(spot: PhotoSpot, shot: PhotoSpotShot | null): Promise<PhotoSpotShot | undefined> {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) {
+    throw new Error("ログイン状態が確認できません。再度ログインしてください。");
+  }
+  if (currentUid !== spot.postedBy) {
+    throw new Error("この投稿を編集する権限がありません。");
+  }
+  const clean = shot ? sanitizeShot(shot) : undefined;
+  await updateDoc(doc(db, PHOTO_SPOTS_COLLECTION, spot.id), { shot: clean ?? deleteField() });
+  return clean;
+}
+
+// 投稿済みスポットの「おすすめ時間帯」と「おすすめの季節」を、投稿者本人があとから編集する。
+// 空にしたもの(undefined)は、フィールドごと削除する。値は保存の前に検査して整える。
+export async function updatePhotoSpotBest(
+  spot: PhotoSpot,
+  patch: { bestTime?: PhotoSpotBestTime; bestMonths?: number[] }
+): Promise<{ bestTime?: PhotoSpotBestTime; bestMonths?: number[] }> {
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) {
+    throw new Error("ログイン状態が確認できません。再度ログインしてください。");
+  }
+  if (currentUid !== spot.postedBy) {
+    throw new Error("この投稿を編集する権限がありません。");
+  }
+  const bestTime = sanitizeBestTime(patch.bestTime);
+  const bestMonths = sanitizeMonths(patch.bestMonths);
+  await updateDoc(doc(db, PHOTO_SPOTS_COLLECTION, spot.id), {
+    bestTime: bestTime ?? deleteField(),
+    bestMonths: bestMonths ?? deleteField(),
+  });
+  return { bestTime, bestMonths };
+}
+
 type PhotoSpotDoc = Omit<PhotoSpot, "id" | "postedAt"> & { postedAt: Timestamp | null };
 
-// 一覧取得: 「ここトレ！」はSpotBase本体の組織モデルとは独立した
-// パブリックな写真共有サービスのため、組織/分類による絞り込みは行わず
-// 全件取得する(firestore.rules側もphoto_spotsは読み取り全公開)。
-//
-// ローカル開発環境ではFirestoreのセキュリティルール未設定・未デプロイ等により
-// "Missing or insufficient permissions" で失敗することがある。photoモードの
-// 動作確認自体がブロックされないよう、取得に失敗した場合はエラーを投げず、
-// ローカルのダミーデータ(lib/dummyPhotoSpots.ts)にフォールバックする。
+// 開発ビルド(next dev)だけ、取得失敗・0件のときにダミー(lib/dummyPhotoSpots.ts)を返す。
+// 本番ビルド(next build / Capacitor 同梱)では返さず、失敗は例外、0件は空配列にする
+// (呼び出し側が「エラー」「空」を区別して表示する)。
+const USE_DUMMY_FALLBACK = process.env.NODE_ENV === "development";
+
+function toPhotoSpot(d: QueryDocumentSnapshot<DocumentData>): PhotoSpot {
+  const data = d.data() as PhotoSpotDoc;
+  return {
+    ...data,
+    id: d.id,
+    postedAt: data.postedAt ? data.postedAt.toDate().toISOString() : null,
+  };
+}
+
+// 一覧取得: firestore.rulesの読み取り条件は「visibilityがprivate以外、または投稿者本人」。
+// Firestoreはルールをフィルタとして使わないため、クエリ側でその条件を満たすことを
+// 明示する(条件に合わない可能性のあるクエリは拒否され得る)。
+//   ・公開の投稿: where("visibility", "==", "public")
+//   ・自分の投稿(非公開を含む): where("postedBy", "==", 自分のuid)  ※ログイン中のみ
+// visibilityフィールドが無い旧データは、上の公開クエリには含まれない
+// (自分の旧データは2つ目のクエリで取得できる)。
 export async function getAllPhotoSpots(): Promise<PhotoSpot[]> {
   try {
-    const q = query(collection(db, PHOTO_SPOTS_COLLECTION));
-    const snap = await getDocs(q);
-    const spots = snap.docs.map((d) => {
-      const data = d.data() as PhotoSpotDoc;
-      return {
-        ...data,
-        id: d.id,
-        postedAt: data.postedAt ? data.postedAt.toDate().toISOString() : null,
-      };
-    });
-    // 投稿がまだ1件もない場合も、空のギャラリーではなくダミーデータで
-    // 見た目を確認できるようにフォールバックする。
-    return spots.length > 0 ? spots : DUMMY_PHOTO_SPOTS;
+    const uid = auth.currentUser?.uid;
+    const [publicSnap, mineSnap] = await Promise.all([
+      getDocs(query(collection(db, PHOTO_SPOTS_COLLECTION), where("visibility", "==", "public"))),
+      uid
+        ? getDocs(query(collection(db, PHOTO_SPOTS_COLLECTION), where("postedBy", "==", uid)))
+        : Promise.resolve(null),
+    ]);
+    const byId = new Map<string, PhotoSpot>();
+    for (const d of publicSnap.docs) byId.set(d.id, toPhotoSpot(d));
+    for (const d of mineSnap?.docs ?? []) byId.set(d.id, toPhotoSpot(d));
+    const spots = [...byId.values()].sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""));
+    if (spots.length === 0 && USE_DUMMY_FALLBACK) return DUMMY_PHOTO_SPOTS;
+    return spots;
   } catch (error) {
-    console.warn(
-      "ここトレ！: photo_spotsの取得に失敗したため、ローカルのダミーデータで表示します",
-      error
-    );
-    return DUMMY_PHOTO_SPOTS;
+    if (USE_DUMMY_FALLBACK) {
+      console.warn("ここトレ！: photo_spotsの取得に失敗したため、開発用のダミーデータで表示します", error);
+      return DUMMY_PHOTO_SPOTS;
+    }
+    throw error;
   }
 }
 
@@ -383,45 +465,31 @@ export type PhotoSpotsPage = {
   hasMore: boolean;
 };
 
-// トップ画面(ギャラリー)向けのページング取得。全件取得(getAllPhotoSpots)は
-// 投稿数が増えるほどFirestoreの読み取り件数課金が膨らむため、初回表示は
-// 新着順に20件のみ取得し、スクロール末尾に到達したタイミングで追加取得する
-// (無限スクロール。呼び出し側はPhotoGalleryViewのonLoadMore経由)。
+// トップ画面(ギャラリー)向けのページング取得(公開の投稿だけ。新着順)。
+// where("visibility","==","public") + orderBy("postedAt","desc") は複合インデックス
+// (firestore.indexes.json の photo_spots)が必要。未デプロイだと failed-precondition になる。
 export async function getPhotoSpotsPage(
   pageSize: number = DEFAULT_PAGE_SIZE,
   cursor: QueryDocumentSnapshot<DocumentData> | null = null
 ): Promise<PhotoSpotsPage> {
   try {
-    const constraints = cursor
-      ? [orderBy("postedAt", "desc"), startAfter(cursor), limit(pageSize)]
-      : [orderBy("postedAt", "desc"), limit(pageSize)];
-    const q = query(collection(db, PHOTO_SPOTS_COLLECTION), ...constraints);
-    const snap = await getDocs(q);
-    const spots = snap.docs.map((d) => {
-      const data = d.data() as PhotoSpotDoc;
-      return {
-        ...data,
-        id: d.id,
-        postedAt: data.postedAt ? data.postedAt.toDate().toISOString() : null,
-      };
-    });
+    const base = [where("visibility", "==", "public"), orderBy("postedAt", "desc")];
+    const constraints = cursor ? [...base, startAfter(cursor), limit(pageSize)] : [...base, limit(pageSize)];
+    const snap = await getDocs(query(collection(db, PHOTO_SPOTS_COLLECTION), ...constraints));
+    const spots = snap.docs.map(toPhotoSpot);
 
-    // 初回ページで1件も無い場合のみ、開発確認用にダミーデータへフォールバックする
-    // (2ページ目以降が空なのは単に「もう投稿が無い」ことを意味するため対象外)。
-    if (!cursor && spots.length === 0) {
+    // 初回ページが空のときだけ、開発ビルドに限りダミーを返す
+    if (!cursor && spots.length === 0 && USE_DUMMY_FALLBACK) {
       return { spots: DUMMY_PHOTO_SPOTS, cursor: null, hasMore: false };
     }
 
     const lastDoc = snap.docs[snap.docs.length - 1] ?? null;
     return { spots, cursor: lastDoc, hasMore: snap.docs.length === pageSize };
   } catch (error) {
-    console.warn(
-      "ここトレ！: photo_spotsのページ取得に失敗しました",
-      error
-    );
-    if (!cursor) {
+    if (USE_DUMMY_FALLBACK && !cursor) {
+      console.warn("ここトレ！: photo_spotsのページ取得に失敗したため、開発用のダミーデータで表示します", error);
       return { spots: DUMMY_PHOTO_SPOTS, cursor: null, hasMore: false };
     }
-    return { spots: [], cursor: null, hasMore: false };
+    throw error;
   }
 }

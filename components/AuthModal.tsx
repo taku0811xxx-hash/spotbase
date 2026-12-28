@@ -8,8 +8,8 @@
 // 奥深くにネストされていることがあるため、そのままDOM上の子として描画すると祖先要素の
 // transform/overflow等の影響でfixed配置が崩れる(画面左端に縦長で潰れる)ことがある。
 // createPortalでdocument.body直下に描画し、レイアウトの影響を受けないようにする。
+import PhotoModal from "@/components/PhotoModal";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 
 type Props = {
@@ -41,42 +41,40 @@ export default function AuthModal({ onClose }: Props) {
 
   if (!mounted) return null;
 
-  return createPortal(
-    // z-indexはLeafletの内蔵コントロール(.leaflet-top等、z-index:1000)や
-    // 地図画面のフィルターバーオーバーレイ(z-[1100])より確実に手前へ出るよう、
-    // 十分高い値(z-[9999])をバックドロップ・本体の両方に設定する。
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={onClose}
+  return (
+    // 地図(Leaflet、z-index:1000)・下部ナビより手前に出す(重ね順は PhotoModal が持つ)
+    <PhotoModal
+      onClose={onClose}
+      portal
+      blur
+      size="sm"
+      overlayClassName="p-4"
+      panelClassName="relative p-6 shadow-photo-modal text-center"
     >
-      <div
-        className="relative z-[9999] bg-white rounded-2xl w-full max-w-sm p-6 shadow-xl text-center"
-        onClick={(e) => e.stopPropagation()}
-      >
         <button
           onClick={onClose}
-          className="absolute top-4 right-5 text-gray-400 hover:text-gray-700 text-xl leading-none"
+          className="photo-tap absolute top-4 right-5 text-photo-faint hover:text-photo-body text-xl leading-none"
           aria-label="閉じる"
         >
           ×
         </button>
 
         <div className="text-3xl mb-2">📸</div>
-        <h2 className="text-lg font-bold text-gray-900 mb-1">会員登録・ログインが必要です</h2>
-        <p className="text-sm text-gray-500 mb-6">
+        <h2 className="text-lg font-bold text-photo-ink mb-1">会員登録・ログインが必要です</h2>
+        <p className="text-sm text-photo-muted mb-6">
           無料会員登録をして、お気に入りの写真や撮影スポットを保存・投稿しよう！
         </p>
 
         <div className="space-y-2.5">
           <button
             onClick={goToLogin}
-            className="w-full rounded-lg py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-orange-500 to-pink-500 hover:shadow-md transition-shadow"
+            className="w-full rounded-photo-control py-2.5 text-sm font-semibold text-photo-on-amber photo-gradient-accent hover:shadow-photo-float transition-shadow"
           >
             ログイン
           </button>
           <button
             onClick={goToSignup}
-            className="w-full flex items-center justify-center gap-2 border border-gray-300 rounded-lg py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+            className="w-full flex items-center justify-center gap-2 border border-photo-line-strong rounded-photo-control py-2.5 text-sm font-semibold text-photo-body hover:bg-photo-surface-sub transition-colors"
           >
             新規会員登録
           </button>
@@ -84,12 +82,10 @@ export default function AuthModal({ onClose }: Props) {
 
         <button
           onClick={onClose}
-          className="mt-4 text-xs text-gray-400 hover:text-gray-600 underline"
+          className="mt-4 text-xs text-photo-faint hover:text-photo-body-sub underline"
         >
           今はしない
         </button>
-      </div>
-    </div>,
-    document.body
+    </PhotoModal>
   );
 }
