@@ -12,6 +12,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { withStaging } from "./photo-staging.mjs";
+import { writeMissingRouteManifests } from "./photo-web-manifest.mjs";
 
 // ビルド中だけ退避するもの。pro専用の画面・API・素材を足すときは、この一覧に1行追加する。
 const excluded = [
@@ -84,6 +85,12 @@ async function build(staging) {
 
   try {
     await run("npx", ["next", "build", "--webpack"]);
+    if (web) {
+      // Vercel だけで失敗する欠けを埋める(理由は photo-web-manifest.mjs)
+      for (const route of await writeMissingRouteManifests(".next/server/app")) {
+        console.log(`[build-photo] 空のマニフェストを追加: ${route}`);
+      }
+    }
     if (process.argv.includes("--sync")) {
       await syncIosWithoutExcludedPlugins();
     }
