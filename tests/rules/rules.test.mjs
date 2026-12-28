@@ -122,6 +122,20 @@ test("photo_posts は誰でも読める・書込はパスのuid本人だけ", as
   await assertSucceeds(env.authenticatedContext("alice").storage().ref("photo_posts/alice/s1/a.webp").delete());
 });
 
+test("photo_posts は一覧取得できない(未ログイン・他人)。パスを指定した取得はできる", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.storage().ref("photo_posts/alice/s1/a.webp").put(bytes(10), img);
+  });
+  for (const ctx of [env.unauthenticatedContext(), env.authenticatedContext("bob")]) {
+    const st = ctx.storage();
+    for (const path of ["photo_posts", "photo_posts/alice", "photo_posts/alice/s1"]) {
+      await assertFails(st.ref(path).listAll());
+      await assertFails(st.ref(path).list({ maxResults: 1 }));
+    }
+    await assertSucceeds(st.ref("photo_posts/alice/s1/a.webp").getDownloadURL());
+  }
+});
+
 test("旧パス photo_spots は読み取りだけ(書込・削除は本人でも不可)", async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.storage().ref("photo_spots/s1/a.webp").put(bytes(10), img);
@@ -240,6 +254,28 @@ test("photo_spots: shot / bestTime / bestMonths 付きの作成・更新が通�
   await assertFails(env.authenticatedContext("bob").firestore().doc("photo_spots/shot3").get());
   await assertFails(env.unauthenticatedContext().firestore().doc("photo_spots/shot3").get());
   await assertSucceeds(a.doc("photo_spots/shot3").get());
+});
+
+test("photo_spots: 撮影禁止・不正なルール・81字のメモは、作成も更新もできない", async () => {
+  const a = env.authenticatedContext("alice").firestore();
+  const base = { postedBy: "alice", visibility: "public", name: "t" };
+  await assertSucceeds(a.doc("photo_spots/r1").set({ ...base, shootingRule: "ok", ruleNote: "あ".repeat(80) }));
+  for (const [i, bad] of [
+    { shootingRule: "prohibited" }, { shootingRule: "other" },
+    { shootingRule: "permission", ruleNote: "あ".repeat(81) }, { ruleNote: 1 },
+  ].entries()) {
+    await assertFails(a.doc(`photo_spots/bad${i}`).set({ ...base, ...bad }));
+    await assertFails(a.doc("photo_spots/r1").update(bad));
+  }
+});
+
+test("photo_spots: 撮影のルールの項目が無い既存の投稿は、そのまま更新できる", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc("photo_spots/old1").set({ postedBy: "alice", visibility: "public", name: "t" });
+  });
+  const a = env.authenticatedContext("alice").firestore();
+  await assertSucceeds(a.doc("photo_spots/old1").update({ name: "u" }));
+  await assertSucceeds(a.doc("photo_spots/old1").update({ bestMonths: [1] }));
 });
 
 test("photo_spots: shot の削除・おすすめ時間帯と季節の編集は本人だけ(他人は編集も削除もできない)", async () => {

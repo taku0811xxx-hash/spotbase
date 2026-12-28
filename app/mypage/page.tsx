@@ -241,25 +241,28 @@ export default function MyPage() {
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {myPosts.flatMap((spot) =>
                 getPhotoSpotPhotos(spot).map((photo, i) => (
-                  <button
-                    key={`${spot.id}-${i}`}
-                    onClick={() => setSelectedPhoto({ spot, photo })}
-                    className="relative aspect-square rounded-photo-control overflow-hidden"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.url} alt={photo.locationName || getSpotTitle(spot)} className="w-full h-full object-cover" />
+                  // いいね・保存のボタンを重ねるため、写真のボタンとは兄弟にする(button は入れ子にできない)
+                  <div key={`${spot.id}-${i}`} className="relative aspect-square rounded-photo-control overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPhoto({ spot, photo })}
+                      className="block w-full h-full"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo.url} alt={photo.locationName || getSpotTitle(spot)} className="w-full h-full object-cover" />
+                    </button>
                     {spot.visibility === "private" && (
                       <div
-                        className="absolute top-1 left-1 bg-black/60 text-photo-on-media rounded-photo-pill w-5 h-5 flex items-center justify-center"
+                        className="pointer-events-none absolute top-1 left-1 bg-black/60 text-photo-on-media rounded-photo-pill w-5 h-5 flex items-center justify-center"
                         title="自分のみ(非公開)"
                       >
                         <Lock size={11} strokeWidth={2} />
                       </div>
                     )}
                     <div className="absolute bottom-1 right-1">
-                      <LikeSaveButtons spotId={spot.id} url={photo.url} size="sm" stopPropagation />
+                      <LikeSaveButtons spotId={spot.id} url={photo.url} size="sm" />
                     </div>
-                  </button>
+                  </div>
                 ))
               )}
             </div>

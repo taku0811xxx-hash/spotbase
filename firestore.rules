@@ -402,8 +402,16 @@ service cloud.firestore {
       // where("postedBy","==",uid) を付けること(lib/photoSpots.ts)。
       allow read: if resource.data.visibility == 'public'
         || (isSignedIn() && resource.data.postedBy == request.auth.uid);
-      allow create: if isSignedIn() && request.resource.data.postedBy == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.postedBy == request.auth.uid;
+      // 撮影のルールは任意項目。あるときだけ検査する(撮影禁止の場所は投稿できない)。
+      function validRule(d) {
+        return (!('shootingRule' in d) || d.shootingRule in ['ok', 'permission'])
+          && (!('ruleNote' in d) || (d.ruleNote is string && d.ruleNote.size() <= 80));
+      }
+      allow create: if isSignedIn() && request.resource.data.postedBy == request.auth.uid
+        && validRule(request.resource.data);
+      allow update: if isSignedIn() && resource.data.postedBy == request.auth.uid
+        && validRule(request.resource.data);
+      allow delete: if isSignedIn() && resource.data.postedBy == request.auth.uid;
     }
 
     match /location_histories/{docId} {

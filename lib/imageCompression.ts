@@ -77,7 +77,7 @@ export async function compressImage(
   }
 
   // 圧縮フォーマットを決定（WebP非対応環境ではJPEGにフォールバック）
-  const actualFormat = await selectSupportedFormat(format);
+  const actualFormat = selectSupportedFormat(format);
 
   const encode = (q: number, scale: number) => {
     const w = Math.max(1, Math.round(width * scale));
@@ -101,8 +101,9 @@ export async function compressImage(
   const { blob } = await encodeUnder(encode, quality, maxSizeKB * 1024);
   const compressedSize = blob.size;
 
-  // File に変換
-  const compressedFile = new File([blob], file.name, {
+  // File に変換(拡張子は実際の形式に合わせる)
+  const extension = actualFormat === "jpeg" ? "jpg" : actualFormat;
+  const compressedFile = new File([blob], `${file.name.replace(/\.[^.]*$/, "")}.${extension}`, {
     type: `image/${actualFormat}`,
     lastModified: Date.now(),
   });
@@ -180,34 +181,21 @@ function calculateDimensions(
  * ブラウザが対応しているフォーマットを選択
  * WebP が非対応の場合は JPEG にフォールバック
  */
-async function selectSupportedFormat(
+function selectSupportedFormat(
   preferredFormat: "webp" | "jpeg" | "png"
-): Promise<"webp" | "jpeg" | "png"> {
-  // WebP サポート判定
-  if (preferredFormat === "webp") {
-    const isSupported = await isWebPSupported();
-    if (isSupported) {
-      return "webp";
-    }
-    // WebP 非対応の場合は JPEG にフォールバック
-    return "jpeg";
-  }
-
+): "webp" | "jpeg" | "png" {
+  if (preferredFormat === "webp" && !isWebPSupported()) return "jpeg";
   return preferredFormat;
 }
 
 /**
- * ブラウザがWebPをサポートしているか判定
+ * ブラウザが WebP で「書き出せる」か判定する。表示(読み込み)できても書き出せない環境があり
+ * (Safari / iOS の WKWebView)、その場合 canvas は指定と違う形式(PNG)を返すため、実際に書き出して確かめる。
  */
-function isWebPSupported(): Promise<boolean> {
-  return new Promise((resolve) => {
-    const webp = new Image();
-    webp.onload = webp.onerror = () => {
-      resolve(webp.height === 2);
-    };
-    webp.src =
-      "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADwAQCdASoBIAEACAA0JaACdLoB+AEADwABEQABIAEA";
-  });
+function isWebPSupported(): boolean {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  return canvas.toDataURL("image/webp").startsWith("data:image/webp");
 }
 
 /**

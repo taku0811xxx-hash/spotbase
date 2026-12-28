@@ -76,9 +76,10 @@ service firebase.storage {
     }
 
     match /photo_posts/{uid}/{allPaths=**} {
-      // 「ここトレ！」専用: 撮影スポット写真(現行の保存先)。誰でも閲覧可。
+      // 「ここトレ！」専用: 撮影スポット写真(現行の保存先)。パスを指定した取得は誰でも可。
+      // 一覧取得(list)は不可: uid は公開の投稿から分かるため、一覧できると非公開の投稿の写真も取れる。
       // 書き込み(アップロード・上書き・削除)はパスの uid と一致する本人だけ。
-      allow read: if true;
+      allow get: if true;
       allow write: if request.auth != null && request.auth.uid == uid;
     }
     match /photo_spots/{spotId}/{allPaths=**} {
