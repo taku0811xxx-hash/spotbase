@@ -37,6 +37,8 @@ export default function PhotoSpotsMapPage() {
   const [introLater, setIntroLater] = useState<boolean | null>(null);
   const [mapKey, setMapKey] = useState(0);
   useEffect(() => {
+    // pro では何もしない(この下の早期 return より前にフックが動くため、ここで止める)
+    if (APP_MODE !== "photo") return;
     readPhotoIntro().then((v) => setIntroLater(v === "later"));
   }, []);
   async function useCurrentLocation() {
@@ -49,7 +51,7 @@ export default function PhotoSpotsMapPage() {
   // 「近く」用の現在地。紹介画面で「あとで」を選んだ間は、許可を求めない
   const [here, setHere] = useState<{ lat: number; lng: number } | "denied" | null>(null);
   useEffect(() => {
-    if (introLater !== false) return;
+    if (APP_MODE !== "photo" || introLater !== false) return;
     if (!navigator.geolocation) {
       setHere("denied");
       return;
